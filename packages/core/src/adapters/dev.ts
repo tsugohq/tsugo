@@ -138,7 +138,7 @@ async function load(root: string): Promise<State> {
     const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
-    const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: rethrow })
+    const app = createApp({ routes, settings, assets, sessions, deps: values, onError: rethrow })
 
     return { project, app, stop }
   } catch (error) {

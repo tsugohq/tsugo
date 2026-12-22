@@ -1,0 +1,5 @@
+{
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["bun"], "paths": { "@/*": ["./app/*"] } },
+  "include": ["app", ".tsugo/types.d.ts", "tsugo.config.ts"]
+}

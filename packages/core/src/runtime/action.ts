@@ -30,5 +30,6 @@ export function backToForm(request: Request, response: Response, session: Sessio
 
   const { pathname, search } = new URL(page)
 
-  return new Response(null, { status: 303, headers: { location: pathname + search } })
+  // Two slashes at the start would be the address of another site.
+  return new Response(null, { status: 303, headers: { location: pathname.replace(/^\/+/, '/') + search } })
 }

@@ -17,8 +17,8 @@ export type AppParts = {
   /** The values of the deps, by name. */
   deps: Record<string, unknown>
 
-  /** The public address of the app. */
-  url: string
+  /** The public address of the app. In development it is the address in the browser. */
+  url?: string
 
   /** Without it, there is no session. A static site has none. */
   sessions?: Sessions
@@ -35,11 +35,12 @@ type Handler = (ctx: Record<string, unknown> & { request: Request; session: Sess
 export function createApp({ routes, settings, assets, deps, url, sessions, onError }: AppParts): App {
   const { views, actions, notFound, content } = routes
   const app = new Hono()
+  const urlOf = (request: Request) => url ?? new URL(request.url).origin
 
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
-    const response = await handler({ ...deps, request, params, settings, session })
+    const response = await handler({ ...deps, request, params, settings, session, url: urlOf(request) })
 
     return sessions ? sessions.save(session, response) : response
   }
@@ -58,7 +59,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   }
 
   const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
-    if (route.method !== 'GET' && !route.anyOrigin && !isFromHere(request, url)) {
+    if (route.method !== 'GET' && !route.anyOrigin && !isFromHere(request, urlOf(request))) {
       return Response.json({ ok: false, errors: { input: ['The request came from another site'] } }, { status: 403 })
     }
 

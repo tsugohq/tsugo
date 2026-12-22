@@ -39,7 +39,7 @@ const HOOKS = 'app/hooks'
 const DEPS = 'app/deps'
 
 /** Names that the context already has. */
-const RESERVED = new Set(['request', 'params', 'settings', 'session', 'content', 'page', 'errors', 'input'])
+const RESERVED = new Set(['request', 'params', 'settings', 'session', 'url', 'content', 'page', 'errors', 'input'])
 
 const SPECIAL = new Set(['_layout.tsx', '_404.tsx'])
 

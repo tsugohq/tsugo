@@ -13,6 +13,9 @@ export type Context = {
   params: Record<string, string>
   settings: Tsugo.Settings & Record<string, string>
   session: Session
+
+  /** The public address of the app, for a link in an email for example. */
+  url: string
 } & Tsugo.Deps
 
 type Area = keyof Tsugo.Areas
