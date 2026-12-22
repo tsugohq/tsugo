@@ -1,6 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "types": ["bun"], "paths": { "@test/*": ["./test/*"] } },
-  "include": ["src", "test"],
-  "exclude": ["test/fixture"]
-}

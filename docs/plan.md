@@ -21,6 +21,8 @@ does not give features for one use case.
 
 ### What Tsugo does not do
 
+- Tsugo has no code, package or documentation for one product. A product makes its own package, in its
+  own repository, with the public names of `tsugo`.
 - No code generators.
 - No UI design system.
 - No React Server Components and no incremental static regeneration.
@@ -225,7 +227,6 @@ tsugo/
 │   │       └── cli/         dev, build, start, routes, console
 │   │
 │   ├── create-tsugo/
-│   ├── clowk/               pieces for the sign-in with Clowk
 │   └── docs/                menu, search, documentation components
 │
 ├── examples/                site, app
@@ -397,15 +398,10 @@ with Postgres, from packages that are outside the repository.
 
 - A generated `.tsugo/check.ts` proves that the hooks of each page and action give what it asks for.
 - The session is an encrypted cookie. The server keeps no list, so it cannot end one copy of a cookie.
-- Sign-in is code of the app. A Clowk plugin comes later.
+- Sign-in is code of the app, or a package of another project.
 
 Done when a small new app has sign-in, a protected area, a database and one form, and when tests
 prove that a request without a session never reaches a protected action or page.
-
-### M2.1: Clowk (done on 2026-12-22)
-
-`@tsugo/clowk` has pieces and not a plugin: the app puts `signIn`, `callback`, `signOut` and
-`signedIn` in its own files. The tests use a server that answers as Clowk, and not the real one.
 
 ### M3: version 0.3, Go
 
