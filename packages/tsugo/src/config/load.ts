@@ -1,0 +1,66 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { z } from 'zod'
+
+import { TsugoError } from '#tsugo/errors'
+
+const schema = z.strictObject({
+  name: z.string().min(1),
+  url: z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'),
+  output: z.enum(['static', 'server']).default('static'),
+  lang: z.string().min(2).default('en'),
+  settings: z.record(z.string(), z.union([z.string(), z.strictObject({ env: z.string().min(1) })])).default({}),
+})
+
+export type LoadedConfig = z.output<typeof schema>
+
+export async function loadConfig(root: string): Promise<LoadedConfig> {
+  const file = join(root, 'tsugo.config.ts')
+
+  if (!existsSync(file)) throw new TsugoError(`There is no tsugo.config.ts in ${root}`)
+
+  const module = await import(file)
+
+  return parseConfig(module.default)
+}
+
+export function parseConfig(value: unknown): LoadedConfig {
+  const result = schema.safeParse(value)
+
+  if (!result.success) {
+    const lines = result.error.issues.map(issue => `  ${issue.path.join('.') || 'config'}: ${issue.message}`)
+
+    throw new TsugoError(`tsugo.config.ts is not valid:\n${lines.join('\n')}`)
+  }
+
+  return { ...result.data, url: new URL(result.data.url).origin }
+}
+
+/** Reads the values of the settings, and stops if one is missing. */
+export function readSettings(config: LoadedConfig, source: Record<string, string | undefined>): Record<string, string> {
+  const settings: Record<string, string> = {}
+  const missing: string[] = []
+
+  for (const [key, value] of Object.entries(config.settings)) {
+    const found = typeof value === 'string' ? value : source[value.env]
+
+    if (found) {
+      settings[key] = found
+    } else {
+      missing.push(typeof value === 'string' ? `settings.${key} is empty` : `${value.env} (settings.${key})`)
+    }
+  }
+
+  if (missing.length) throw new TsugoError(`These settings have no value:\n  ${missing.join('\n  ')}`)
+
+  return settings
+}
+
+function isOrigin(value: string) {
+  if (!URL.canParse(value)) return false
+
+  const { pathname, search, hash } = new URL(value)
+
+  return pathname === '/' && !search && !hash
+}

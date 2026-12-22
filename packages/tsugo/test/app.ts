@@ -1,0 +1,38 @@
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+
+const folder = join(import.meta.dir, '.tmp')
+
+export const CONFIG = `
+import { defineConfig } from 'tsugo'
+
+export default defineConfig({ name: 'Test', url: 'https://example.com' })
+`
+
+/** A page that shows only a text. */
+export const page = (text: string) => `export default () => <p>${text}</p>`
+
+export type Files = Record<string, string>
+
+/** Writes an app in a new folder. It is inside the package, so that it finds "tsugo" and React. */
+export async function makeApp(files: Files): Promise<string> {
+  mkdirSync(folder, { recursive: true })
+
+  const root = mkdtempSync(join(folder, 'app-'))
+
+  await writeFiles(root, { 'tsugo.config.ts': CONFIG, ...files })
+
+  return root
+}
+
+export async function writeFiles(root: string, files: Files) {
+  await Promise.all(Object.entries(files).map(([name, text]) => Bun.write(join(root, name), text)))
+}
+
+export const read = (root: string, name: string) => Bun.file(join(root, name)).text()
+
+export const exists = (root: string, name: string) => Bun.file(join(root, name)).exists()
+
+export function removeApps() {
+  rmSync(folder, { recursive: true, force: true })
+}

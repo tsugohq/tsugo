@@ -1,0 +1,22 @@
+{
+  "name": "tsugo-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "eslint .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test"
+  },
+  "devDependencies": {
+    "@stylistic/eslint-plugin": "^6.1.0",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react": "^7.37.5",
+    "typescript": "npm:@typescript/typescript6",
+    "typescript-eslint": "^8.77.0",
+    "typescript7": "npm:typescript@7.1.2"
+  }
+}

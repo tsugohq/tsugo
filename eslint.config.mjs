@@ -1,0 +1,42 @@
+import stylistic from '@stylistic/eslint-plugin'
+import react from 'eslint-plugin-react'
+import tseslint from 'typescript-eslint'
+
+const blocks = ['if', 'for', 'while', 'do', 'switch', 'try', 'function', 'class', 'export']
+const variables = ['const', 'let', 'var']
+
+export default tseslint.config(
+  { ignores: ['**/node_modules/', '**/.tsugo/', '**/out/', '**/.tmp/'] },
+
+  ...tseslint.configs.recommended,
+
+  {
+    files: ['**/*.{ts,tsx,mjs}'],
+
+    plugins: { '@stylistic': stylistic, react },
+
+    rules: {
+      '@stylistic/padding-line-between-statements': [
+        'warn',
+        { blankLine: 'always', prev: '*', next: ['return', ...blocks] },
+        { blankLine: 'always', prev: blocks, next: '*' },
+        { blankLine: 'always', prev: variables, next: '*' },
+        { blankLine: 'any', prev: variables, next: variables },
+        { blankLine: 'always', prev: 'import', next: '*' },
+        { blankLine: 'any', prev: 'import', next: 'import' },
+        { blankLine: 'any', prev: 'singleline-export', next: 'singleline-export' },
+      ],
+
+      'no-restricted-imports': ['error', { patterns: [{ regex: '^\\.\\.?/', message: 'Use an alias: @/ in an app, #tsugo/ in the framework.' }] }],
+
+      'curly': ['warn', 'multi-line'],
+      'no-console': ['warn', { allow: ['warn', 'error'] }],
+      'no-inline-comments': 'warn',
+      'no-var': 'error',
+      'prefer-const': 'warn',
+      'react/jsx-no-comment-textnodes': 'error',
+    },
+  },
+
+  { files: ['**/cli/**'], rules: { 'no-console': 'off' } },
+)

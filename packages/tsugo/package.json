@@ -1,0 +1,33 @@
+{
+  "name": "tsugo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "tsugo": "./src/cli/main.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#test/*": "./test/*.ts",
+    "#tsugo/*.tsx": "./src/*.tsx",
+    "#tsugo/*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "hono": "^5.0.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "example-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsugo build",
+    "start": "tsugo start",
+    "routes": "tsugo routes",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsugo": "workspace:*"
+  }
+}
