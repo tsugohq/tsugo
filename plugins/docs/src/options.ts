@@ -17,6 +17,11 @@ export type Brand = {
 /** The words of the interface. The default is English. */
 export type Labels = {
   search: string
+
+  /** All the sections, in the filter of the search. */
+  all: string
+  noResults: string
+  searchError: string
   menu: string
   contents: string
 
@@ -36,6 +41,9 @@ export type Labels = {
 
 export const LABELS: Labels = {
   search: 'Search',
+  all: 'All',
+  noResults: 'No results for',
+  searchError: 'The search is not available. Try again.',
   menu: 'Menu',
   contents: 'On this page',
   start: 'Getting started',

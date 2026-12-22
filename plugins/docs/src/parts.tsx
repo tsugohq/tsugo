@@ -62,9 +62,12 @@ export function BrandLink({ options: { brand, path } }: With<'options'>) {
   )
 }
 
-/** The search field, with its window. */
-export function Search({ options: { index, labels } }: With<'options'>) {
-  return <SearchIsland index={index} label={labels.search} />
+/** The search field, with its window. With "tabs", a person can search in only one section. */
+export function Search({ options: { index, labels }, tabs = [] }: With<'options'> & Partial<With<'tabs'>>) {
+  const { search, all, noResults, searchError } = labels
+  const sections = tabs.map(({ folder, title }) => ({ folder, title }))
+
+  return <SearchIsland index={index} labels={{ search, all, noResults, searchError }} sections={sections} />
 }
 
 /** The button that opens the menu on a small screen. */

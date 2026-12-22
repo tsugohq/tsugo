@@ -6,6 +6,7 @@ import type { Root } from 'react-dom/client'
 import type { ContentPage, Section } from 'tsugo'
 
 import { docs, type DocsOptions } from '@tsugo/docs/index'
+import { LABELS } from '@tsugo/docs/options'
 
 const section = (id: string, title: string, depth: number): Section => ({ id, title, depth, text: `${title} text` })
 
@@ -265,7 +266,7 @@ async function openSearch(answer: () => Response) {
 
   globalThis.fetch = mock(async () => answer()) as unknown as typeof fetch
 
-  const view = await show(createElement(Search, { index: '/docs/search.json', label: 'Search' }))
+  const view = await show(createElement(Search, { index: '/docs/search.json', labels: LABELS, sections: [{ folder: '/docs', title: 'Start' }, { folder: '/docs/api', title: 'API' }] }))
 
   const type = (text: string) =>
     act(async () => {
@@ -297,7 +298,7 @@ test('the search opens with the keyboard, reads the index one time and goes to t
 
   await type('nothing here')
 
-  expect(view.querySelector('dialog > p')!.textContent).toBe('0: nothing here')
+  expect(view.querySelector('dialog > p')!.textContent).toBe('No results for “nothing here”')
 
   await act(async () => void view.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 
@@ -324,6 +325,54 @@ test('the search opens with the keyboard, reads the index one time and goes to t
 
   expect(dialog.open).toBe(false)
   expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+})
+
+test('the arrows choose a result, and the filter shows only one section', async () => {
+  const { view, type, dialog } = await openSearch(() => Response.json([['/docs/install', 'Install', '', 'the text'], ['/docs/api/users#list', 'Users', 'List', 'the text']]))
+  const active = () => view.querySelector('[aria-selected=true]')?.getAttribute('href')
+  const arrow = (key: string) => act(async () => void view.querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+
+  await press('k', { ctrlKey: true })
+  await arrow('ArrowDown')
+  await type('text')
+
+  expect(active()).toBe('/docs/install')
+  expect(texts(view, 'mark')).toEqual(['text', 'text'])
+
+  await arrow('ArrowDown')
+
+  expect(active()).toBe('/docs/api/users#list')
+  expect(view.querySelector('input')!.getAttribute('aria-activedescendant')).toBe('docs-result-1')
+
+  await arrow('ArrowDown')
+
+  expect(active()).toBe('/docs/install')
+
+  await arrow('ArrowUp')
+
+  expect(active()).toBe('/docs/api/users#list')
+
+  await act(async () => void view.querySelector('li a')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true })))
+
+  expect(active()).toBe('/docs/install')
+
+  const [all, start, api] = view.querySelectorAll('.docs-filter button')
+
+  await click(api!)
+
+  expect(texts(view, 'li strong')).toEqual(['Users › List'])
+
+  await click(start!)
+
+  expect(texts(view, 'li strong')).toEqual(['Install'])
+
+  await click(all!)
+
+  expect(view.querySelectorAll('li')).toHaveLength(2)
+
+  await press('k', { ctrlKey: true })
+
+  expect(dialog.open).toBe(false)
 })
 
 test('the search says when it cannot read the index, and tries again', async () => {

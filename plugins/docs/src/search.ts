@@ -20,9 +20,49 @@ export function makeIndex(content: ContentPage[], root: string): Entry[] {
     .filter(([, , heading, text], i, all) => heading || text || all[i - 1]?.[1] !== all[i]![1])
 }
 
+/** Only the entries of one folder. A page of another folder in the list is not part of "/docs". */
+export function inFolder(index: Entry[], folder: string, folders: string[]): Entry[] {
+  const others = folders.filter(other => other !== folder && isBelow(other, folder))
+
+  return index.filter(([href]) => {
+    const path = href.split('#')[0]!
+
+    return isBelow(path, folder) && !others.some(other => isBelow(path, other))
+  })
+}
+
+/** Cuts a text where it has the words of the query, to show them in another color. */
+export function markWords(text: string, query: string): Array<{ text: string; isWord: boolean }> {
+  const whole = text.normalize('NFC')
+  const words = wordsOf(query).sort((a, b) => b.length - a.length)
+  const simple = plain(whole)
+  const parts: Array<{ text: string; isWord: boolean }> = []
+
+  let start = 0
+
+  for (let at = 0; at < whole.length;) {
+    const word = words.find(word => simple.startsWith(word, at))
+
+    if (!word) {
+      at++
+      continue
+    }
+
+    if (at > start) parts.push({ text: whole.slice(start, at), isWord: false })
+
+    parts.push({ text: whole.slice(at, at + word.length), isWord: true })
+    at += word.length
+    start = at
+  }
+
+  if (start < whole.length) parts.push({ text: whole.slice(start), isWord: false })
+
+  return parts
+}
+
 /** Finds the sections that have all the words. A word in a title is worth more. */
 export function find(index: Entry[], query: string, limit = 8): Result[] {
-  const words = plain(query).split(/\s+/).filter(Boolean)
+  const words = wordsOf(query)
 
   if (!words.length) return []
 
@@ -68,6 +108,10 @@ function excerptOf(text: string, words: string[]): string {
   const part = text.slice(start, start + 120)
 
   return `${start ? '…' : ''}${part}${start + 120 < text.length ? '…' : ''}`
+}
+
+function wordsOf(query: string): string[] {
+  return plain(query).split(/\s+/).filter(Boolean)
 }
 
 /** Without accents and capital letters: "Instalação" is "instalacao". The length stays the same. */

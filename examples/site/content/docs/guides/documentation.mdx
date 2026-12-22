@@ -64,6 +64,12 @@ icon: rocket
 
 The name is one of the [Lucide](https://lucide.dev/icons) set. We have a part of it, and a wrong name stops the build with the list. For your own drawing, use a file of `public/`: `icon: /cart.svg`.
 
+## Search
+
+⌘K or Ctrl+K opens the search. The arrows choose a result, and Enter opens it. A person can search in all the documentation or in only one first folder. The search works in the browser, without a server.
+
+It is the piece `Search`. Without `tabs`, it has no filter: `<Search options={docs.options} />`. For your own search window, use the data of `/docs/search.json` with `find` of `@tsugo/docs/search`.
+
 ## Other values
 
 | Name | Use |

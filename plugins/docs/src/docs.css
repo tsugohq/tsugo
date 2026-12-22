@@ -711,11 +711,11 @@
 
   /* search */
   .docs-dialog {
-    box-sizing: border-box;
-    width: min(38rem, calc(100vw - 2rem));
-    max-height: 70dvh;
+    width: min(38rem, calc(100vw - 1.5rem));
+    max-height: min(36rem, 76dvh);
     margin: 12dvh auto auto;
-    padding: 0.75rem;
+    padding: 0;
+    overflow: hidden;
     border: 1px solid var(--docs-line);
     border-radius: calc(var(--docs-radius) * 1.5);
     box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 30%);
@@ -723,48 +723,133 @@
     background: var(--docs-page);
   }
 
+  .docs-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
   .docs-dialog::backdrop {
     background: rgb(0 0 0 / 55%);
     backdrop-filter: blur(2px);
   }
 
-  .docs-dialog input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0.75rem;
+  .docs-dialog form {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.75rem 0 1rem;
+    color: var(--docs-soft);
+  }
+
+  .docs-dialog .docs-dialog-input {
+    flex: 1;
+    min-width: 0;
+    height: 3.25rem;
+    padding: 0;
     border: 0;
-    border-radius: var(--docs-radius);
-    color: inherit;
-    background: var(--docs-fill);
+    color: var(--docs-text);
+    background: none;
     font: inherit;
     font-size: 1rem;
+    appearance: none;
+  }
+
+  .docs-dialog .docs-dialog-input:focus-visible {
+    outline: 0;
+  }
+
+  .docs-dialog-input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .docs-dialog form button {
+    padding: 0.125rem 0.4375rem;
+    border: 1px solid var(--docs-line);
+    border-radius: min(var(--docs-radius), 0.3125rem);
+    color: var(--docs-soft);
+    background: none;
+    font: 0.6875rem/1.6 var(--docs-mono);
+    cursor: pointer;
+  }
+
+  /* sections of the search */
+  .docs-filter {
+    display: flex;
+    flex: none;
+    gap: 0.375rem;
+    padding: 0 1rem 0.75rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .docs-filter button {
+    flex: none;
+    padding: 0.1875rem 0.625rem;
+    border: 1px solid var(--docs-line);
+    border-radius: 99rem;
+    color: var(--docs-soft);
+    background: none;
+    font: 500 0.75rem/1.6 var(--docs-font);
+    cursor: pointer;
+  }
+
+  .docs-filter button:hover {
+    color: var(--docs-text);
+  }
+
+  .docs-filter button[aria-pressed='true'] {
+    border-color: var(--docs-accent);
+    color: var(--docs-accent);
+  }
+
+  /* results */
+  .docs-dialog > p {
+    margin: 0;
+    padding: 2rem 1rem;
+    border-top: 1px solid var(--docs-line);
+    color: var(--docs-soft);
+    font-size: 0.875rem;
+    text-align: center;
   }
 
   .docs-dialog ul {
-    margin: 0.5rem 0 0;
-    padding: 0;
+    margin: 0;
+    padding: 0.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--docs-line);
     list-style: none;
   }
 
   .docs-dialog li a {
     display: flex;
     flex-direction: column;
-    padding: 0.625rem 0.75rem;
+    padding: 0.5rem 0.625rem;
     border-radius: var(--docs-radius);
-    color: inherit;
-    text-decoration: none;
+    font-size: 0.9375rem;
+    line-height: 1.5;
   }
 
-  .docs-dialog li a:is(:hover, :focus-visible) {
+  .docs-dialog li a[aria-selected='true'] {
     background: var(--docs-raise);
+  }
+
+  .docs-dialog li strong {
+    font-weight: 600;
   }
 
   .docs-dialog li span {
     overflow: hidden;
     color: var(--docs-soft);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .docs-dialog mark {
+    color: var(--docs-accent);
+    background: none;
   }
 
   /* a logo for each mode */

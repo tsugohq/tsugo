@@ -4,7 +4,7 @@ import type { ContentPage, Section } from 'tsugo'
 
 import { docs } from '@tsugo/docs/index'
 import { makeMenu, makeTabs } from '@tsugo/docs/menu'
-import { type Entry, find, makeIndex } from '@tsugo/docs/search'
+import { type Entry, find, makeIndex, markWords } from '@tsugo/docs/search'
 
 const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {} })
 
@@ -17,6 +17,11 @@ const index: Entry[] = [
 test('accents and capital letters do not matter', () => {
   expect(find(index, 'INSTALACAO')[0]!.href).toBe('/docs/install')
   expect(find(index, 'instalação linux')[0]!.href).toBe('/docs/install#linux')
+})
+
+test('marks the words, also with accents', () => {
+  expect(markWords('A Instalação', 'instalacao inst')).toEqual([{ text: 'A ', isWord: false }, { text: 'Instalação', isWord: true }])
+  expect(markWords('one', '')).toEqual([{ text: 'one', isWord: false }])
 })
 
 test('all the words must be there', () => {
