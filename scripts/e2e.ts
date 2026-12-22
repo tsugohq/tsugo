@@ -13,7 +13,7 @@ const place = mkdtempSync(join(tmpdir(), 'tsugo-e2e-'))
 const project = `tsugo-e2e-${process.pid}`
 const port = 20000 + (process.pid % 20000)
 const url = `http://localhost:${port}`
-const env = { ...process.env, PORT: String(port), SESSION_SECRET: 'only-for-the-test-0123456789-abcdef' }
+const env = { ...process.env, BUILDKIT_PROGRESS: 'plain', PORT: String(port), SESSION_SECRET: 'only-for-the-test-0123456789-abcdef' }
 
 let failed = 0
 
@@ -36,7 +36,7 @@ try {
 } catch (error) {
   failed++
 
-  console.error(error instanceof $.ShellError ? error.stderr.toString() : error)
+  console.error(error instanceof $.ShellError ? `${error.stdout}\n${error.stderr}` : error)
 
   await $`docker compose -p ${project} logs app --tail 30`.cwd(place).env(env).nothrow()
 } finally {
@@ -55,10 +55,10 @@ async function copyApp() {
   const overrides: string[] = []
 
   for (const [name, folder] of [['tsugo', 'tsugo'], ['@tsugo/core', 'core']] as const) {
-    const packed = await $`pnpm pack --pack-destination ${place}/vendor --json`.cwd(join(root, 'packages', folder)).json()
+    const packed = await $`pnpm pack --pack-destination ${place}/packed --json`.cwd(join(root, 'packages', folder)).json()
     const file = basename((Array.isArray(packed) ? packed[0] : packed).filename)
 
-    overrides.push(`  '${name}': file:./vendor/${file}`)
+    overrides.push(`  '${name}': file:./packed/${file}`)
   }
 
   const workspace = Bun.file(join(place, 'pnpm-workspace.yaml'))
@@ -102,6 +102,8 @@ async function useWithoutBrowser() {
 
   check('another user cannot delete the note', (await send(`/notes/${id}/delete`, '', { cookie: bob })).status, 404)
   check('another user cannot see the note', (await (await fetch(`${url}/notes`, { headers: { cookie: bob } })).text()).includes('note of ana'), false)
+  check('the Go action counts the words of the owner only', (await Promise.all([cookie, bob].map(async cookie => (await fetch(`${url}/notes/stats`, { headers: { cookie } })).json()))), [{ notes: 1, words: 3 }, { notes: 0, words: 0 }])
+  check('the Go action refuses a visitor', (await fetch(`${url}/notes/stats`)).status, 401)
   check('the owner sees the note', (await (await fetch(`${url}/notes`, { headers: { cookie } })).text()).includes('note of ana'), true)
 }
 
@@ -134,7 +136,7 @@ async function useWithBrowser() {
   await fill('password', 'a-long-password')
   await press('Sign in')
 
-  check('browser: sign-in opens the notes', await waitFor(text('note of ana')), true)
+  check('browser: sign-in opens the notes, with the words from Go', await waitFor(`${text('note of ana')} && ${text('3 words')}`), true)
 
   await press('Add')
 
@@ -171,6 +173,11 @@ async function measure() {
   const size = Number(await $`docker image inspect ${image} --format {{.Size}}`.text())
 
   console.log(`  memory ${memory}, image ${Math.round(size / 1e6)} MB`)
+
+  const files = await $`docker export ${id} | tar -t`.text()
+
+  check('the image has no Go tools and no node_modules', /usr\/local\/go\/|node_modules|bin\/node$/m.test(files), false)
+  check('the image has the Go program', files.includes('app/actions'), true)
 
   await compose('stop', 'app')
 

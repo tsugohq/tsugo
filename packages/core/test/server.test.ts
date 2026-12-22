@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { join } from 'node:path'
 
 import { createServer } from '@tsugo/core/adapters/server'
 import { prepare } from '@tsugo/core/build/prepare'
@@ -14,7 +13,7 @@ async function start(files: Files, env: Record<string, string> = {}) {
   const root = await makeApp({ 'tsugo.config.ts': SERVER, ...files })
   const { config, manifest, assets, entry } = await prepare(root)
   const { modules } = await import(entry)
-  const server = await createServer({ modules, manifest, assets, config }, join(root, 'public'), { SESSION_SECRET: SECRET, ...env })
+  const server = await createServer({ modules, manifest, assets, config }, root, { SESSION_SECRET: SECRET, ...env })
 
   const ask = (path: string, { method, body, form, headers = {}, user }: Options = {}) => {
     const all = new Headers({ host: 'example.com', ...headers })
@@ -288,7 +287,6 @@ const refused: Array<[string, Files, string, Record<string, string>?]> = [
   ['input that is not a schema', { 'app/actions/a.ts': `${action}\nexport const schema = 1` }, 'must be a schema'],
   ['input for another method', { 'app/actions/a.ts': `${action}\nexport const schema = { PUT: { "~standard": {} } }` }, 'has PUT'],
   ['a page and an action with one GET', { 'app/views/a.tsx': page('a'), 'app/actions/a.ts': 'export const GET = () => 1' }, 'both answer GET /a'],
-  ['Go', { 'app/actions/a.go': '' }, 'Go is not ready yet'],
 ]
 
 test.each(refused)('the app stops: %s', async (_, wrong, message, env) => {

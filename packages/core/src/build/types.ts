@@ -1,9 +1,10 @@
+import { type GoRoute, type GoShape, isNone, typeText } from '@tsugo/core/bridge/types'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { hooksOf, type Manifest } from '@tsugo/core/manifest/scan'
 import type { ActionRoute } from '@tsugo/core/runtime/types'
 
 /** The types of the deps, settings, areas and actions of the app, for the editor. */
-export function typesFile(config: LoadedConfig, manifest: Manifest, actions: ActionRoute[]): string {
+export function typesFile(config: LoadedConfig, manifest: Manifest, actions: ActionRoute[], go: GoRoute[] = []): string {
   const deps = manifest.deps.map(({ name, file }) => `${name}: Started<${typeOf(file)}['default']>`)
   const settings = Object.keys(config.settings).map(name => `${JSON.stringify(name)}: string`)
   const areas = manifest.hooks.map(({ area }) => `${JSON.stringify(area)}: Provided<${listOf(hooksOf(area, manifest.hooks))}>`)
@@ -11,7 +12,12 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, actions: Act
   const calls = manifest.actions.flatMap(({ path, file }) =>
     actions
       .filter(action => action.path === path)
-      .map(({ method }) => `${JSON.stringify(method === 'POST' ? path : `${method} ${path}`)}: Call<${typeOf(file)}, '${method}'>`),
+      .map(({ method }) => {
+        const route = go.find(({ name }) => name === `${method} ${path}`)
+        const type = route ? goCall(route) : `Call<${typeOf(file)}, '${method}'>`
+
+        return `${JSON.stringify(method === 'POST' ? path : `${method} ${path}`)}: ${type}`
+      }),
   )
 
   return `// Tsugo writes this file. Do not change it.
@@ -35,7 +41,7 @@ export {}
 }
 
 /** Code that compiles only if the hooks of each page and action give what its functions ask for. */
-export function checkFile(manifest: Manifest, actions: ActionRoute[]): string {
+export function checkFile(manifest: Manifest, actions: ActionRoute[], go: GoRoute[] = []): string {
   const lines: string[] = []
   const add = (file: string, type: string) => lines.push(`// ${file}\nexport const check${lines.length}: ${type}\n`)
 
@@ -51,8 +57,18 @@ export function checkFile(manifest: Manifest, actions: ActionRoute[]): string {
     add(file, `LoadCheck<${listOf(hooks)}> = null! as LoadOf<${typeOf(file)}>`)
   }
 
-  for (const { path, file, hooks } of manifest.actions) {
+  for (const { path, file, hooks, params } of manifest.actions) {
     for (const { method } of actions.filter(action => action.path === path)) {
+      const route = go.find(({ name }) => name === `${method} ${path}`)
+
+      if (route) {
+        const names = params.map(name => `${name}: string`).join('; ')
+
+        add(file, `GoCheck<${listOf(hooks)}, { ${names} }> = null! as (ctx: ${typeText(route.context)}) => unknown`)
+
+        continue
+      }
+
       add(file, `ActionCheck<${listOf([...hooks, file])}, ${typeOf(file)}, '${method}'> = null! as RunOf<${typeOf(file)}, '${method}'>`)
     }
   }
@@ -60,9 +76,16 @@ export function checkFile(manifest: Manifest, actions: ActionRoute[]): string {
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// Tsugo writes this file. Do not change it.
-import type { ActionCheck, HooksCheck, HooksOf, LoadCheck, LoadOf, RunOf } from 'tsugo/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LoadCheck, LoadOf, RunOf } from 'tsugo/check'
 
 ${lines.join('\n')}`
+}
+
+/** The browser sends the input of a Go action as JSON, and receives its output. */
+function goCall({ input, output }: GoRoute): string {
+  const text = (shape: GoShape) => (isNone(shape) ? 'undefined' : typeText(shape))
+
+  return `{ input: ${text(input)}; output: ${text(output)} }`
 }
 
 function block(name: string, lines: string[]) {

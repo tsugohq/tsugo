@@ -11,7 +11,7 @@ const root = join(import.meta.dir, '..')
 type Count = { file: string; lines: number; linesHit: number; functions: number; functionsHit: number }
 
 const packages = [...new Glob('packages/*/test').scanSync({ cwd: root, onlyFiles: false })].map(path => join(root, path, '..')).sort()
-const results = await Promise.all(packages.map(measure))
+const results = await Promise.all([...packages.map(measure), measureGo(join(root, 'packages/tsugo/go'))])
 
 process.exit(results.every(Boolean) ? 0 : 1)
 
@@ -42,6 +42,19 @@ async function measure(folder: string): Promise<boolean> {
 
     if (Math.min(...own) < MINIMUM) console.log(`    ${own.map(value => `${value.toFixed(0)}%`).join(' ')} ${count.file}`)
   }
+
+  return isOk
+}
+
+async function measureGo(folder: string): Promise<boolean> {
+  const child = Bun.spawn(['go', 'test', '-race', '-cover', './...'], { cwd: folder, stdout: 'pipe', stderr: 'pipe' })
+  const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
+  const covered = Number(/coverage: ([\d.]+)%/.exec(output)?.[1] ?? 0)
+  const isOk = code === 0 && covered >= MINIMUM
+
+  console.log(`${isOk ? '✓' : '✗'} ${relative(root, folder)}: ${covered.toFixed(1)}% of statements`)
+
+  if (code) console.log(output)
 
   return isOk
 }

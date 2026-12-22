@@ -1,0 +1,46 @@
+/** The description that the Go program writes about its own types. */
+export type GoShape = {
+  kind: 'string' | 'number' | 'boolean' | 'unknown' | 'array' | 'record' | 'object'
+  nullable?: boolean
+  items?: GoShape
+  fields?: GoField[]
+}
+
+export type GoField = { name: string; optional?: boolean; type: GoShape }
+
+export type GoRoute = {
+  /** Method and path, for example "POST /account/report". */
+  name: string
+  context: GoShape
+  input: GoShape
+  output: GoShape
+}
+
+/** Sends a request to the Go program. */
+export type GoSend = (name: string, body: string, signal: AbortSignal) => Promise<Response>
+
+/** The TypeScript type, as text. */
+export function typeText({ kind, nullable, items, fields = [] }: GoShape): string {
+  const text = textOf(kind, items, fields)
+
+  return nullable ? `(${text} | null)` : text
+}
+
+/** tsugo.None has no fields. */
+export const isNone = ({ kind, fields = [] }: GoShape) => kind === 'object' && !fields.length
+
+function textOf(kind: GoShape['kind'], items: GoShape | undefined, fields: GoField[]): string {
+  switch (kind) {
+    case 'array':
+      return `Array<${typeText(items!)}>`
+
+    case 'record':
+      return `Record<string, ${typeText(items!)}>`
+
+    case 'object':
+      return `{ ${fields.map(({ name, optional, type }) => `${JSON.stringify(name)}${optional ? '?' : ''}: ${typeText(type)}`).join('; ')} }`
+
+    default:
+      return kind
+  }
+}

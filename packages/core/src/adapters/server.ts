@@ -2,6 +2,8 @@ import { dirname, join } from 'node:path'
 
 import { findFile } from '@tsugo/core/adapters/files'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
+import { createBridge } from '@tsugo/core/bridge/process'
+import type { GoRoute } from '@tsugo/core/bridge/types'
 import { type LoadedConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
@@ -17,6 +19,9 @@ export type ServerInput = {
   manifest: Manifest
   config: Omit<LoadedConfig, 'plugins'> & Pick<LoadedConfig, 'plugins'>
   assets: Assets
+
+  /** The actions that are in the Go program. */
+  go?: GoRoute[]
 }
 
 const MAX_BODY = 10 * 1024 * 1024
@@ -30,22 +35,30 @@ const SAFE_HEADERS = {
 
 type Environment = Record<string, string | undefined>
 
-/** Makes the function of the server, without a port, so that a test can use it. */
-export async function createServer({ modules, manifest, config, assets }: ServerInput, folder: string, env: Environment) {
+/** Makes the function of the server, without a port, so that a test can use it. "folder" has public/ and the Go program. */
+export async function createServer({ modules, manifest, config, assets, go }: ServerInput, folder: string, env: Environment) {
   const settings = readSettings(config, env)
 
   if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
 
   const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'))
-  const routes = connect(modules, manifest, config.plugins, config.lang)
-  const { values, stop } = await startDeps(routes.deps, settings)
+  const bridge = go && createBridge(join(folder, 'actions'), env)
+  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, send: bridge!.send })
+
+  await bridge?.start()
+
+  const { values, stop } = await startDeps(routes.deps, settings).catch(async error => {
+    await bridge?.close()
+
+    throw error
+  })
 
   const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
 
   async function fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
     const isRead = request.method === 'GET' || request.method === 'HEAD'
-    const file = isRead ? await findFile(folder, pathname) : null
+    const file = isRead ? await findFile(join(folder, 'public'), pathname) : null
 
     if (file) {
       const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
@@ -56,7 +69,12 @@ export async function createServer({ modules, manifest, config, assets }: Server
     return withHeaders(await app.fetch(request))
   }
 
-  return { fetch, stop }
+  const close = async () => {
+    await bridge?.close()
+    await stop()
+  }
+
+  return { fetch, stop: close }
 }
 
 /** Opens the port. Gives the address, and the function that closes the server and the deps. */
@@ -90,7 +108,7 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 /** The start of the executable. */
 export async function runServer(input: ServerInput) {
   try {
-    const { url, close } = await openServer(input, join(dirname(process.execPath), 'public'), process.env)
+    const { url, close } = await openServer(input, dirname(process.execPath), process.env)
 
     console.log(`✓ ${url}`)
 

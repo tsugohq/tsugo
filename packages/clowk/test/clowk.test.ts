@@ -19,7 +19,7 @@ async function startApp(api = clowk.api, key = KEY) {
   const { config, manifest, assets, entry } = await prepare(root)
   const { modules } = await import(entry)
 
-  return createServer({ modules, manifest, assets, config }, join(root, 'public'), {
+  return createServer({ modules, manifest, assets, config }, root, {
     SESSION_SECRET: 'a-secret-of-32-characters-or-more!',
     CLOWK_PUBLISHABLE_KEY: key,
     CLOWK_API: api,

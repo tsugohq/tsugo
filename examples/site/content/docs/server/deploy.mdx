@@ -1,15 +1,16 @@
 ---
 title: Deploy
 description: One executable in a small Docker image.
-order: 6
+order: 8
 ---
 
-`tsugo build` checks the types and makes two things:
+`tsugo build` checks the types and makes these things:
 
 | Result | Content |
 |---|---|
 | `out/server` | The app and Bun, in one executable |
 | `out/public/` | Scripts, styles and the files of `public/` |
+| `out/actions` | The Go program, only if the app has Go actions |
 
 The image needs no `node_modules`:
 
@@ -23,7 +24,7 @@ EXPOSE 3000
 CMD ["./server"]
 ```
 
-`examples/app/Dockerfile` is the complete file, with the build and the database migrations.
+`examples/app/Dockerfile` is the complete file, with the build, Go and the database migrations. The final image has no Go tools.
 
 ## Variables
 

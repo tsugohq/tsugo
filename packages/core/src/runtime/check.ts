@@ -54,6 +54,9 @@ export type LoadCheck<Files extends readonly unknown[]> = (ctx: Load & Values<Fi
 
 export type ActionCheck<Files extends readonly unknown[], M, Method extends string> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M, Method>> }) => unknown
 
+/** Go receives JSON, so a Date is text. It can use the values of the hooks, and these three of the context. */
+export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url'> & { params: Params }>) => unknown
+
 export type HooksCheck<Files extends readonly unknown[]> = ReadonlyArray<(ctx: Context & Values<Files> & { errors: Errors }) => unknown>
 
 export type { Dep }

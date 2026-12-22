@@ -35,15 +35,11 @@ export function invalid(errors: Errors): Invalid {
 }
 
 export async function readInput(schema: Schema, request: Request): Promise<{ value: unknown } | Invalid> {
-  let raw: unknown
+  const body = await readBody(request)
 
-  try {
-    raw = await readRaw(request)
-  } catch {
-    return new Invalid({ input: ['The data is not complete or not valid'] }, 400)
-  }
+  if (body instanceof Invalid) return body
 
-  const result = await schema['~standard'].validate(raw)
+  const result = await schema['~standard'].validate(body.value)
 
   if (!result.issues) return { value: result.value }
 
@@ -58,16 +54,27 @@ export async function readInput(schema: Schema, request: Request): Promise<{ val
   return new Invalid(Object.fromEntries(errors))
 }
 
+/** "isText" is true for a form or a query, where a number is text. */
+export async function readBody(request: Request): Promise<{ value: unknown; isText: boolean } | Invalid> {
+  try {
+    return { value: await readRaw(request), isText: !isJson(request) }
+  } catch {
+    return new Invalid({ input: ['The data is not complete or not valid'] }, 400)
+  }
+}
+
+const typeOf = (request: Request) => request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+
+const isJson = (request: Request) => request.method !== 'GET' && /^application\/([\w.-]+\+)?json$/.test(typeOf(request))
+
 async function readRaw(request: Request): Promise<unknown> {
-  const type = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+  if (isJson(request)) return request.json()
 
-  if (request.method === 'GET' || !type) return toObject(new URL(request.url).searchParams)
-
-  if (type === 'application/json' || type.endsWith('+json')) return request.json()
+  if (request.method === 'GET' || !typeOf(request)) return toObject(new URL(request.url).searchParams)
 
   if (isForm(request)) return toObject(await request.formData())
 
-  throw new Error(`The content type ${type} is not supported`)
+  throw new Error(`The content type ${typeOf(request)} is not supported`)
 }
 
 export function isForm(request: Request): boolean {

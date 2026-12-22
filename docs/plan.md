@@ -212,7 +212,7 @@ the server, so that a wrong address stops the deploy and not the first user.
 ```text
 tsugo/
 ├── packages/
-│   ├── tsugo/               what an app installs: the CLI and the public names
+│   ├── tsugo/               what an app installs: the CLI, the public names, and go/ (the Go module)
 │   │
 │   ├── core/                @tsugo/core, only for tsugo and the plugins
 │   │   └── src/
@@ -225,9 +225,9 @@ tsugo/
 │   │       └── cli/         dev, build, start, routes, console
 │   │
 │   ├── create-tsugo/
+│   ├── clowk/               pieces for the sign-in with Clowk
 │   └── docs/                menu, search, documentation components
 │
-├── go/                      Go module: Ctx, Hook, server, type reader
 ├── examples/                site, app
 └── tests/                   runs the examples from start to end
 ```
@@ -246,6 +246,8 @@ Rules:
 7. A package imports its own files by its name, for example `@tsugo/core/runtime/app`. `@/` belongs to
    the app. No import starts with `#`.
 8. `build` always runs with `NODE_ENV=production`, set before Bun starts.
+9. The tests cover 90% or more of the lines and functions of each package. `pnpm check` stops below
+   that, and a file that no test loads counts as 0%.
 
 The CLI is in TypeScript and runs on Bun. Each project installs its own version.
 
@@ -342,13 +344,10 @@ Measures on a Mac, with a small action and no database:
 
 ### Limits that we know
 
-- The input check of nested objects reports the first type error only. The errors of the top level are
-  complete.
 - `z.string().length()` counts UTF-16 units and the Go validator counts characters. An emoji can give
   two different results.
 - A Go `int64` above 2^53 loses precision in TypeScript.
-- Not tested: action hooks in Go (`Before`), a Go action that answers `GET`, streaming, file uploads,
-  a real database, and VS Code itself. The editor test used `gopls check`.
+- Not tested: streaming, and VS Code itself. The editor test used `gopls check`.
 
 ## 8. Milestones
 
@@ -403,9 +402,20 @@ with Postgres, from packages that are outside the repository.
 Done when a small new app has sign-in, a protected area, a database and one form, and when tests
 prove that a request without a session never reaches a protected action or page.
 
+### M2.1: Clowk (done on 2026-12-22)
+
+`@tsugo/clowk` has pieces and not a plugin: the app puts `signIn`, `callback`, `signOut` and
+`signedIn` in its own files. The tests use a server that answers as Clowk, and not the real one.
+
 ### M3: version 0.3, Go
 
-The bridge, complete, in the framework.
+Done on 2026-12-22. One suite runs on the same app with the action in TypeScript and in Go. The
+end-to-end test uses a Go action with Postgres, and checks that the image has no Go tools.
+
+- The Go module is in the npm package (`node_modules/tsugo/go`), so the two sides have one version.
+- The Go program describes its own types, and the build changes them to TypeScript.
+- `GetReport` in `report.go` answers `GET`. `//tsugo:origin any` opens the action to other sites.
+- Not in Go: hooks, deps and files.
 
 Done when the five criteria of section 7 pass in the automatic tests.
 
@@ -429,5 +439,4 @@ Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18
 
 | Decision | Recommendation | Before |
 |---|---|---|
-| How a Go file says that it answers `GET` | `func GetReport`, to test | M3 |
 | License, public or private repository, npm | Private until one real app uses it | First real app |

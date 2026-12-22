@@ -1,3 +1,5 @@
+import { goAction } from '@tsugo/core/bridge/action'
+import type { GoRoute, GoSend } from '@tsugo/core/bridge/types'
 import type { ContentModule } from '@tsugo/core/content/compile'
 import { contentView, describe } from '@tsugo/core/content/page'
 import type { ContentPage } from '@tsugo/core/content/types'
@@ -16,12 +18,15 @@ export type Modules = Record<string, object>
 
 type PluginParts = Pick<Plugin, 'layouts' | 'components'>
 
+/** The actions of the Go program, and the function that calls it. */
+export type Go = { routes: GoRoute[]; send: GoSend }
+
 const HOOKS = ['before', 'after', 'around'] as const
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 /** Finds the module of each file that the manifest and the plugins name, and checks what it exports. */
-export function connect(modules: Modules, manifest: Manifest, plugins: PluginParts[], lang: string): Routes {
+export function connect(modules: Modules, manifest: Manifest, plugins: PluginParts[], lang: string, go?: Go): Routes {
   const layoutsOf = (files: string[]) => (files.length ? files.map(file => layoutOf(modules, file)) : [defaultLayout(lang)])
   const hooksOf = (files: string[], own: object = {}) => joinHooks([...files.map(file => hooksIn(modules, file)), own])
 
@@ -52,7 +57,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     }
   })
 
-  const actions = manifest.actions.flatMap(entry => actionsOf(modules, entry, hooksOf))
+  const actions = manifest.actions.flatMap(entry => (entry.go ? goActionsOf(entry, hooksOf(entry.hooks), go!) : actionsOf(modules, entry, hooksOf)))
 
   refuseTwoReads(manifest.views, actions)
 
@@ -137,6 +142,14 @@ function depOf(modules: Modules, file: string): Dep {
   if (typeof value?.start !== 'function') throw new TsugoError(`${file} must have a default export made with dep({ start })`)
 
   return value as Dep
+}
+
+function goActionsOf({ path, go }: ActionEntry, hooks: HookSet, { routes, send }: Go): ActionRoute[] {
+  return go!.functions.map(({ method }) => {
+    const route = routes.find(({ name }) => name === `${method} ${path}`)!
+
+    return { path, method, run: goAction(route, send), hooks, anyOrigin: go!.anyOrigin }
+  })
 }
 
 function actionsOf(modules: Modules, { file, path, hooks }: ActionEntry, join: (files: string[], own: object) => HookSet): ActionRoute[] {

@@ -1,0 +1,51 @@
+---
+title: Sign-in with Clowk
+description: Pieces that connect an app to Clowk.
+order: 7
+---
+
+`@tsugo/clowk` has the pieces, and you put them in the files of the app. It needs only the publishable key.
+
+## The connection
+
+```ts
+import { connectClowk } from '@tsugo/clowk'
+import { dep } from 'tsugo'
+
+export default dep({
+  start: ({ settings }) => connectClowk({ publishableKey: settings.clowkKey, afterSignIn: '/notes' }),
+})
+```
+
+This file is `app/deps/clowk.ts`. In the config, add `clowkKey: env('CLOWK_PUBLISHABLE_KEY')` to `settings`.
+
+## The addresses
+
+| File | Content |
+|---|---|
+| `app/actions/clowk/sign-in.ts` | `export { signIn as GET } from '@tsugo/clowk'` |
+| `app/actions/clowk/sign-up.ts` | `export { signUp as GET } from '@tsugo/clowk'` |
+| `app/actions/clowk/oauth/callback.ts` | `export { callback as GET } from '@tsugo/clowk'` |
+| `app/actions/clowk/sign-out.ts` | `export { signOut as default } from '@tsugo/clowk'` |
+
+In the Clowk instance, allow the address of the callback, for example `https://notes.example.com/clowk/oauth/callback`. Allow `http://localhost:3000/clowk/oauth/callback` too, for the work on your computer.
+
+## Protect an area
+
+`app/hooks/notes.ts`:
+
+```ts
+import { signedIn } from '@tsugo/clowk'
+
+export const before = [signedIn]
+```
+
+The pages and actions of `/notes` then have `user`, with `id`, `email`, `emailVerified`, `name` and `avatarUrl`. A visitor goes to Clowk, and comes back to the same page. A mobile app can send its token in `Authorization: Bearer`.
+
+For a page that everybody can open, use `findUser(ctx)` in its `load`. For the sign-out, use a form with `method="post"` and `action="/clowk/sign-out"`.
+
+## What to know
+
+- The app asks Clowk again when the access token ends, after one hour in most instances. A session that you end in Clowk ends in the app at that time.
+- If Clowk does not answer at that moment, the user gets a 503 and is not signed out.
+- After a sign-in that does not work, `errors.signIn` has a message for the next page.

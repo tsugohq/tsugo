@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 
+import { type Bridge, createBridge } from '@tsugo/core/bridge/process'
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
+import { buildGo, type GoBuild } from '@tsugo/core/build/go'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
 import { type LoadedConfig, loadConfig } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
@@ -15,6 +17,9 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
   manifest: Manifest
   routes: Routes
 
+  /** The Go actions. The program starts with bridge.start(). */
+  go?: GoBuild & { bridge: Bridge }
+
   /** Text files that the core and the plugins make, by name. public/ can replace them. */
   extras: Record<string, string>
 }
@@ -24,8 +29,9 @@ export async function prepare(root: string): Promise<Project> {
   const config = await loadConfig(root)
   const manifest = scan(root, config.output)
 
-  const { modules, assets, files, entry } = await bundle(root, manifest, config.plugins)
-  const routes = connect(modules, manifest, config.plugins, config.lang)
+  const [{ modules, assets, files, entry }, built] = await Promise.all([bundle(root, manifest, config.plugins), buildGo(root, manifest)])
+  const go = built ? { ...built, bridge: createBridge(built.binary, process.env) } : undefined
+  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go.routes, send: go.bridge.send })
 
   if (config.output === 'static') refuseHooks(manifest, routes)
 
@@ -36,10 +42,10 @@ export async function prepare(root: string): Promise<Project> {
 
   await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
   await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
-  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, routes.actions))
-  await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, routes.actions))
+  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, routes.actions, go?.routes))
+  await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, routes.actions, go?.routes))
 
-  return { root, config, manifest, routes, assets, files, entry, extras }
+  return { root, config, manifest, routes, assets, files, entry, extras, go }
 }
 
 /** A static page has no server, so its hooks would never run. */

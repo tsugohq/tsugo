@@ -24,7 +24,7 @@ export async function checkTypes(root: string): Promise<void> {
 
   const lines = out.split('\n').filter(line => line && !/^\S+\.(d\.)?[cm]?tsx?$/.test(line))
 
-  if (code) throw new TsugoError(explain(lines, err))
+  if (code) throw new TsugoError(explain(lines, err, await Bun.file(join(folder, 'check.ts')).text()))
 
   // A check that TypeScript did not read would pass without a check.
   if (!out.includes('.tsugo/check.ts')) throw new Error('TypeScript did not read .tsugo/check.ts')
@@ -45,9 +45,14 @@ async function compilerOf(root: string): Promise<string> {
   return join(dirname(file), bin.tsc ?? bin.tsc6!)
 }
 
-function explain(lines: string[], err: string): string {
+function explain(lines: string[], err: string, check: string): string {
   const isHooks = lines.some(line => line.startsWith('.tsugo/check.ts'))
   const title = isHooks ? 'A function asks for a value that its hooks do not give:' : 'The types are not correct:'
 
-  return `${title}\n  ${lines.join('\n  ') || err}`
+  const comments = check.split('\n')
+
+  // In the check file, the line before each check is a comment with the file of the app.
+  const named = lines.map(line => line.replace(/^\.tsugo\/check\.ts\((\d+),\d+\)/, (_, at: string) => comments[Number(at) - 2]!.slice(3)))
+
+  return `${title}\n  ${named.join('\n  ') || err}`
 }

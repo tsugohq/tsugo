@@ -13,7 +13,7 @@ import { createSessions } from '@tsugo/core/runtime/session'
 
 const EVENTS = `${PUBLIC_PATH}events`
 const FOLDERS = ['app', 'content', 'public']
-const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', ...FOLDERS])
+const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', 'go.mod', 'go.sum', ...FOLDERS])
 const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
 
 // The page asks for a new copy of itself after each change, and after the server starts again.
@@ -133,14 +133,26 @@ async function load(root: string): Promise<State> {
   try {
     const project = await prepare(root)
 
-    const { config, routes, assets } = project
+    const { config, routes, assets, go } = project
     const settings = readSettings(config, process.env)
     const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
     const app = createApp({ routes, settings, assets, sessions, deps: values, onError: rethrow })
 
-    return { project, app, stop }
+    const close = async () => {
+      await go?.bridge.close()
+      await stop()
+    }
+
+    // A Go program that does not start must not leave the deps open.
+    await go?.bridge.start().catch(async error => {
+      await close()
+
+      throw error
+    })
+
+    return { project, app, stop: close }
   } catch (error) {
     return { error }
   }

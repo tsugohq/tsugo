@@ -75,6 +75,18 @@ if (!result.ok) setErrors(result.errors)
 
 TypeScript knows the addresses, the values and the answers. For another method, write it first, and put the parameters last: `call('DELETE /api/orders/:id', undefined, { id })`.
 
+## A call from the server
+
+`load`, a hook or another action has `call` in its context. It is the same function, and the action runs as the same user, with its hooks:
+
+```ts
+export async function load({ call }: Load) {
+  const orders = await call('GET /api/orders', { page: 1 })
+
+  return { orders: orders.ok ? orders.data : [] }
+}
+```
+
 ## Calls from other sites
 
 A browser cannot use an action from another site: the answer is 403. For an action that other sites must call, add `export const origin = 'any'`. A server does not need it.

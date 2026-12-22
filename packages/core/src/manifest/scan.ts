@@ -1,7 +1,8 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { TsugoError } from '@tsugo/core/errors'
+import { goPath, type GoSource, readGo } from '@tsugo/core/manifest/go'
 import { comparePaths, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 
 export type ViewEntry = {
@@ -17,7 +18,10 @@ export type ViewEntry = {
   content?: true
 }
 
-export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'>
+export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> & {
+  /** The functions of a .go file. */
+  go?: GoSource
+}
 
 export type HookEntry = { area: string; file: string }
 
@@ -78,11 +82,12 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
 function actionsIn(root: string, hooks: HookEntry[]): ActionEntry[] {
   return codeIn(root, ACTIONS)
     .map(file => {
-      if (file.endsWith('.go')) throw new TsugoError(`${ACTIONS}/${file}: Go is not ready yet`)
+      const isGo = file.endsWith('.go')
+      const path = pathOf(isGo ? goPath(file) : file, ACTIONS)
+      const name = `${ACTIONS}/${file}`
+      const entry: ActionEntry = { path, file: name, params: paramsOf(path), hooks: hooksOf(path, hooks) }
 
-      const path = pathOf(file, ACTIONS)
-
-      return { path, file: `${ACTIONS}/${file}`, params: paramsOf(path), hooks: hooksOf(path, hooks) }
+      return isGo ? { ...entry, go: readGo(name, readFileSync(join(root, name), 'utf8')) } : entry
     })
     .sort((a, b) => comparePaths(a.path, b.path))
 }

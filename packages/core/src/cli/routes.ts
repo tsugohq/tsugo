@@ -23,7 +23,9 @@ async function actionsOf(root: string, { actions }: Manifest) {
   const transpiler = new Bun.Transpiler({ loader: 'ts' })
 
   const rows = await Promise.all(
-    actions.map(async ({ path, file, hooks }) => {
+    actions.map(async ({ path, file, hooks, go }) => {
+      if (go) return go.functions.map(({ method }) => [method, path, file, shortNames(hooks)])
+
       const { exports } = transpiler.scan(await Bun.file(join(root, file)).text())
       const methods = METHODS.filter(method => exports.includes(method) || (method === 'POST' && exports.includes('default')))
 
