@@ -51,16 +51,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tsugo
 
-  packages/docs:
-    devDependencies:
-      react:
-        specifier: ^19.3.1
-        version: 19.3.1
-      tsugo:
-        specifier: workspace:*
-        version: link:../tsugo
-
-  packages/tsugo:
+  packages/core:
     dependencies:
       '@mdx-js/mdx':
         specifier: ^3.1.1
@@ -108,6 +99,31 @@ importers:
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
+      tsugo:
+        specifier: workspace:*
+        version: link:../tsugo
+
+  packages/docs:
+    devDependencies:
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      tsugo:
+        specifier: workspace:*
+        version: link:../tsugo
+
+  packages/tsugo:
+    dependencies:
+      '@tsugo/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
 
 packages:
 

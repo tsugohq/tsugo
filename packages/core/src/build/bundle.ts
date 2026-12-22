@@ -1,0 +1,198 @@
+import { rmSync } from 'node:fs'
+import { basename, join, relative, resolve } from 'node:path'
+
+import type { BuildArtifact, BuildConfig, BunPlugin } from 'bun'
+
+import { TsugoError } from '@tsugo/core/errors'
+import type { Manifest } from '@tsugo/core/manifest/scan'
+import type { Plugin } from '@tsugo/core/plugin'
+import type { Assets } from '@tsugo/core/runtime/assets'
+
+export type Bundle = {
+  /** The modules of the app, by file. */
+  modules: Record<string, object>
+  assets: Assets
+
+  /** Files for the browser: name and content. */
+  files: Array<{ name: string; content: Blob }>
+}
+
+export const PUBLIC_PATH = '/_tsugo/'
+
+/** These stay outside the server bundle, so that there is only one copy of each. */
+const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', 'tsugo', 'tsugo/*', '@tsugo/core', '@tsugo/core/*']
+
+type Island = { name: string; file: string }
+
+/** Makes one bundle for the server, then one script for each island that the server bundle found. */
+export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = []): Promise<Bundle> {
+  const work = join(root, '.tsugo/bundle')
+
+  rmSync(work, { recursive: true, force: true })
+
+  const islands = new Map<string, Island>()
+  const server = await buildServer(root, work, manifest, plugins, islands)
+  const client = await buildClient(root, work, plugins, [...islands.values()])
+
+  const files = [...server.filter(isPublic), ...client.outputs.filter(isScript)]
+  const css = server.filter(output => output.path.endsWith('.css')).map(addressOf)
+  const entry = server.find(output => output.kind === 'entry-point')!
+
+  return {
+    modules: (await import(entry.path)).modules,
+    assets: { css, islands: client.scripts },
+    files: files.map(output => ({ name: basename(output.path), content: output })),
+  }
+}
+
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>) {
+  const files = [...new Set([...manifest.views.flatMap(filesOf), ...(manifest.notFound ? filesOf(manifest.notFound) : []), ...plugins.flatMap(filesOfPlugin)])]
+  const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(resolve(root, file))}`)
+  const names = files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`)
+  const entry = join(work, 'server.ts')
+
+  await Bun.write(entry, `${imports.join('\n')}\n\nexport const modules = {\n${names.join('\n')}\n}\n`)
+
+  return run(root, {
+    entrypoints: [entry],
+    outdir: join(work, 'server'),
+    target: 'bun',
+    external: EXTERNAL,
+    sourcemap: 'inline',
+    plugins: [islandPlugin(root, islands), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
+  })
+}
+
+async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[]) {
+  if (!islands.length) return { outputs: [], scripts: {} }
+
+  const entries = await Promise.all(
+    islands.map(async ({ name, file }) => {
+      const entry = join(work, `${name}.ts`)
+
+      await Bun.write(entry, `import { hydrate } from 'tsugo/client'\n\nimport Component from ${JSON.stringify(file)}\n\nhydrate(${JSON.stringify(name)}, Component)\n`)
+
+      return entry
+    }),
+  )
+
+  const outputs = await run(root, {
+    entrypoints: entries,
+    outdir: join(work, 'client'),
+    target: 'browser',
+    splitting: true,
+    plugins: plugins.flatMap(bundlerOf),
+    minify: process.env.NODE_ENV === 'production',
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'development'),
+      'process.env': '{}',
+    },
+  })
+
+  const scripts: Record<string, string> = {}
+
+  for (const { name } of islands) {
+    const output = outputs.find(({ kind, path }) => kind === 'entry-point' && basename(path).startsWith(`${name}-`))
+
+    if (!output) throw new Error(`The bundler made no script for ${name}`)
+
+    scripts[name] = addressOf(output)
+  }
+
+  return { outputs, scripts }
+}
+
+/** On the server, the default component of a .client.tsx file becomes an island. */
+function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
+  const ORIGINAL = '?original'
+  const transpiler = new Bun.Transpiler({ loader: 'tsx' })
+
+  return {
+    name: 'tsugo-islands',
+
+    setup(builder) {
+      builder.onResolve({ filter: /\?original$/ }, ({ path }) => ({ path }))
+
+      builder.onLoad({ filter: /\?original$/ }, async ({ path }) => ({
+        loader: 'tsx',
+        contents: await Bun.file(path.slice(0, -ORIGINAL.length)).text(),
+      }))
+
+      builder.onLoad({ filter: /\.client\.tsx$/ }, async ({ path }) => {
+        const file = relative(root, path)
+        const source = await Bun.file(path).text()
+        const { exports } = transpiler.scan(source)
+
+        if (exports.length !== 1 || exports[0] !== 'default') {
+          throw new TsugoError(`${file} must export only a default component. Put the other exports in a different file.`)
+        }
+
+        // The transpiler removes the comments, so only real code can match.
+        const variable = /\bprocess\.env\b(?!\.NODE_ENV\b)(\.\w+)?/.exec(transpiler.transformSync(source))
+
+        if (variable) {
+          throw new TsugoError(`${file} uses ${variable[0]}, but a browser has no environment variables. Send the value as a prop.`)
+        }
+
+        const name = `${basename(path, '.client.tsx').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
+
+        islands.set(path, { name, file: path })
+
+        return {
+          loader: 'js',
+          contents: `import { island } from 'tsugo/island'\nimport Component from ${JSON.stringify(path + ORIGINAL)}\n\nexport default island(${JSON.stringify(name)}, Component)\n`,
+        }
+      })
+    },
+  }
+}
+
+function contentPlugin(root: string): BunPlugin {
+  return {
+    name: 'tsugo-content',
+
+    setup(builder) {
+      builder.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => {
+        // The compiler is large, so an app without content does not load it.
+        const { compileContent } = await import('@tsugo/core/content/compile')
+
+        return { loader: 'js', contents: await compileContent(relative(root, path), await Bun.file(path).text()) }
+      })
+    },
+  }
+}
+
+async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> {
+  const result = await Bun.build({
+    ...config,
+    root,
+    env: 'disable',
+    publicPath: PUBLIC_PATH,
+    naming: { entry: '[name]-[hash].[ext]', chunk: '[name]-[hash].[ext]', asset: '[name]-[hash].[ext]' },
+    throw: false,
+  })
+
+  if (result.success) return result.outputs
+
+  const lines = result.logs.map(({ message, position }) => {
+    // An error of a plugin has no position, and its message already names the file.
+    const place = position?.line ? `${relative(root, position.file)}:${position.line}:${position.column}: ` : ''
+
+    return `  ${place}${message}`
+  })
+
+  throw new TsugoError(`The app does not compile:\n${lines.join('\n')}`)
+}
+
+const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...layouts, file]
+
+const filesOfPlugin = ({ layouts = [], components = [] }: Plugin) => [...layouts.map(({ file }) => file), ...components]
+
+const bundlerOf = ({ bundler = [] }: Plugin) => bundler
+
+const addressOf = ({ path }: BuildArtifact) => PUBLIC_PATH + basename(path)
+
+const isPublic = ({ kind }: BuildArtifact) => kind === 'asset'
+
+/** The CSS of the islands is already in the CSS of the server bundle. */
+const isScript = ({ path }: BuildArtifact) => !path.endsWith('.css')

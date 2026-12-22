@@ -5,15 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./docs.css": "./src/docs.css",
     "./parts": "./src/parts.tsx",
+    "./layout": "./src/layout.tsx",
     "./components": "./src/components.tsx",
-    "./docs.css": "./src/docs.css"
-  },
-  "imports": {
-    "#docs/*.css": "./src/*.css",
-    "#docs/*.client": "./src/*.client.tsx",
-    "#docs/*.tsx": "./src/*.tsx",
-    "#docs/*": "./src/*.ts"
+    "./copy.client": "./src/copy.client.tsx",
+    "./search.client": "./src/search.client.tsx",
+    "./*": "./src/*.ts"
   },
   "scripts": {
     "test": "bun test",

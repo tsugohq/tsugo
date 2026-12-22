@@ -1,10 +1,10 @@
 import type { Layout } from 'tsugo'
 
-import '#docs/docs.css'
+import '@tsugo/docs/docs.css'
 
-import { Contents, type load, Menu, MenuButton, NextLinks, Search } from '#docs/parts.tsx'
+import { Contents, type load, Menu, MenuButton, NextLinks, Search } from '@tsugo/docs/parts'
 
-export { load } from '#docs/parts.tsx'
+export { load } from '@tsugo/docs/parts'
 
 /** The layout of docs(). It has only the public parts, so an app can copy it and change it. */
 export default function DocsLayout({ children, ...docs }: Layout<typeof load>) {

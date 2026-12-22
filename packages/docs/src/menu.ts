@@ -1,6 +1,6 @@
 import type { ContentPage } from 'tsugo'
 
-import { isBelow } from '#docs/paths'
+import { isBelow } from '@tsugo/docs/paths'
 
 export type Group = {
   title: string

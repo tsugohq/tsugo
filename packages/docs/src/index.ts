@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { Plugin } from 'tsugo'
 
-import { makeIndex } from '#docs/search'
+import { makeIndex } from '@tsugo/docs/search'
 
 export type DocsOptions = {
   /** The address of the documentation. Its files are in the same folder of content/. */

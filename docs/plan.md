@@ -210,7 +210,9 @@ the first use, and a test can replace it.
 ```text
 tsugo/
 ├── packages/
-│   ├── tsugo/
+│   ├── tsugo/               what an app installs: the CLI and the public names
+│   │
+│   ├── core/                @tsugo/core, only for tsugo and the plugins
 │   │   └── src/
 │   │       ├── config/      defineConfig, env, settings
 │   │       ├── manifest/    reads the folders, finds conflicts
@@ -239,7 +241,8 @@ Rules:
 4. Apps never import Hono, so that we can replace it.
 5. All packages have the same version.
 6. A folder becomes a package only when a second app needs it.
-7. The framework imports its own files with `#tsugo/`, from its `package.json`. `@/` belongs to the app.
+7. A package imports its own files by its name, for example `@tsugo/core/runtime/app`. `@/` belongs to
+   the app. No import starts with `#`.
 8. `build` always runs with `NODE_ENV=production`, set before Bun starts.
 
 The CLI is in TypeScript and runs on Bun. Each project installs its own version.

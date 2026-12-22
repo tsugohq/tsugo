@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 
 import type { ContentPage, Section } from 'tsugo'
 
-import { docs } from '#docs/index'
-import { makeMenu } from '#docs/menu'
-import { type Entry, find, makeIndex } from '#docs/search'
+import { docs } from '@tsugo/docs/index'
+import { makeMenu } from '@tsugo/docs/menu'
+import { type Entry, find, makeIndex } from '@tsugo/docs/search'
 
 const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {} })
 

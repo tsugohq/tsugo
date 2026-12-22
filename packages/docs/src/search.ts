@@ -1,6 +1,6 @@
 import type { ContentPage } from 'tsugo'
 
-import { isBelow } from '#docs/paths'
+import { isBelow } from '@tsugo/docs/paths'
 
 /** One entry for each section: address, title of the page, heading, text. */
 export type Entry = [href: string, page: string, heading: string, text: string]

@@ -28,7 +28,7 @@ export default tseslint.config(
       ],
 
       '@typescript-eslint/triple-slash-reference': ['error', { path: 'always' }],
-      'no-restricted-imports': ['error', { patterns: [{ regex: '^\\.\\.?/', message: 'Use an alias: @/ in an app, #tsugo/ in the framework.' }] }],
+      'no-restricted-imports': ['error', { patterns: [{ regex: '^\\.\\.?/', message: 'Use @/ in an app, and the name of the package in a package.' }] }],
 
       'curly': ['warn', 'multi-line'],
       'no-console': ['warn', { allow: ['warn', 'error'] }],

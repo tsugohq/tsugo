@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
-import { type Entry, find } from '#docs/search'
+import { type Entry, find } from '@tsugo/docs/search'
 
 export default function Search({ index, label }: { index: string; label: string }) {
   const dialog = useRef<HTMLDialogElement>(null)

@@ -1,0 +1,22 @@
+import type { BunPlugin } from 'bun'
+
+import type { ContentPage } from '@tsugo/core/content/types'
+
+export type Site = { name: string; url: string; content: ContentPage[] }
+
+/** A plugin adds only these things. It cannot change the core. */
+export type Plugin = {
+  name: string
+
+  /** A layout for the content pages of an address. `file` is an absolute path. */
+  layouts?: Array<{ path: string; file: string; options?: object }>
+
+  /** Files with components that all the .mdx pages can use. Absolute paths. */
+  components?: string[]
+
+  /** More files for the site, for example a search index. The key is the address, without the first "/". */
+  files?: (site: Site) => Record<string, string>
+
+  /** Plugins for the bundler of Bun, for example Tailwind. */
+  bundler?: BunPlugin[]
+}

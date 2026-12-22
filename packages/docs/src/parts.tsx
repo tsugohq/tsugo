@@ -1,10 +1,10 @@
 import type { ContentPage, Load } from 'tsugo'
 
-import type { DocsOptions } from '#docs/index'
-import { type Group, makeMenu } from '#docs/menu'
-import SearchIsland from '#docs/search.client'
+import type { DocsOptions } from '@tsugo/docs/index'
+import { type Group, makeMenu } from '@tsugo/docs/menu'
+import SearchIsland from '@tsugo/docs/search.client'
 
-export type { Group } from '#docs/menu'
+export type { Group } from '@tsugo/docs/menu'
 
 type Options = DocsOptions & { path: string; index: string }
 
