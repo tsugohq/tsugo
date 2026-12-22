@@ -15,6 +15,7 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, actions: Act
   )
 
   return `// Tsugo writes this file. Do not change it.
+import 'tsugo/types'
 import type { Call, Provided, Started } from 'tsugo'
 
 declare global {

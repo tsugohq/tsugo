@@ -1,0 +1,55 @@
+---
+title: Hooks
+description: Code that runs before, after or around pages and actions.
+order: 3
+---
+
+A hook receives the same context as an action. It can stop the request with a `Response`, or return values for the context:
+
+```ts
+import { type Context, redirect } from 'tsugo'
+
+export async function signedIn({ session, db }: Context) {
+  const id = session.get('userId')
+  const user = id ? await findUser(db, id) : undefined
+
+  return user ? { user } : redirect('/sign-in')
+}
+```
+
+## Protect an area
+
+The path of a file in `app/hooks` is an address. `app/hooks/account.ts` protects `/account` and all below it, pages and actions:
+
+```ts
+import { signedIn } from '@/lib/hooks'
+
+export const before = [signedIn]
+```
+
+`app/hooks/index.ts` is for the complete app. A page or an action can also export `before`, `after` or `around`.
+
+A page of the area asks for its values with the name of the area:
+
+```ts
+export function load({ user }: Load<'/account'>) {
+  return { email: user.email }
+}
+```
+
+An action does the same: `Action<typeof schema, '/account'>`.
+
+## The order
+
+```text
+around → before (area) → before (file) → input → action or load → after (file) → after (area)
+```
+
+`tsugo routes` shows the hook files of each address.
+
+## What stops the build
+
+- A function that asks for a value that its hooks do not give.
+- A hook file for an address that does not exist.
+- An export with a wrong name, such as `befor`.
+- Hooks in a layout, because a layout protects nothing.

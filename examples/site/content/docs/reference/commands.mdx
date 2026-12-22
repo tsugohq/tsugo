@@ -6,8 +6,9 @@ description: The commands of the tsugo CLI.
 | Command | Use |
 |---|---|
 | `tsugo dev` | Work on the site, with reload |
-| `tsugo build` | Make the site in `out/` |
-| `tsugo start` | Serve `out/` on this computer |
-| `tsugo routes` | Show the pages and their files |
+| `tsugo build` | Make `out/`: a static site, or an executable |
+| `tsugo start` | Run what the build made |
+| `tsugo routes` | Show the pages and actions, with their files and hooks |
+| `tsugo console` | Use the deps of the app in a prompt |
 
 `dev` and `start` use the port 3000. Change it with `--port 4000`.

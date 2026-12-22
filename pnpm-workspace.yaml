@@ -4,3 +4,7 @@ packages:
 
 # If not, bun-plugin-tailwind installs the npm copy of Bun, which hides the installed one.
 autoInstallPeers: false
+
+# drizzle-kit uses esbuild, which works without its install script.
+allowBuilds:
+  esbuild: false

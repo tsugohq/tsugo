@@ -37,10 +37,11 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   let changed: string | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let working = false
+  let closed = false
 
   async function rebuild() {
     // A change during a build waits, so that two builds never write the same files.
-    if (working || changed === undefined) return
+    if (closed || working || changed === undefined) return
 
     const file = changed
     const start = performance.now()
@@ -111,6 +112,8 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   }
 
   async function close() {
+    closed = true
+
     clearTimeout(timer)
     stopWatching()
 
@@ -151,9 +154,13 @@ function rethrow(error: unknown): never {
 async function devSecret(root: string): Promise<string> {
   const file = Bun.file(join(root, '.tsugo/dev_secret'))
 
-  if (!(await file.exists())) await Bun.write(file, crypto.randomUUID() + crypto.randomUUID())
+  if (await file.exists()) return file.text()
 
-  return file.text()
+  const secret = crypto.randomUUID() + crypto.randomUUID()
+
+  await Bun.write(file, secret)
+
+  return secret
 }
 
 async function answer({ project, app }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {

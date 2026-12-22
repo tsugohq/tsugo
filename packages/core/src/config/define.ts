@@ -9,13 +9,13 @@ export type Config = {
   /** Public address, for example https://example.com. The sitemap uses it. */
   url: string
 
-  /** static: files in out/. server: not ready yet. */
+  /** static: files in out/. server: one executable. */
   output?: 'static' | 'server'
 
   /** Language of the default HTML document. */
   lang?: string
 
-  /** Values for `load`. Use env('NAME') for a secret. */
+  /** Values for `load`, actions, hooks and deps. Use env('NAME') for a secret. */
   settings?: Record<string, string | Secret>
 
   plugins?: Plugin[]

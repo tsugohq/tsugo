@@ -152,8 +152,13 @@ test('an app with a server: actions, session, deps, and a new version after a ch
 
   const again = await createDev(root, () => {})
 
-  close = again.close
+  close = () => {}
 
   expect(await (await again.fetch(new Request('http://localhost/', { headers: { cookie: cookie.split(';')[0]! } }))).text()).toContain('two <!-- -->ana')
-  expect(log).toEqual(['start', 'stop', 'start', 'stop', 'start'])
+
+  // There can be more builds than changes, but never two versions of a dep at the same time.
+  await again.close()
+
+  expect(log.length).toBeGreaterThanOrEqual(6)
+  expect(log).toEqual(log.map((_, i) => (i % 2 ? 'stop' : 'start')))
 })

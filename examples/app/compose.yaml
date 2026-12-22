@@ -1,0 +1,23 @@
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_PASSWORD: only-for-this-computer
+    healthcheck:
+      test: pg_isready -U postgres
+      interval: 1s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      args:
+        APP_URL: http://localhost:3000
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      DATABASE_URL: postgres://postgres:only-for-this-computer@db/postgres
+      SESSION_SECRET: ${SESSION_SECRET:?Make one with openssl rand -hex 32}
+    depends_on:
+      db:
+        condition: service_healthy

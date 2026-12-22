@@ -1,0 +1,41 @@
+---
+title: Deploy
+description: One executable in a small Docker image.
+order: 6
+---
+
+`tsugo build` checks the types and makes two things:
+
+| Result | Content |
+|---|---|
+| `out/server` | The app and Bun, in one executable |
+| `out/public/` | Scripts, styles and the files of `public/` |
+
+The image needs no `node_modules`:
+
+```dockerfile
+FROM gcr.io/distroless/cc-debian12:nonroot
+
+WORKDIR /app
+COPY --from=build /app/out ./
+
+EXPOSE 3000
+CMD ["./server"]
+```
+
+`examples/app/Dockerfile` is the complete file, with the build and the database migrations.
+
+## Variables
+
+| Name | Use |
+|---|---|
+| `SESSION_SECRET` | Necessary. 32 characters or more |
+| `PORT` | The port. The default is 3000 |
+| `HOST` | The address to listen on. The default is `0.0.0.0` |
+| The names in `settings` | The server does not start if one is missing |
+
+## Behind a proxy
+
+The build puts `url` in the executable, so it must be the real public address. With `https`, the cookie of the session works only over HTTPS.
+
+The executable is for the computer that made it. For another one, use `tsugo build --target linux-x64`, or `linux-arm64`.

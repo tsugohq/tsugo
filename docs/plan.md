@@ -163,6 +163,8 @@ export default async function deleteAccount({ user, accounts }: Action<typeof sc
 - `actions/api/v1/orders/[id].ts` is `/api/v1/orders/:id`. There is no separate concept for an API.
 - An input that is not valid gives a 422 with `{ ok: false, errors: { field: [...] } }`, and the
   action does not run.
+- The export is `schema` and the value is `input`. With one name, `Action<typeof input>` would point to
+  the parameter of the function, and TypeScript would refuse it.
 - A page and an action with the same `GET` path stop the build.
 - Each action is a public endpoint. Only its hooks and its input protect it.
 
@@ -193,8 +195,8 @@ export default dep({
 })
 ```
 
-A dep is only for something that connects outside the app. The file name is its name. It starts at
-the first use, and a test can replace it.
+A dep is only for something that connects outside the app. The file name is its name. It starts with
+the server, so that a wrong address stops the deploy and not the first user.
 
 ## 4. Output
 
@@ -390,8 +392,13 @@ with 200 pages, with:
 
 ### M2: version 0.2, server
 
-Actions, input, hooks, deps, sessions, CSRF protection, the typed client, the console and the Docker
-image.
+Done on 2026-12-22. Actions, input, hooks, deps, sessions, CSRF protection, the typed client, the
+console and the Docker image work. `examples/app` is the small app, and `pnpm e2e` uses it in Docker
+with Postgres, from packages that are outside the repository.
+
+- A generated `.tsugo/check.ts` proves that the hooks of each page and action give what it asks for.
+- The session is an encrypted cookie. The server keeps no list, so it cannot end one copy of a cookie.
+- Sign-in is code of the app. A Clowk plugin comes later.
 
 Done when a small new app has sign-in, a protected area, a database and one form, and when tests
 prove that a request without a session never reaches a protected action or page.
@@ -423,6 +430,4 @@ Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18
 | Decision | Recommendation | Before |
 |---|---|---|
 | How a Go file says that it answers `GET` | `func GetReport`, to test | M3 |
-| Sessions | Signed cookie, with sign-in as a plugin | M2 |
-| Database library | Drizzle, behind a dep | M2 |
-| License, public or private repository, npm | Private until M2 works | M2 |
+| License, public or private repository, npm | Private until one real app uses it | First real app |

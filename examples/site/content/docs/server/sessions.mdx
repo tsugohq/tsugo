@@ -1,0 +1,37 @@
+---
+title: Sessions
+description: Small values for one browser, in an encrypted cookie.
+order: 4
+---
+
+Declare the values in a file such as `app/session.d.ts`:
+
+```ts
+declare namespace Tsugo {
+  interface Session {
+    userId: string
+  }
+}
+```
+
+Then use them in an action, a hook or `load`:
+
+| Call | Use |
+|---|---|
+| `session.get('userId')` | Read a value |
+| `session.set('userId', user.id)` | Keep a value |
+| `session.delete('userId')` | Remove a value |
+| `session.clear()` | Remove all, for example at sign-out |
+
+`load` can also write in the session, because the HTML goes after it.
+
+## The secret
+
+A server needs `SESSION_SECRET`, with 32 characters or more. Make one with `openssl rand -hex 32`. A new secret signs all users out. `tsugo dev` makes its own.
+
+## What to know
+
+- The browser keeps the cookie, but cannot read or change it. It ends after 14 days without a visit.
+- Keep only an ID, and the rest in the database. A cookie has space for 4 KB.
+- The server has no list of sessions. If somebody copied a cookie before the sign-out, that copy continues to work. If this is a risk for the app, keep a session ID in the database, and check it in a hook.
+- Tsugo does not limit the number of sign-in attempts. Do that in a hook, or in the proxy.

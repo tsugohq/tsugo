@@ -1,0 +1,26 @@
+---
+title: Server
+description: Actions, sessions and a database, in one executable.
+order: 3
+---
+
+Set `output: 'server'` in the config. The build then makes one executable, and each page renders when somebody asks for it.
+
+```ts
+export default defineConfig({
+  name: 'Notes',
+  url: 'https://notes.example.com',
+  output: 'server',
+  settings: { databaseUrl: env('DATABASE_URL') },
+})
+```
+
+<Cards>
+  <Card title="Actions" href="/docs/server/actions">Receive data from a form, an island or another program.</Card>
+  <Card title="Hooks" href="/docs/server/hooks">Protect pages and actions.</Card>
+  <Card title="Sessions" href="/docs/server/sessions">Know who the user is.</Card>
+  <Card title="Deps" href="/docs/server/deps">Connect to a database.</Card>
+  <Card title="Deploy" href="/docs/server/deploy">Run it in Docker.</Card>
+</Cards>
+
+`examples/app` in the repository uses all of this: accounts, a protected area, a database and a form.

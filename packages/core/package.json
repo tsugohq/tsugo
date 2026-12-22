@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./types": "./types.d.ts",
     "./content/page": "./src/content/page.tsx",
     "./runtime/document": "./src/runtime/document.tsx",
     "./runtime/island": "./src/runtime/island.tsx",
