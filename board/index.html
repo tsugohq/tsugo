@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tsugo board</title>
+<meta name="claude:search" content="The work board of the Tsugo web framework: a checklist in steps, from page changes without a reload to a dashboard that updates by itself when the database changes. A person ticks a task, marks it as started, adds a task, and filters by who does it. White page with one orange accent and a progress bar for each step. Also called a roadmap, a to-do list or a backlog.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* colors */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #14100e);
+  --field: light-dark(#c2410c, #7c2d0a);
+  --on-field: #ffffff;
+  --ink: light-dark(#1c1917, #f3efec);
+  --soft: light-dark(#625b55, #b3aaa3);
+  --line: light-dark(#e3dfdc, #352e2a);
+  --fill: light-dark(#f7f5f3, #1f1a17);
+  --accent: light-dark(#b93a08, #ff9a62);
+  --track: light-dark(#ebe7e4, #352e2a);
+}
+
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+
+/* page */
+* { box-sizing: border-box; min-width: 0 }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 'Schibsted Grotesk', system-ui, sans-serif;
+  overflow-x: clip;
+}
+
+header, main { padding-inline: max(16px, calc((100vw - 920px) / 2)) }
+
+/* top */
+header { padding-block: 32px 28px; background: var(--field); color: var(--on-field) }
+
+h1 { margin: 0; font-size: clamp(32px, 6vw, 46px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em }
+
+header p { max-width: 60ch; margin: 10px 0 0 }
+
+.path { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; margin-top: 24px }
+
+.path a { display: block; color: inherit; font-size: 14px; line-height: 1.3; text-decoration: none }
+
+.path i { display: block; height: 10px; margin-bottom: 8px; overflow: hidden; background: rgb(255 255 255 / 28%) }
+
+.path b { display: block; height: 100%; background: #fff }
+
+/* filters and the new task */
+main { padding-block: 20px 72px }
+
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 6px }
+
+button, select, input { font: inherit; color: inherit }
+
+.tabs button, .plain {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed=true], .plain { border-color: var(--ink); background: var(--ink); color: var(--bg); font-weight: 600 }
+
+form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px }
+
+form input { flex: 1 1 240px }
+
+form input, select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg) }
+
+.note { margin: 12px 0 0; color: var(--accent) }
+
+.note:empty { display: none }
+
+/* steps */
+details { margin-top: 18px; border-top: 2px solid var(--ink); scroll-margin-top: 12px }
+
+summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 14px 0; list-style: none; cursor: pointer }
+
+summary::-webkit-details-marker { display: none }
+
+h2 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -.01em }
+
+summary p { grid-column: 1 / -1; max-width: 66ch; margin: 0; color: var(--soft) }
+
+.count { font-weight: 600; font-variant-numeric: tabular-nums }
+
+/* tasks */
+ul { margin: 0; padding: 0; list-style: none }
+
+li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 8px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line) }
+
+li.doing { background: var(--fill) }
+
+.tick { display: grid; place-items: center; width: 44px; height: 44px; margin-top: -9px }
+
+.tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent) }
+
+li strong { display: block; font-weight: 600 }
+
+li p { max-width: 66ch; margin: 2px 0 0; color: var(--soft); font-size: 15px }
+
+li.done strong { color: var(--soft); font-weight: 400; text-decoration: line-through }
+
+li.done p { display: none }
+
+.who { color: var(--soft); font-size: 14px }
+
+.who.you { color: var(--accent); font-weight: 600 }
+
+.act { display: flex; gap: 4px; align-items: center }
+
+.act button { min-height: 44px; margin-top: -9px; padding: 0 12px; border: 0; background: none; color: var(--soft); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+
+.none { padding: 14px 0; border-top: 1px solid var(--line); color: var(--soft) }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+
+@media (max-width: 600px) {
+  .path { grid-auto-flow: row; gap: 8px }
+
+  .path a { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center }
+
+  .path i { margin: 0 }
+
+  li { grid-template-columns: 44px minmax(0, 1fr) }
+
+  .act { grid-column: 2; margin-left: -12px }
+
+  .act button { margin-top: 0 }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Tsugo board</h1>
+  <p>The goal: a dashboard stays open, something changes in the database, and the screen updates by itself. No refresh and no polling.</p>
+  <nav class="path" id="path" aria-label="Steps"></nav>
+</header>
+
+<main>
+  <div class="bar">
+    <div class="tabs" id="owners"></div>
+    <div class="tabs" id="states"></div>
+  </div>
+
+  <form id="add">
+    <input id="new-title" maxlength="140" placeholder="A new task" aria-label="A new task">
+    <select id="new-step" aria-label="Step"></select>
+    <select id="new-owner" aria-label="Who does it"><option value="claude">Claude</option><option value="you">You</option></select>
+    <button class="plain">Add task</button>
+  </form>
+
+  <p class="note" id="note" role="status">Loading the tasks…</p>
+
+  <div id="list"></div>
+</main>
+
+<script>
+{
+  const $ = id => document.getElementById(id)
+  const OWNERS = { claude: 'Claude', you: 'You' }
+  const view = { owner: 'all', state: 'open' }
+  const opened = new Map()
+  const waiting = new Map()
+
+  let db = null
+  let steps = []
+  let items = []
+  let removing = null
+
+  function el(tag, props = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), props)
+
+    node.append(...children)
+
+    return node
+  }
+
+  const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0)
+  const tasksOf = step => items.filter(item => item.step === step.id).sort(byOrder)
+  const isOpen = item => item.status !== 'done'
+  const isShown = item => (view.owner === 'all' || item.owner === view.owner) && (view.state === 'all' || isOpen(item))
+
+  function say(text) {
+    $('note').textContent = text
+  }
+
+  /* One write at a time for each task. The last value wins. */
+  async function save(item) {
+    if (!db) return say('This change is not saved: the page has no connection to its data.')
+
+    if (waiting.has(item.id)) return waiting.set(item.id, true)
+
+    waiting.set(item.id, false)
+
+    try {
+      await db.doc('items/' + item.id).set({ ...item })
+      say('')
+    } catch {
+      say('The last change was not saved. Try it again.')
+    }
+
+    const again = waiting.get(item.id)
+
+    waiting.delete(item.id)
+
+    if (again) save(items.find(({ id }) => id === item.id))
+  }
+
+  function change(item, values) {
+    const next = { ...item, ...values }
+
+    items = items.map(old => (old.id === item.id ? next : old))
+    draw()
+    save(next)
+  }
+
+  function today() {
+    const now = new Date()
+
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-')
+  }
+
+  async function remove(item) {
+    if (removing !== item.id) {
+      removing = item.id
+
+      return draw()
+    }
+
+    try {
+      await db.doc('items/' + item.id).delete()
+
+      items = items.filter(({ id }) => id !== item.id)
+      draw()
+    } catch {
+      say('The task was not removed. Try it again.')
+    }
+  }
+
+  function task(item) {
+    const tick = el('input', { type: 'checkbox', id: 'tick-' + item.id, checked: !isOpen(item) })
+    const start = el('button', { type: 'button', id: 'start-' + item.id, textContent: item.status === 'doing' ? 'Stop' : 'Start' })
+    const erase = el('button', { type: 'button', id: 'erase-' + item.id, textContent: removing === item.id ? 'Remove it?' : 'Remove' })
+
+    tick.setAttribute('aria-label', 'Done: ' + item.title)
+    tick.onchange = () => change(item, tick.checked ? { status: 'done', done_at: today() } : { status: 'todo', done_at: null })
+    start.onclick = () => change(item, { status: item.status === 'doing' ? 'todo' : 'doing' })
+    erase.onclick = () => remove(item)
+
+    const state = [OWNERS[item.owner], item.status === 'doing' && 'in progress', !isOpen(item) && item.done_at && 'done on ' + item.done_at].filter(Boolean).join(', ')
+
+    return el('li', { className: item.status },
+      el('label', { className: 'tick' }, tick),
+      el('div', {},
+        el('strong', { textContent: item.title }),
+        el('p', { textContent: item.note ?? '' }),
+        el('span', { className: 'who ' + (isOpen(item) ? item.owner : ''), textContent: state })),
+      el('div', { className: 'act' }, ...(isOpen(item) ? [start, erase] : [])))
+  }
+
+  function section(step, current) {
+    const all = tasksOf(step)
+    const shown = all.filter(isShown)
+    const box = el('details', { id: 'step-' + step.id, open: opened.get(step.id) ?? step === current })
+
+    box.ontoggle = () => opened.set(step.id, box.open)
+
+    box.append(
+      el('summary', { id: 'sum-' + step.id },
+        el('h2', { textContent: step.title }),
+        el('span', { className: 'count', textContent: all.filter(item => !isOpen(item)).length + ' of ' + all.length }),
+        el('p', { textContent: step.result })),
+      shown.length ? el('ul', {}, ...shown.map(task)) : el('div', { className: 'none', textContent: all.length ? 'Nothing here for this filter.' : 'No task yet.' }))
+
+    return box
+  }
+
+  function tabs(id, options, field) {
+    $(id).replaceChildren(...options.map(([value, text]) => {
+      const button = el('button', { type: 'button', id: field + '-' + value, textContent: text })
+
+      button.setAttribute('aria-pressed', String(view[field] === value))
+      button.onclick = () => {
+        view[field] = value
+        draw()
+      }
+
+      return button
+    }))
+  }
+
+  function draw() {
+    const focus = document.activeElement?.id
+    const current = steps.find(step => tasksOf(step).some(isOpen))
+    const count = owner => items.filter(item => isOpen(item) && (owner === 'all' || item.owner === owner)).length
+
+    tabs('owners', [['all', 'Everyone ' + count('all')], ['you', 'You ' + count('you')], ['claude', 'Claude ' + count('claude')]], 'owner')
+    tabs('states', [['open', 'Open'], ['all', 'With done']], 'state')
+
+    $('path').replaceChildren(...steps.map(step => {
+      const all = tasksOf(step)
+      const bar = el('b')
+
+      bar.style.width = (all.length ? all.filter(item => !isOpen(item)).length / all.length * 100 : 0) + '%'
+
+      const link = el('a', { href: '#step-' + step.id }, el('i', {}, bar), step.short)
+
+      link.onclick = () => {
+        opened.set(step.id, true)
+        draw()
+      }
+
+      return link
+    }))
+
+    const chosen = $('new-step').value
+
+    $('new-step').replaceChildren(...steps.map(step => el('option', { value: step.id, textContent: step.short })))
+    $('new-step').value = steps.some(({ id }) => id === chosen) ? chosen : current?.id ?? steps[0]?.id ?? ''
+
+    $('list').replaceChildren(...steps.map(step => section(step, current)))
+
+    if (focus) $(focus)?.focus({ preventScroll: true })
+  }
+
+  $('add').onsubmit = event => {
+    event.preventDefault()
+
+    const title = $('new-title').value.trim()
+
+    if (!title || !$('new-step').value) return
+
+    const item = { id: 'task-' + Date.now().toString(36), title, note: '', step: $('new-step').value, owner: $('new-owner').value, status: 'todo', order: Date.now() }
+
+    items = [...items, item]
+    $('new-title').value = ''
+    opened.set(item.step, true)
+    draw()
+    save(item)
+  }
+
+  /* A new version of the page keeps the text that is not sent yet. */
+  const hot = window.claude?.hot
+  const restore = data => {
+    if (data?.title && !$('new-title').value) $('new-title').value = data.title
+  }
+
+  hot?.snapshot?.(() => ({ title: $('new-title').value }))
+  hot?.ready ? hot.ready(restore) : restore(hot?.data)
+
+  const slow = setTimeout(() => say('The tasks take a long time to load. Check the connection.'), 10000)
+
+  const failed = () => {
+    clearTimeout(slow)
+    say('The tasks did not load. Open the page again.')
+  }
+
+  Promise.resolve(window.claude?.use?.('db')).then(found => {
+    if (!found) return failed()
+
+    db = found
+
+    const listen = (name, take) => db.collection(name).onSnapshot(snap => {
+      if (snap.metadata?.fromCache && !snap.docs.length) return
+
+      // An answer from before the last click would undo it on the screen.
+      if (waiting.size) return
+
+      clearTimeout(slow)
+      say('')
+      take(snap.docs.map(doc => ({ ...doc.data(), id: doc.id ?? doc.data().id })).filter(({ title }) => typeof title === 'string'))
+      draw()
+    }, failed)
+
+    listen('steps', docs => { steps = docs.sort(byOrder) })
+    listen('items', docs => { items = docs.map(doc => ({ ...doc, owner: OWNERS[doc.owner] ? doc.owner : 'claude' })) })
+  }, failed)
+}
+</script>
+</body>
+</html>

@@ -453,12 +453,24 @@ manifest, the tags of the page and a worker.
 - `react-refresh` and `idiomorph` are only in dev. `build` does not use them.
 - Bun 1.4.5 declares a default function two times with Fast Refresh. `repairRefresh` corrects it.
 
+### Next: live pages
+
+The goal: a dashboard stays open, something changes in the database, and the screen updates by itself,
+with no refresh and no polling. Section 11 has the design. The tasks are on the board (`board/`), and
+not here.
+
+| Milestone | Result |
+|---|---|
+| M7: navigation | A link changes only the different parts of the page |
+| M8: forms | A form shows its result or its errors in the same place |
+| M9: live | An action changes something, and the open pages that watch it update |
+| M10: frames | Only one part of a page updates |
+| M11: database | A change in Postgres from any program updates the pages |
+| M12: proof | A dashboard with two browsers in the tests, the memory, and a guide |
+
 ### Later
 
-Change of page without a new load, as Turbo does in Rails: the code of the hot reload already puts
-the HTML of the server in the page and keeps the islands, so it can be the base.
-
-Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18n, HTTP cache.
+Actions in a Worker for static sites, WebSocket, slices, i18n, HTTP cache.
 
 ## 9. Risks
 
@@ -477,3 +489,124 @@ Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18
 | Decision | Recommendation | Before |
 |---|---|---|
 | Public repository | Private until one real app uses it | First real app |
+
+## 11. Live pages (design, not approved)
+
+### The idea
+
+The server never sends data to a page that is open. It sends a signal: "this changed". The browser
+then gets its own page again, with its own session, and changes only the different parts.
+
+- A person can never receive the data of another account, because the hooks and `load` run again.
+- There is one way to make the HTML, and not a second template for each update.
+- The price: one request for each open page that watches the change. Many changes in a short time
+  become one request.
+
+Turbo has the same idea in its page refreshes. Streams that add or remove one element are not
+included. We add them only if a real app shows that the signal is too slow.
+
+### Navigation
+
+```ts
+export default defineConfig({
+  navigation: true,
+})
+```
+
+- Off by default, so a landing page continues to send no JavaScript. Without it, a page that watches
+  something still updates.
+- Another host, a file, a download, a new tab and `data-reload` use a normal load. If a form or a link
+  redirects to another host, for example to a payment page, the browser must go there, and the action
+  must run only one time.
+- It uses the code of the hot reload: `idiomorph` changes the page, and the islands that stay keep
+  their state. An island that leaves the page stops.
+- An update that nobody asked for never changes the focus, the scroll or the text in a field.
+
+### Live
+
+A page says what it watches, and an action says what changed:
+
+```tsx
+export async function load({ user, db, watch }: Load<'/orders'>) {
+  watch(`orders:${user.accountId}`)
+
+  return { orders: await listOrders(db, user.accountId) }
+}
+```
+
+```ts
+export default async function createOrder({ input, user, db, changed }: Action<typeof schema, '/orders'>) {
+  const order = await insertOrder(db, user.accountId, input)
+
+  changed(`orders:${user.accountId}`)
+
+  return order
+}
+```
+
+- The name is only text. The app chooses it.
+- The page receives the names in a signed text with an end time, so the browser cannot watch another
+  name. After the end time, the page must load again, and its hooks run.
+- Each tab has one connection with server-sent events, only if its page watches something. A hidden
+  tab waits, and updates when the person looks at it again.
+- A change between the HTML and the connection is not lost: the server compares the times.
+- Call `changed` after the transaction. Before that, the page reads the old data.
+- In Go: `ctx.Changed("orders:42")`.
+- `output: 'static'` has no server, so the build stops if a page uses `watch`.
+
+### Frames
+
+A frame is a part of a page with its own `load`. The end of the file name says it, as `.client.tsx`
+does for an island:
+
+```tsx
+// app/views/dashboard/orders.frame.tsx
+export async function load({ user, db, watch }: Load<'/dashboard'>) {
+  watch(`orders:${user.accountId}`)
+
+  return { total: await countOrders(db, user.accountId) }
+}
+
+export default function Orders({ total }: Page<typeof load>) {
+  return <p>{total} orders</p>
+}
+```
+
+```tsx
+// app/views/dashboard/index.tsx
+import Orders from '@/views/dashboard/orders.frame'
+
+export default function Dashboard() {
+  return <Orders />
+}
+```
+
+- A signal for `orders` runs only the `load` of this frame. The rest of the page does no work.
+- The hooks of the folder protect the frame, also when the browser asks only for the frame.
+- A link or a form in a frame changes only the frame. `target="_top"` changes the page.
+- `<Orders lazy />` loads after the page.
+
+### Database
+
+In the first version of M9, the signal stays in one process. M11 sends it through Postgres, so that
+it works with two or more servers, and with changes that do not come from Tsugo:
+
+```sql
+create trigger orders_changed after insert or update or delete on orders
+  for each row execute function tsugo_changed('orders', 'account_id');
+```
+
+- The trigger sends `orders:42` with `NOTIFY`, and never the data of the row. Postgres sends it only
+  after the transaction, and only one time for equal messages in one transaction.
+- The app adds the trigger in its own migration, for the tables that it chooses. Another project can
+  own the database, for example a Rails app.
+- `LISTEN` needs a direct connection. It does not work through PgBouncer in transaction mode.
+- Postgres does not keep the messages. After a lost connection, all the open pages update one time.
+
+### To approve
+
+| Decision | Recommendation | Other option |
+|---|---|---|
+| How a page says what it watches | `watch()` in `load`, and `changed()` in the action | Find the tables of each query automatically. Less code, but it needs one ORM and hides the reason of an update |
+| How a frame looks | A file `orders.frame.tsx`, used as a component | `<Frame src="/dashboard/orders">` as in Rails. It needs a public page for each frame |
+| Navigation | Off by default, one line in the config | On by default. All the pages then send JavaScript |
