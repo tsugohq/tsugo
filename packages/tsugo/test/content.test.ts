@@ -142,3 +142,31 @@ const refused: Array<[string, Files, string]> = [
 test.each(refused)('the build stops: %s', async (_, files, message) => {
   await expect(build(await makeApp(files))).rejects.toThrow(message)
 })
+
+test('an app changes the layout, a component and the colors of the docs', async () => {
+  const { root } = await built({
+    'tsugo.config.ts': config('docs({ layout: "app/docs/layout.tsx", components: "app/docs/parts.tsx" })', 'import { docs } from "@tsugo/docs"'),
+    'app/docs/layout.tsx': `
+      import '@tsugo/docs/docs.css'
+      import { load, NextLinks } from '@tsugo/docs/parts'
+      export { load }
+      export default ({ children, ...docs }) => <article>{docs.menu.length}{children}<NextLinks {...docs} /></article>
+    `,
+    'app/docs/parts.tsx': 'export const Callout = ({ children }) => <blockquote>{children}</blockquote>',
+    'app/views/_layout.tsx': 'import "../a.css"\nexport default ({ children }) => <html><body>{children}</body></html>',
+    'app/a.css': '.tsugo-docs { --docs-accent: green }',
+    'content/docs/a.mdx': '# A\n\n<Callout>Text</Callout>\n\n<Steps>Step</Steps>',
+    'content/docs/b.md': '# B',
+  })
+
+  const html = await read(root, 'out/docs/a.html')
+
+  expect(html).toMatch(/<article>1<h1.*<blockquote>.*Text.*<\/blockquote>.*docs-steps.*href="\/docs\/b".*<\/article>/s)
+  expect(html).not.toContain('docs-menu')
+  expect(html).not.toContain('<script')
+
+  const css = await read(root, `out${/href="(\/_tsugo\/[^"]+\.css)"/.exec(html)![1]}`)
+
+  expect(css).toMatch(/@layer tsugo-docs/)
+  expect(css).toMatch(/--docs-accent: ?green/)
+})

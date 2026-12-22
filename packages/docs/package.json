@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./parts": "./src/parts.tsx",
+    "./components": "./src/components.tsx",
+    "./docs.css": "./src/docs.css"
   },
   "imports": {
     "#docs/*.css": "./src/*.css",
     "#docs/*.client": "./src/*.client.tsx",
+    "#docs/*.tsx": "./src/*.tsx",
     "#docs/*": "./src/*.ts"
   },
   "scripts": {

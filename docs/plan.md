@@ -132,6 +132,8 @@ export default function OrderPage({ order }: Page<typeof load>) {
   the same address, and then the layouts of the plugins.
 - `title`, `description` and `order` go at the top of the file. A page without a title stops the build.
 - `load` receives all the content in `content`, for a list of posts for example.
+- `docs()` is made of public pieces (`@tsugo/docs/parts`). An app can change the colors, replace a
+  component, or write its own layout with the pieces that it wants.
 - We do not use Fumadocs. Its components share one React context in the whole page, and islands do not
   share a context.
 

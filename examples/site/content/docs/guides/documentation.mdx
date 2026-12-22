@@ -1,0 +1,62 @@
+---
+title: Documentation
+description: Use the docs plugin, and change any part of it.
+order: 7
+---
+
+`docs()` gives a layout, a search and components for the pages of `content/docs`. Each part is a piece that you can change, replace or leave out.
+
+## Change the colors
+
+The CSS of the app always wins:
+
+```css
+.tsugo-docs {
+  --docs-accent: light-dark(#0369a1, #38bdf8);
+}
+```
+
+## Replace a component
+
+```ts
+docs({ components: 'app/docs/components.tsx' })
+```
+
+A component with the same name replaces ours. This one changes all the callouts:
+
+```tsx
+export function Callout({ title, children }) {
+  return <blockquote>{title}: {children}</blockquote>
+}
+```
+
+## Replace the layout
+
+```ts
+docs({ layout: 'app/docs/layout.tsx' })
+```
+
+Build it with the pieces that you want:
+
+```tsx
+import '@tsugo/docs/docs.css'
+
+import { Contents, load, Menu, NextLinks, Search } from '@tsugo/docs/parts'
+import type { Layout } from 'tsugo'
+
+export { load }
+
+export default function MyLayout({ children, ...docs }: Layout<typeof load>) {
+  return (
+    <main className="my-docs">
+      <Menu {...docs} />
+
+      {children}
+
+      <NextLinks {...docs} />
+    </main>
+  )
+}
+```
+
+`load` also gives the plain data, `menu`, `page`, `previous` and `next`, if you want to write a piece yourself.
