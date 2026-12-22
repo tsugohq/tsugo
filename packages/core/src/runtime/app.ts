@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { comparePaths, shapeOf } from '@tsugo/core/manifest/path'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import { createCall } from '@tsugo/core/runtime/call'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
@@ -37,10 +38,24 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   const app = new Hono()
   const urlOf = (request: Request) => url ?? new URL(request.url).origin
 
+  /** The action receives the cookie and the token of the user, and nothing more of the first request. */
+  const callFor = (request: Request) =>
+    createCall(async (path, init) => {
+      const headers = new Headers(init.headers)
+
+      for (const name of ['cookie', 'authorization', 'host']) {
+        const value = request.headers.get(name)
+
+        if (value) headers.set(name, value)
+      }
+
+      return app.fetch(new Request(new URL(path, request.url), { ...init, headers }))
+    })
+
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
-    const response = await handler({ ...deps, request, params, settings, session, url: urlOf(request) })
+    const response = await handler({ ...deps, request, params, settings, session, url: urlOf(request), call: callFor(request) })
 
     return sessions ? sessions.save(session, response) : response
   }

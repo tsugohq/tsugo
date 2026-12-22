@@ -4,13 +4,9 @@ import { join } from 'node:path'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
 
-import { type Files, makeApp, read, removeApps, SECRET, SERVER } from '@test/app'
+import { type Files, makeApp, read, removeApps, SECRET, SERVER, TSCONFIG } from '@test/app'
 
 afterAll(removeApps)
-
-const TSCONFIG = JSON.stringify({
-  compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext', lib: ['esnext', 'dom'], jsx: 'react-jsx', skipLibCheck: true, allowImportingTsExtensions: true, noEmit: true, types: ['bun'], paths: { '@/*': ['./app/*'] } },
-})
 
 const HOOKS = `
   import type { Context } from 'tsugo'

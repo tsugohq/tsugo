@@ -141,7 +141,16 @@ test('a changed cookie, or one of another secret, is no session', async () => {
   const [name, value] = user.split('=')
   const foreign = cookieOf(await other.ask('/sign-in', { body: { id: 'ana' } }))
 
-  for (const cookie of [`${name}=${value!.slice(0, -2)}AA`, `${name}=`, `${name}=x`, `${name}=eyJ1c2VySWQiOiJhbmEifQ`, foreign, user.replace('__Host-', '')]) {
+  // Each byte of the cookie, one at a time.
+  for (let i = 0; i < Buffer.from(value!, 'base64url').length; i++) {
+    const bytes = Buffer.from(value!, 'base64url')
+
+    bytes[i]! ^= 1
+
+    expect((await app.ask('/account', { user: `${name}=${bytes.toString('base64url')}` })).status).toBe(302)
+  }
+
+  for (const cookie of [`${name}=`, `${name}=x`, `${name}=eyJ1c2VySWQiOiJhbmEifQ`, foreign, user.replace('__Host-', '')]) {
     expect((await app.ask('/account', { user: cookie })).status).toBe(302)
   }
 
@@ -298,6 +307,24 @@ test('a hook cannot replace a value of the context', async () => {
   console.error = original
 
   expect(String(errors)).toContain('The hook evil returns "session"')
+
+  await stop()
+})
+
+test('a page calls an action as the same user, and its hooks run too', async () => {
+  const { ask, stop } = await start({
+    'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
+    'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana") }',
+    'app/actions/account/total.ts': 'import { z } from "zod"\nexport const schema = z.object({ month: z.string().length(7) })\nexport default ({ user, input }) => ({ of: user.id, month: input.month })',
+    'app/views/index.tsx': 'export const load = async ({ call, url, request }) => ({ result: await call("/account/total", { month: new URL(request.url).searchParams.get("m") }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
+  })
+
+  const user = cookieOf(await ask('/in', { method: 'POST' }))
+  const text = async (path: string, user?: string) => /<pre.*<\/pre>/.exec(await (await ask(path, { user })).text())![0]
+
+  expect(await text('/?m=2026-01')).toContain('{ok:false,status:401,errors:{}}')
+  expect(await text('/?m=2026-01', user)).toBe('<pre data-url="https://example.com">{ok:true,data:{of:ana,month:2026-01}}</pre>')
+  expect(await text('/?m=x', user)).toContain('{ok:false,status:422,errors:{month:[')
 
   await stop()
 })

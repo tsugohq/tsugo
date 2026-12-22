@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 
 import type { ContentPage } from '@tsugo/core/content/types'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { Call } from '@tsugo/core/runtime/call'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
@@ -16,6 +17,9 @@ export type Context = {
 
   /** The public address of the app, for a link in an email for example. */
   url: string
+
+  /** Calls an action of the app as the same user: await call('GET /orders'). Its hooks run too. */
+  call: Call
 } & Tsugo.Deps
 
 type Area = keyof Tsugo.Areas

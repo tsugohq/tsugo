@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 
+import { closeOnSignal, forwardSignals } from '@tsugo/core/adapters/signals'
 import { TsugoError } from '@tsugo/core/errors'
 
 const HELP = `Usage: tsugo <command>
@@ -11,29 +12,45 @@ const HELP = `Usage: tsugo <command>
   routes    Show the pages and actions, with their files and hooks
 `
 
-try {
-  await main()
-} catch (error) {
-  if (error instanceof TsugoError) console.error(`\n✗ ${error.message}\n`)
-  else console.error(error)
+type Mode = 'development' | 'production'
 
-  process.exit(1)
-}
-
-async function main() {
-  const { positionals, values } = readArguments()
-  const root = process.cwd()
+/** The command line. "script" is the file that starts it, for a second process. */
+export async function main(args: string[], root: string, script: string): Promise<void> {
+  const { positionals, values } = readArguments(args)
   const port = values.port ?? process.env.PORT ?? '3000'
+  const [command] = positionals
 
-  switch (positionals[0]) {
+  /** Bun chooses how it compiles JSX when it starts, so another mode needs a new process. */
+  const inMode = async (mode: Mode, run: () => Promise<void>) => {
+    if (process.env.NODE_ENV === mode) return run()
+
+    const child = Bun.spawn([process.execPath, script, ...args], { cwd: root, env: { ...process.env, NODE_ENV: mode }, stdio: ['inherit', 'inherit', 'inherit'] })
+
+    forwardSignals(child)
+
+    process.exitCode = await child.exited
+  }
+
+  switch (command) {
     case 'dev':
-      return withMode('development', async () => (await import('@tsugo/core/cli/dev')).runDev(root, port))
+      return inMode('development', async () => {
+        const { runDev } = await import('@tsugo/core/cli/dev')
+
+        closeOnSignal(await runDev(root, port))
+      })
 
     case 'console':
-      return withMode('development', async () => (await import('@tsugo/core/cli/console')).runConsole(root))
+      return inMode('development', async () => {
+        const { runConsole } = await import('@tsugo/core/cli/console')
+
+        await runConsole(root)
+
+        // A dep without "stop" could keep the process open.
+        process.exit(0)
+      })
 
     case 'build':
-      return withMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root, values.target))
+      return inMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root, values.target))
 
     case 'start':
       return (await import('@tsugo/core/cli/start')).runStart(root, port)
@@ -45,28 +62,13 @@ async function main() {
       return console.log(HELP)
 
     default:
-      throw new TsugoError(`There is no command "${positionals[0]}"\n\n${HELP}`)
+      throw new TsugoError(`There is no command "${command}"\n\n${HELP}`)
   }
 }
 
-/** Bun chooses how it compiles JSX when it starts, so another mode needs a new process. */
-async function withMode(mode: 'development' | 'production', command: () => Promise<void>) {
-  if (process.env.NODE_ENV === mode) return command()
-
-  const child = Bun.spawn([process.execPath, ...process.argv.slice(1)], {
-    env: { ...process.env, NODE_ENV: mode },
-    stdio: ['inherit', 'inherit', 'inherit'],
-  })
-
-  // A stop signal goes to the parent only, so the parent sends it on.
-  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT'] as const) process.on(signal, () => child.kill(signal))
-
-  process.exitCode = await child.exited
-}
-
-function readArguments() {
+function readArguments(args: string[]) {
   try {
-    return parseArgs({ args: process.argv.slice(2), allowPositionals: true, options: { port: { type: 'string' }, target: { type: 'string' } } })
+    return parseArgs({ args, allowPositionals: true, options: { port: { type: 'string' }, target: { type: 'string' } } })
   } catch (error) {
     throw new TsugoError(error instanceof Error ? error.message : String(error))
   }

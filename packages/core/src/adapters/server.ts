@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path'
 
 import { findFile } from '@tsugo/core/adapters/files'
+import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { type LoadedConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
@@ -58,41 +59,42 @@ export async function createServer({ modules, manifest, config, assets }: Server
   return { fetch, stop }
 }
 
+/** Opens the port. Gives the address, and the function that closes the server and the deps. */
+export async function openServer(input: ServerInput, folder: string, env: Environment) {
+  const { fetch, stop } = await createServer(input, folder, env)
+
+  const server = Bun.serve({
+    port: Number(env.PORT ?? 3000),
+    hostname: env.HOST ?? '0.0.0.0',
+    maxRequestBodySize: MAX_BODY,
+
+    async fetch(request) {
+      const start = performance.now()
+      const response = await fetch(request)
+
+      // Only the path: the rest of an address can have a token.
+      console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)
+
+      return response
+    },
+  })
+
+  const close = async () => {
+    await server.stop()
+    await stop()
+  }
+
+  return { url: String(server.url), close }
+}
+
 /** The start of the executable. */
 export async function runServer(input: ServerInput) {
   try {
-    const { fetch, stop } = await createServer(input, join(dirname(process.execPath), 'public'), process.env)
+    const { url, close } = await openServer(input, join(dirname(process.execPath), 'public'), process.env)
 
-    const server = Bun.serve({
-      port: Number(process.env.PORT ?? 3000),
-      hostname: process.env.HOST ?? '0.0.0.0',
-      maxRequestBodySize: MAX_BODY,
+    console.log(`✓ ${url}`)
 
-      async fetch(request) {
-        const start = performance.now()
-        const response = await fetch(request)
-
-        // Only the path: the rest of an address can have a token.
-        console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)
-
-        return response
-      },
-    })
-
-    console.log(`✓ ${server.url}`)
-
-    const close = async () => {
-      // The requests that are open can finish, but not for more than 10 seconds.
-      setTimeout(() => process.exit(1), 10_000).unref()
-
-      await server.stop()
-      await stop()
-
-      process.exit(0)
-    }
-
-    process.once('SIGTERM', close)
-    process.once('SIGINT', close)
+    closeOnSignal(close)
   } catch (error) {
     console.error(error instanceof TsugoError ? `✗ ${error.message}` : error)
 

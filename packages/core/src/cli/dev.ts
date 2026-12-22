@@ -2,7 +2,8 @@ import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
 import { readPort } from '@tsugo/core/cli/port'
 import { TsugoError } from '@tsugo/core/errors'
 
-export async function runDev(root: string, value: string) {
+/** Gives the function that closes the server and the deps. */
+export async function runDev(root: string, value: string): Promise<() => Promise<void>> {
   const port = readPort(value)
   const { fetch, close } = await createDev(root, print)
 
@@ -11,17 +12,13 @@ export async function runDev(root: string, value: string) {
 
   console.log(`✓ ${server.url}`)
 
-  const stop = async () => {
+  return async () => {
     await close()
-
-    process.exit(0)
+    await server.stop(true)
   }
-
-  process.once('SIGTERM', stop)
-  process.once('SIGINT', stop)
 }
 
-function print({ file, ms, error }: DevEvent) {
+export function print({ file, ms, error }: DevEvent) {
   if (error) return console.error(error instanceof TsugoError ? `\n✗ ${error.message}\n` : error)
 
   if (file) console.log(`↻ ${file} (${Math.round(ms)} ms)`)

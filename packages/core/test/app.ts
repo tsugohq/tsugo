@@ -11,6 +11,10 @@ export default defineConfig({ name: 'Test', url: 'https://example.com' })
 
 export const SERVER = CONFIG.replace('})', ", output: 'server' })")
 
+export const TSCONFIG = JSON.stringify({
+  compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext', lib: ['esnext', 'dom'], jsx: 'react-jsx', skipLibCheck: true, allowImportingTsExtensions: true, noEmit: true, types: ['bun'], paths: { '@/*': ['./app/*'] } },
+})
+
 export const SECRET = 'a-secret-of-32-characters-or-more!'
 
 /** A page that shows only a text. */

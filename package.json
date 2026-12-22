@@ -6,8 +6,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
+    "coverage": "bun scripts/coverage.ts",
     "e2e": "bun scripts/e2e.ts",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm coverage"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",
