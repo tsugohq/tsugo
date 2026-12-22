@@ -1,6 +1,6 @@
 import '@/app.css'
 
-import type { Layout, Load } from 'tsugo'
+import type { Layout, Load } from '@tsugo/core'
 
 export function load({ session }: Load) {
   return { isSignedIn: session.get('userId') !== undefined }

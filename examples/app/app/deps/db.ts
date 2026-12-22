@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/bun-sql'
 import { migrate } from 'drizzle-orm/bun-sql/migrator'
-import { dep } from 'tsugo'
+import { dep } from '@tsugo/core'
 
 export default dep({
   async start({ settings }) {

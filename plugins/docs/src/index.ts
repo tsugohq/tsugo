@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import type { Plugin } from 'tsugo'
+import type { Plugin } from '@tsugo/core'
 
 import { type DocsOptions, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
 import { makeIndex } from '@tsugo/docs/search'

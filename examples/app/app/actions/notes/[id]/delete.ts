@@ -1,4 +1,4 @@
-import { type Action, notFound, redirect } from 'tsugo'
+import { type Action, notFound, redirect } from '@tsugo/core'
 import { z } from 'zod'
 
 import { deleteNote } from '@/models/note'

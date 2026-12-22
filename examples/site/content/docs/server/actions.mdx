@@ -8,7 +8,7 @@ icon: send
 `app/actions/contact.ts` answers `POST /contact`:
 
 ```ts
-import { type Action, invalid } from 'tsugo'
+import { type Action, invalid } from '@tsugo/core'
 import { z } from 'zod'
 
 export const schema = z.object({
@@ -67,7 +67,7 @@ When the data is not valid, the browser goes back to the page of the form, and `
 ## A call from an island
 
 ```tsx
-import { call } from 'tsugo/call'
+import { call } from '@tsugo/core/call'
 
 const result = await call('/contact', { email })
 

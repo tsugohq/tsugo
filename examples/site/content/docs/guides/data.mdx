@@ -10,7 +10,7 @@ icon: database
 `load` runs before the page. What it returns are the props of the page.
 
 ```tsx
-import { type Load, notFound, type Page } from 'tsugo'
+import { type Load, notFound, type Page } from '@tsugo/core'
 
 export async function load({ params }: Load) {
   const post = await findPost(params.slug)

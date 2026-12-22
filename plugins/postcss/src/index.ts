@@ -1,7 +1,7 @@
 import { relative } from 'node:path'
 
 import run, { type AcceptedPlugin } from 'postcss'
-import type { Plugin } from 'tsugo'
+import type { Plugin } from '@tsugo/core'
 
 /** Runs PostCSS plugins on each CSS file of the app: postcss([nesting(), mixins()]). */
 export function postcss(plugins: AcceptedPlugin[]): Plugin {

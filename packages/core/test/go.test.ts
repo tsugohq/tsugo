@@ -15,7 +15,7 @@ import { goPath, readGo } from '@tsugo/core/manifest/go'
 
 import { exists, type Files, makeApp, page, read, removeApps, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 
-const library = join(import.meta.dir, '../../tsugo')
+const library = join(import.meta.dir, '..')
 const closing: Array<() => unknown> = []
 
 afterEach(async () => {
@@ -29,15 +29,15 @@ const base: Files = {
   'tsugo.config.ts': SERVER.replace('})', ', settings: { key: "the-key", other: "secret" } })'),
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { id: string }\n}',
   'app/hooks/account.ts': `
-    import type { Context } from 'tsugo'
+    import type { Context } from '@tsugo/core'
     export const before = [({ session }: Context) => {
       const id = session.get('id')
       return id ? { user: { id, password: 'HIDDEN', since: new Date(0) } } : Response.json({ ok: false }, { status: 401 })
     }]
   `,
-  'app/actions/in.ts': 'import type { Action } from "tsugo"\nexport default ({ session }: Action) => { session.set("id", "ana") }',
+  'app/actions/in.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => { session.set("id", "ana") }',
   'app/views/index.tsx': `
-    import type { Load, Page } from 'tsugo'
+    import type { Load, Page } from '@tsugo/core'
     export async function load({ call }: Load) {
       const report = await call('/account/report', { month: '2026-01' })
       return { total: report.ok ? report.data.total.toFixed(1) : report.status }
@@ -49,7 +49,7 @@ const base: Files = {
 /** The same action, one time in each language. */
 const inTypeScript: Files = {
   'app/actions/account/report.ts': `
-    import { type Action, invalid, notFound, redirect } from 'tsugo'
+    import { type Action, invalid, notFound, redirect } from '@tsugo/core'
     import { z } from 'zod'
     export const schema = z.object({ month: z.string().length(7), size: z.coerce.number().int().optional() })
     export default function report({ user, input, settings }: Action<typeof schema, '/account'>) {
@@ -115,13 +115,13 @@ async function goApp(files: Files) {
 
   const root = await makeApp({
     ...base,
-    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire tsugo.clowk.dev/go v0.0.0\n\nreplace tsugo.clowk.dev/go => ./node_modules/tsugo/go\n${required}`,
+    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire tsugo.clowk.dev/go v0.0.0\n\nreplace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go\n${required}`,
     'go.sum': await Bun.file(join(library, 'go/go.sum')).text(),
-    'node_modules/.keep': '',
+    'node_modules/@tsugo/.keep': '',
     ...files,
   })
 
-  symlinkSync(library, join(root, 'node_modules/tsugo'))
+  symlinkSync(library, join(root, 'node_modules/@tsugo/core'))
 
   return root
 }
@@ -388,7 +388,7 @@ const refused: Array<[string, Files, string]> = [
   ['a setting does not exist', { 'app/actions/account/report.go': REPORT.replaceAll('json:"key"', 'json:"keey"') }, 'keey'],
   ['the page uses a value that Go does not send', { 'app/actions/account/report.go': REPORT.replace('json:"total"', 'json:"sum"') }, "Property 'total' does not exist"],
   ['a wrong rule', { 'app/actions/account/report.go': REPORT.replace('len=7', 'length=7') }, "The types of a Go action are not correct:\n  POST /account/report: Undefined validation function 'length'"],
-  ['no go.mod', { 'go.mod': 'module example.com/x\n' }, 'replace tsugo.clowk.dev/go => ./node_modules/tsugo/go'],
+  ['no go.mod', { 'go.mod': 'module example.com/x\n' }, 'replace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go'],
   ['an empty go.mod', { 'go.mod': '' }, 'module app'],
   ['two files for one address', { ...inTypeScript }, 'Two files have the address /account/report'],
   ['a static site', { 'tsugo.config.ts': SERVER.replace('server', 'static') }, 'app/actions/account/report.go needs'],

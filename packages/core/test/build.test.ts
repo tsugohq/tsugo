@@ -69,7 +69,7 @@ test('a page with a parameter makes one file for each item', async () => {
 test('a redirect goes to _redirects and not to the sitemap', async () => {
   const { root, result } = await built({
     'app/views/index.tsx': page('home'),
-    'app/views/old.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/new page/a%2Fb/é", 301)\nexport default () => null',
+    'app/views/old.tsx': 'import { redirect } from "@tsugo/core"\nexport const load = () => redirect("/new page/a%2Fb/é", 301)\nexport default () => null',
   })
 
   expect(result.pages).toEqual(['/'])
@@ -125,7 +125,7 @@ const refused: Array<[string, Files, string]> = [
   ['parameter with a wrong name', { 'app/views/[id].tsx': 'export const paths = () => [{ slug: "a" }]\nexport default () => null' }, 'not valid: undefined'],
   ['the same page two times', { 'app/views/[id].tsx': 'export const paths = () => [{ id: "a" }, { id: "a" }]\nexport default () => null' }, 'Two things write out/a.html'],
   ['page and public file', { ...home, 'public/index.html': 'x' }, 'Two things write out/index.html'],
-  ['page that is not found', { 'app/views/index.tsx': 'import { notFound } from "tsugo"\nexport const load = () => notFound()\nexport default () => null' }, 'answered 404'],
+  ['page that is not found', { 'app/views/index.tsx': 'import { notFound } from "@tsugo/core"\nexport const load = () => notFound()\nexport default () => null' }, 'answered 404'],
   ['no default function', { 'app/views/index.tsx': 'export const load = () => 1' }, 'must have a default function'],
   ['hook in a static page', { 'app/views/index.tsx': 'export const before = [() => {}]\nexport default () => null' }, 'app/views/index.tsx has hooks'],
   ['a page with an unknown export', { 'app/views/index.tsx': 'export const befor = []\nexport default () => null' }, 'exports "befor"'],

@@ -12,7 +12,7 @@ beforeAll(async () => {
     'app/views/index.tsx': page('home'),
     'app/views/docs/index.tsx': page('docs'),
     'app/views/docs/a.tsx': page('a'),
-    'app/views/old.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/docs")\nexport default () => null',
+    'app/views/old.tsx': 'import { redirect } from "@tsugo/core"\nexport const load = () => redirect("/docs")\nexport default () => null',
     'public/a.css': 'body {}',
   })
 

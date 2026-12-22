@@ -2,7 +2,7 @@ import { dirname, relative } from 'node:path'
 
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
-import type { Plugin } from 'tsugo'
+import type { Plugin } from '@tsugo/core'
 
 /** Only a file with one of these needs Tailwind. The bundler does the others alone, and faster. */
 const USES_TAILWIND = /@(tailwind|theme|apply|utility|variant|custom-variant|source|reference|plugin|config)\b|@import\s+(url\()?['"]tailwindcss/

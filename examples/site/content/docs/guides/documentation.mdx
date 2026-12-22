@@ -13,7 +13,7 @@ pnpm add @tsugo/docs
 
 ```ts
 import { docs } from '@tsugo/docs'
-import { defineConfig } from 'tsugo'
+import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({
   name: 'Acme',
@@ -127,7 +127,7 @@ The templates have only public pieces, so you can start from a copy of one, or w
 import '@tsugo/docs/docs.css'
 
 import { Frame, type load, Menu, NextLinks, Search, Title } from '@tsugo/docs/parts'
-import type { Layout } from 'tsugo'
+import type { Layout } from '@tsugo/core'
 
 export { load } from '@tsugo/docs/parts'
 

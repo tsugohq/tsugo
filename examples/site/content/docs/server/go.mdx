@@ -48,7 +48,7 @@ go 1.27
 
 require tsugo.clowk.dev/go v0.0.0
 
-replace tsugo.clowk.dev/go => ./node_modules/tsugo/go
+replace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go
 ```
 
 Then run `go mod tidy`. The Go module comes with the npm package, so the two sides always have the same version. An app without `.go` files does not need Go.

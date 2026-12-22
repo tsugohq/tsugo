@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { ContentPage, Load } from 'tsugo'
+import type { ContentPage, Load } from '@tsugo/core'
 
 import ContentsList from '@tsugo/docs/contents.client'
 import CopyButton from '@tsugo/docs/copy.client'

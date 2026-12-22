@@ -34,7 +34,7 @@ does not give features for one use case.
 | Item | Name |
 |---|---|
 | Repository | `github.com/tsugohq/tsugo` |
-| npm | `tsugo`, `create-tsugo`, `@tsugo/*` |
+| npm | `@tsugo/core` (what an app imports), `@tsugo/cli` (the command `tsugo`), and the plugins |
 | Site | `tsugo.clowk.dev` |
 | Go module | `tsugo.clowk.dev/go` |
 | Config | `tsugo.config.ts` |
@@ -64,7 +64,7 @@ Only `tsugo.config.ts` and one view are necessary.
 ### Config
 
 ```ts
-import { defineConfig, env } from 'tsugo'
+import { defineConfig, env } from '@tsugo/core'
 
 import { docs } from '@tsugo/docs'
 
@@ -194,7 +194,7 @@ around → before (area) → before (file) → input → action or load → afte
 ### Deps
 
 ```ts
-import { dep } from 'tsugo'
+import { dep } from '@tsugo/core'
 
 export default dep({
   start: ({ settings }) => new Mailer(settings.mailKey),
@@ -218,19 +218,19 @@ the server, so that a wrong address stops the deploy and not the first user.
 ```text
 tsugo/
 ├── packages/
-│   ├── tsugo/               what an app installs: the CLI, the public names, and go/ (the Go module)
+│   ├── cli/                 @tsugo/cli, only the command. Its code is in the core
 │   │
-│   ├── core/                @tsugo/core, only for tsugo and the plugins
-│   │   └── src/
-│   │       ├── config/      defineConfig, env, settings
-│   │       ├── manifest/    reads the folders, finds conflicts
-│   │       ├── build/       Bun.build, islands, MDX, types
-│   │       ├── runtime/     router, hooks, input, SSR, deps
-│   │       ├── adapters/    bun, static, worker
-│   │       ├── bridge/      starts the Go process, talks by socket
-│   │       └── cli/         dev, build, start, routes, console
-│   │
-│   └── create-tsugo/
+│   └── core/                @tsugo/core, what an app imports
+│       ├── go/              the Go module
+│       │
+│       └── src/
+│           ├── config/      defineConfig, env, settings
+│           ├── manifest/    reads the folders, finds conflicts
+│           ├── build/       Bun.build, islands, MDX, types
+│           ├── runtime/     router, hooks, input, SSR, deps
+│           ├── adapters/    bun, static, worker
+│           ├── bridge/      starts the Go process, talks by socket
+│           └── cli/         dev, build, start, routes, console
 │
 ├── plugins/                 the official plugins, one package each
 │   ├── docs/                templates, themes, menu, search, components
@@ -416,7 +416,7 @@ prove that a request without a session never reaches a protected action or page.
 Done on 2026-12-22. One suite runs on the same app with the action in TypeScript and in Go. The
 end-to-end test uses a Go action with Postgres, and checks that the image has no Go tools.
 
-- The Go module is in the npm package (`node_modules/tsugo/go`), so the two sides have one version.
+- The Go module is in the npm package (`node_modules/@tsugo/core/go`), so the two sides have one version.
 - The Go program describes its own types, and the build changes them to TypeScript.
 - `GetReport` in `report.go` answers `GET`. `//tsugo:origin any` opens the action to other sites.
 - Not in Go: hooks, deps and files.
@@ -457,7 +457,7 @@ manifest, the tags of the page and a worker.
 
 These come before the live pages, because a real site shows what is missing: SEO tags, a plugin for
 the share image, the basics of a server (health check, compression, `ETag`), the first release on npm
-(the CLI is the package `tsugo`), and one real site.
+(the CLI is `@tsugo/cli`), and one real site.
 
 ### After that: live pages
 

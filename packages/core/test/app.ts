@@ -6,7 +6,7 @@ import { build } from '@tsugo/core/build/build'
 const folder = join(import.meta.dir, '.tmp')
 
 export const CONFIG = `
-import { defineConfig } from 'tsugo'
+import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({ name: 'Test', url: 'https://example.com' })
 `
@@ -24,7 +24,7 @@ export const page = (text: string) => `export default () => <p>${text}</p>`
 
 export type Files = Record<string, string>
 
-/** Writes an app in a new folder. It is inside the package, so that it finds "tsugo" and React. */
+/** Writes an app in a new folder. It is inside the package, so that it finds "@tsugo/core" and React. */
 export async function makeApp(files: Files): Promise<string> {
   mkdirSync(folder, { recursive: true })
 

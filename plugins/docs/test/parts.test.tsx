@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, expect, mock, test } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { act, createElement, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
-import type { ContentPage, Section } from 'tsugo'
+import type { ContentPage, Section } from '@tsugo/core'
 
 import { docs, type DocsOptions } from '@tsugo/docs/index'
 import { LABELS } from '@tsugo/docs/options'

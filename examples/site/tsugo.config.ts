@@ -1,5 +1,5 @@
 import { docs } from '@tsugo/docs'
-import { defineConfig } from 'tsugo'
+import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({
   name: 'Tsugo',

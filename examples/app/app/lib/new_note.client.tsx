@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from 'react'
-import { call } from 'tsugo/call'
+import { call } from '@tsugo/core/call'
 
 export default function NewNote() {
   const [error, setError] = useState('')

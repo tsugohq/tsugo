@@ -38,7 +38,7 @@ export async function writeServer(project: Project, target?: string) {
   const main = join(root, '.tsugo/bundle/main.ts')
   const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes })
 
-  await Bun.write(main, `import { runServer } from 'tsugo/server'\n\nimport { modules } from ${JSON.stringify(entry)}\n\nawait runServer({ modules, ...${input} })\n`)
+  await Bun.write(main, `import { runServer } from '@tsugo/core/adapters/server'\n\nimport { modules } from ${JSON.stringify(entry)}\n\nawait runServer({ modules, ...${input} })\n`)
 
   const result = await Bun.build({
     entrypoints: [main],

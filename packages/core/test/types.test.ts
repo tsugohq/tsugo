@@ -9,7 +9,7 @@ import { type Files, makeApp, read, removeApps, SECRET, SERVER, TSCONFIG } from 
 afterAll(removeApps)
 
 const HOOKS = `
-  import type { Context } from 'tsugo'
+  import type { Context } from '@tsugo/core'
 
   export function signedIn({ session }: Context) {
     const id = session.get('userId')
@@ -28,9 +28,9 @@ const base: Files = {
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { userId: string }\n}',
   'app/lib/hooks.ts': HOOKS,
   'app/hooks/account.ts': 'import { signedIn } from "@/lib/hooks"\nexport const before = [signedIn]',
-  'app/deps/store.ts': 'import { dep } from "tsugo"\nexport default dep({ start: async ({ settings }) => new Map([[settings.key, 1]]) })',
+  'app/deps/store.ts': 'import { dep } from "@tsugo/core"\nexport default dep({ start: async ({ settings }) => new Map([[settings.key, 1]]) })',
   'app/views/account/index.tsx': `
-    import type { Load, Page } from 'tsugo'
+    import type { Load, Page } from '@tsugo/core'
     import { withPlan } from '@/lib/hooks'
     export const before = [withPlan]
     export async function load({ user, plan, store }: Load<'/account'> & { plan: string }) {
@@ -39,7 +39,7 @@ const base: Files = {
     export default ({ id, plan, size }: Page<typeof load>) => <p>{id}{plan}{size.toFixed()}</p>
   `,
   'app/actions/account/save.ts': `
-    import type { Action } from 'tsugo'
+    import type { Action } from '@tsugo/core'
     import { z } from 'zod'
     export const schema = z.object({ size: z.coerce.number<string>(), at: z.string().optional() })
     export default async function save({ user, input }: Action<typeof schema, '/account'>) {
@@ -48,7 +48,7 @@ const base: Files = {
   `,
   'app/actions/items/[id].ts': 'export const DELETE = ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
   'app/save.client.tsx': `
-    import { call } from 'tsugo/call'
+    import { call } from '@tsugo/core/call'
     export default function Save() {
       const run = async () => {
         const result = await call('/account/save', { size: '1' })
@@ -76,7 +76,7 @@ test('a correct app passes, and the types of its parts are there', async () => {
   for (const name of ['store:', '"key": string', '"/account":', '"/account/save":', '"DELETE /items/:id":']) expect(types).toContain(name)
 }, 20000)
 
-const page = (load: string) => `import type { Load } from 'tsugo'\n${load}\nexport default () => null`
+const page = (load: string) => `import type { Load } from '@tsugo/core'\n${load}\nexport default () => null`
 
 const refused: Array<[string, Files, string]> = [
   ['a page asks for user, but has no hook', { 'app/views/open.tsx': page('export const load = ({ user }: Load & { user: { id: string } }) => ({ user })') }, "Property 'user' is missing"],
@@ -91,9 +91,9 @@ const refused: Array<[string, Files, string]> = [
   ['a hook gives another type', { 'app/lib/hooks.ts': HOOKS.replace('{ user: { id } }', '{ user: { id: 1 } }'), 'app/actions/account/own.ts': 'export default ({ user }: { user: { id: string } }) => user' }, "asks for a value that its hooks do not give"],
   ['a hook asks for a value that no hook gives', { 'app/hooks/items.ts': 'import { withPlan } from "@/lib/hooks"\nexport const before = [withPlan]' }, "Property 'user' is missing"],
   ['the input is not the schema of the file', { 'app/actions/x.ts': 'import { z } from "zod"\nexport const schema = z.object({ a: z.string() })\nexport default ({ input }: { input: { a: number } }) => input' }, 'not assignable'],
-  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "tsugo/call"\nexport default () => <a onClick={() => call("/account/save", { size: true })} />' }, 'save.client.tsx'],
-  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "tsugo/call"\nexport default () => <a onClick={() => call("/acount/save", { size: "1" })} />' }, 'save.client.tsx'],
-  ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "tsugo"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],
+  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/account/save", { size: true })} />' }, 'save.client.tsx'],
+  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/acount/save", { size: "1" })} />' }, 'save.client.tsx'],
+  ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],
 ]
 
 test.concurrent.each(refused)('the types stop: %s', async (_, files, message) => {
@@ -102,7 +102,7 @@ test.concurrent.each(refused)('the types stop: %s', async (_, files, message) =>
 
 test('the executable answers, hides its folder, and stops when it is asked', async () => {
   const root = await makeApp({ ...base, 'public/a.txt': 'public', 'app/views/index.tsx': 'import Save from "@/save.client"\nexport default () => <Save />' })
-  const tsugo = join(import.meta.dir, '../../tsugo/src/main.ts')
+  const tsugo = join(import.meta.dir, '../../cli/src/main.ts')
   const build = Bun.spawn([process.execPath, tsugo, 'build'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
 
   expect([await build.exited, await new Response(build.stderr).text()]).toEqual([0, ''])

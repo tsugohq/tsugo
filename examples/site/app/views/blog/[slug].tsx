@@ -1,4 +1,4 @@
-import { type Load, notFound, type Page } from 'tsugo'
+import { type Load, notFound, type Page } from '@tsugo/core'
 
 import { posts } from '@/lib/posts'
 

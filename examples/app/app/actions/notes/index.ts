@@ -1,4 +1,4 @@
-import type { Action } from 'tsugo'
+import type { Action } from '@tsugo/core'
 import { z } from 'zod'
 
 import { createNote } from '@/models/note'

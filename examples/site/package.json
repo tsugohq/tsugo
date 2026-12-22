@@ -10,9 +10,12 @@
     "typecheck": "tsugo build && tsc -p ."
   },
   "dependencies": {
+    "@tsugo/core": "workspace:*",
     "@tsugo/docs": "workspace:*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "tsugo": "workspace:*"
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tsugo/cli": "workspace:*"
   }
 }

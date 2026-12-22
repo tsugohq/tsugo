@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Errors } from 'tsugo'
+import type { Errors } from '@tsugo/core'
 
 type Props = { title: string; action: string; button: string; newPassword?: boolean; errors: Errors; children: ReactNode }
 

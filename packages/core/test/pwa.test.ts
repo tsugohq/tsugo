@@ -300,7 +300,7 @@ const refused: Array<[string, Files, () => Promise<Record<string, Uint8Array>>, 
   ['the icon is not an image', {}, async () => ({ 'public/icon.png': new TextEncoder().encode('text') }), 'This file is not an image'],
   ['the offline page has no PWA', { 'app/views/_offline.tsx': page('x') }, async () => ({}), 'Add public/icon.png'],
   ['the offline page is in a subfolder', { 'app/views/a/_offline.tsx': page('x') }, async () => ({}), '_offline.tsx can only be in app/views'],
-  ['the offline page goes to another page', { 'app/views/_offline.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/")\nexport default () => null' }, async () => ({ 'public/icon.png': icon }), 'The offline page answered 30'],
+  ['the offline page goes to another page', { 'app/views/_offline.tsx': 'import { redirect } from "@tsugo/core"\nexport const load = () => redirect("/")\nexport default () => null' }, async () => ({ 'public/icon.png': icon }), 'The offline page answered 30'],
   ['a wrong value', { 'tsugo.config.ts': withPwa('{ colour: "#fff" }') }, async () => ({}), 'pwa'],
 ]
 

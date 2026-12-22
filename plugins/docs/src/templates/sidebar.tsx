@@ -1,4 +1,4 @@
-import type { Layout } from 'tsugo'
+import type { Layout } from '@tsugo/core'
 
 import '@tsugo/docs/docs.css'
 import '@tsugo/docs/templates/sidebar.css'

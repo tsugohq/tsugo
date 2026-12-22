@@ -21,8 +21,8 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, actions: Act
   )
 
   return `// Tsugo writes this file. Do not change it.
-import 'tsugo/types'
-import type { Call, Provided, Started } from 'tsugo'
+import '@tsugo/core/types'
+import type { Call, Provided, Started } from '@tsugo/core'
 
 declare global {
   namespace Tsugo {
@@ -76,7 +76,7 @@ export function checkFile(manifest: Manifest, actions: ActionRoute[], go: GoRout
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// Tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LoadCheck, LoadOf, RunOf } from 'tsugo/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LoadCheck, LoadOf, RunOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }

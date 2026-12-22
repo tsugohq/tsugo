@@ -54,7 +54,7 @@ async function copyApp() {
 
   const overrides: string[] = []
 
-  for (const [name, folder] of [['tsugo', 'tsugo'], ['@tsugo/core', 'core']] as const) {
+  for (const [name, folder] of [['@tsugo/cli', 'cli'], ['@tsugo/core', 'core']] as const) {
     const packed = await $`pnpm pack --pack-destination ${place}/packed --json`.cwd(join(root, 'packages', folder)).json()
     const file = basename((Array.isArray(packed) ? packed[0] : packed).filename)
 
@@ -66,7 +66,7 @@ async function copyApp() {
 
   // drizzle-kit uses esbuild, which works without its install script.
   await workspace.write(`allowBuilds:\n  esbuild: false\n\noverrides:\n${overrides.join('\n')}\n`)
-  await manifest.write((await manifest.text()).replace('"workspace:*"', '"0.0.0"'))
+  await manifest.write((await manifest.text()).replaceAll('"workspace:*"', '"0.0.0"'))
   await $`pnpm install --lockfile-only`.cwd(place).quiet()
 }
 

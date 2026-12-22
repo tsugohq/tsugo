@@ -27,16 +27,15 @@
     "@tailwindcss/oxide": "^4.3.5"
   },
   "peerDependencies": {
-    "tailwindcss": "^4.3.5",
-    "tsugo": "workspace:*"
+    "@tsugo/core": "workspace:*",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@tsugo/docs": "workspace:*",
     "@tsugo/core": "workspace:*",
+    "@tsugo/docs": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tsugo": "workspace:*",
-    "typescript": "7.1.2",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "typescript": "7.1.2"
   }
 }

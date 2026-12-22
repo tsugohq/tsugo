@@ -62,8 +62,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           tag="$([[ "$version" == *-* ]] && echo next || echo latest)"
 
-          # "tsugo" is after the package that it needs. A version that is on npm is skipped, so a second run can finish a release.
-          for name in @tsugo/core tsugo @tsugo/docs @tsugo/tailwind @tsugo/postcss; do
+          # Each package is after the package that it needs. A version that is on npm is skipped, so a second run can finish a release.
+          for name in @tsugo/core @tsugo/cli @tsugo/docs @tsugo/tailwind @tsugo/postcss; do
             if npm view "$name@$version" version > /dev/null 2>&1; then
               echo "$name@$version is already on npm"
               continue

@@ -6,7 +6,7 @@ packages:
 # If not, a package with Bun as a peer installs the npm copy of Bun, which hides the installed one.
 autoInstallPeers: false
 
-# The core uses tsugo in its tests, and tsugo uses the core.
+# The core uses the docs plugin in its tests, and the plugin uses the core.
 ignoreWorkspaceCycles: true
 
 # drizzle-kit uses esbuild, which works without its install script.

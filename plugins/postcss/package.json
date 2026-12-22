@@ -26,13 +26,12 @@
     "postcss": "^8.5.35"
   },
   "peerDependencies": {
-    "tsugo": "workspace:*"
+    "@tsugo/core": "workspace:*"
   },
   "devDependencies": {
     "@tsugo/core": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tsugo": "workspace:*",
     "typescript": "7.1.2"
   }
 }

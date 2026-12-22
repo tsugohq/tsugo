@@ -22,4 +22,4 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 )
 
-replace tsugo.clowk.dev/go => ./node_modules/tsugo/go
+replace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go

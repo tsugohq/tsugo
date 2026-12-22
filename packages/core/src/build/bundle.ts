@@ -24,7 +24,7 @@ export type Bundle = {
 export const PUBLIC_PATH = '/_tsugo/'
 
 /** These stay outside the server bundle, so that there is only one copy of each. */
-const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', 'tsugo', 'tsugo/*', '@tsugo/core', '@tsugo/core/*']
+const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', '@tsugo/core', '@tsugo/core/*']
 
 type Island = { name: string; file: string }
 
@@ -86,7 +86,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
 async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[], isDev: boolean) {
   if (!islands.length) return { outputs: [], scripts: {} }
 
-  const hydrate = isDev ? HOT_HYDRATE : 'tsugo/client'
+  const hydrate = isDev ? HOT_HYDRATE : '@tsugo/core/client/hydrate'
   const modules = isDev ? await modulesOf(root, islands.map(({ file }) => file)) : []
 
   const entries = await Promise.all([
@@ -172,7 +172,7 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
 
         return {
           loader: 'js',
-          contents: `import { island } from 'tsugo/island'\nimport Component from ${JSON.stringify(path + ORIGINAL)}\n\nexport default island(${JSON.stringify(name)}, Component)\n`,
+          contents: `import { island } from '@tsugo/core/runtime/island'\nimport Component from ${JSON.stringify(path + ORIGINAL)}\n\nexport default island(${JSON.stringify(name)}, Component)\n`,
         }
       })
     },

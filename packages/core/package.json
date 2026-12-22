@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/core",
   "version": "0.0.0",
-  "description": "The engine of Tsugo. Install \"tsugo\", and not this package.",
+  "description": "A web framework where a file is a route: static sites, and apps with a server.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -11,6 +11,8 @@
   "type": "module",
   "files": [
     "src",
+    "go",
+    "!go/**/*_test.go",
     "types.d.ts"
   ],
   "engines": {
@@ -19,6 +21,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./types": "./types.d.ts",
+    "./call": "./src/client/call.ts",
     "./content/page": "./src/content/page.tsx",
     "./pwa/offline_page": "./src/pwa/offline_page.tsx",
     "./pwa/tags": "./src/pwa/tags.tsx",
@@ -52,7 +55,6 @@
     "@types/react-refresh": "^0.14.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tsugo": "workspace:*",
     "typescript": "7.1.2"
   },
   "peerDependencies": {

@@ -1,4 +1,4 @@
-import type { Load, Page } from 'tsugo'
+import type { Load, Page } from '@tsugo/core'
 
 import { AccountForm } from '@/lib/account_form'
 

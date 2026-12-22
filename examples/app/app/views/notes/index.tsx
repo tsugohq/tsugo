@@ -1,4 +1,4 @@
-import type { Load, Page } from 'tsugo'
+import type { Load, Page } from '@tsugo/core'
 
 import NewNote from '@/lib/new_note.client'
 import { listNotes } from '@/models/note'

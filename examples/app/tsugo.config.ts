@@ -1,4 +1,4 @@
-import { defineConfig, env } from 'tsugo'
+import { defineConfig, env } from '@tsugo/core'
 
 export default defineConfig({
   name: 'Notes',

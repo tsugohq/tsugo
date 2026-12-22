@@ -1,10 +1,10 @@
 # @tsugo/docs
 
-Documentation pages for a [Tsugo](https://www.npmjs.com/package/tsugo) site: two templates, four themes, search and components.
+Documentation pages for a [Tsugo](https://www.npmjs.com/package/@tsugo/core) site: two templates, four themes, search and components.
 
 ```ts
 import { docs } from '@tsugo/docs'
-import { defineConfig } from 'tsugo'
+import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({
   name: 'My site',

@@ -8,7 +8,7 @@ icon: shield
 A hook receives the same context as an action. It can stop the request with a `Response`, or return values for the context:
 
 ```ts
-import { type Context, redirect } from 'tsugo'
+import { type Context, redirect } from '@tsugo/core'
 
 export async function signedIn({ session, db }: Context) {
   const id = session.get('userId')

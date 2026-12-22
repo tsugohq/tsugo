@@ -1,4 +1,4 @@
-import type { Layout } from 'tsugo'
+import type { Layout } from '@tsugo/core'
 
 import { SiteHeader } from '@/components/site_header'
 

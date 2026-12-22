@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import type { ContentPage, Section } from 'tsugo'
+import type { ContentPage, Section } from '@tsugo/core'
 
 import { docs } from '@tsugo/docs/index'
 import { makeMenu, makeTabs } from '@tsugo/docs/menu'

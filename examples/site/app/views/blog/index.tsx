@@ -1,4 +1,4 @@
-import type { Page } from 'tsugo'
+import type { Page } from '@tsugo/core'
 
 import { posts } from '@/lib/posts'
 

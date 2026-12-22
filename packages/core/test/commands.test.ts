@@ -16,7 +16,7 @@ import { defineConfig, env } from '@tsugo/core/index'
 import { type Files, makeApp, page, removeApps, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 
 /** The commands run in this process, so that the coverage tool sees them. cli.test.ts uses real processes. */
-const script = join(import.meta.dir, '../../tsugo/src/main.ts')
+const script = join(import.meta.dir, '../../cli/src/main.ts')
 const environment = { ...process.env }
 const signals = ['SIGTERM', 'SIGINT', 'SIGHUP'] as const
 
@@ -136,7 +136,7 @@ test('dev prints a mistake without a stack, and an unknown error with it', async
 })
 
 test('build shows the pages, the redirects and the routes of a server', async () => {
-  const root = await makeApp({ ...home, 'app/views/old.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/")\nexport default () => null' })
+  const root = await makeApp({ ...home, 'app/views/old.tsx': 'import { redirect } from "@tsugo/core"\nexport const load = () => redirect("/")\nexport default () => null' })
 
   await runBuild(root)
 

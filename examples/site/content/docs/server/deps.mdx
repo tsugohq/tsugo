@@ -9,7 +9,7 @@ icon: plug
 
 ```ts
 import { drizzle } from 'drizzle-orm/bun-sql'
-import { dep } from 'tsugo'
+import { dep } from '@tsugo/core'
 
 export default dep({
   start: ({ settings }) => drizzle({ connection: settings.databaseUrl }),

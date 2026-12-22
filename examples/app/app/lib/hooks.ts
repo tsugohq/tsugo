@@ -1,4 +1,4 @@
-import { type Context, redirect } from 'tsugo'
+import { type Context, redirect } from '@tsugo/core'
 
 import { findUser } from '@/models/user'
 

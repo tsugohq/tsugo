@@ -36,7 +36,7 @@ const log: string[] = ((globalThis as Record<string, unknown>).tsugoLog = [])
 
 const files: Files = {
   'app/lib/hooks.ts': `
-    import { redirect } from 'tsugo'
+    import { redirect } from '@tsugo/core'
     export const signedIn = ({ request, session }) => {
       const id = session.get('userId')
       if (id) return { user: { id } }
@@ -53,7 +53,7 @@ const files: Files = {
   'app/views/account/index.tsx': 'import { signedIn } from "../../lib/hooks"\nexport const before = [signedIn]\nexport const load = ({ user }) => { tsugoLog.push("PROTECTED"); return { id: user.id } }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
   'app/views/account/[id].tsx': 'export const load = ({ params }) => { tsugoLog.push("PROTECTED"); return params }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
   'app/views/form.tsx': 'export const load = ({ errors }) => ({ errors })\nexport default ({ errors }) => <p>{JSON.stringify(errors)}</p>',
-  'app/views/lost.tsx': 'import { notFound } from "tsugo"\nexport const load = () => notFound()\nexport default () => null',
+  'app/views/lost.tsx': 'import { notFound } from "@tsugo/core"\nexport const load = () => notFound()\nexport default () => null',
   'app/views/broken.tsx': 'export default () => { throw new Error("password is hunter2") }',
   'app/views/_404.tsx': page('nothing here'),
   'content/account/secret.md': '# PROTECTED text',
@@ -65,7 +65,7 @@ const files: Files = {
     export default ({ user }) => { tsugoLog.push('PROTECTED'); return { id: user.id } }
   `,
   'app/actions/contact.ts': `
-    import { invalid, redirect } from 'tsugo'
+    import { invalid, redirect } from '@tsugo/core'
     import { z } from 'zod'
     export const schema = z.object({ email: z.email(), tags: z.union([z.string(), z.array(z.string())]).optional() })
     export default async ({ input }) => {
@@ -251,7 +251,7 @@ test('files and headers', async () => {
 })
 
 test('deps start in order, arrive in the context, and stop in the other order', async () => {
-  const dep = (name: string) => `import { dep } from 'tsugo'\nexport default dep({ start: ({ settings }) => { tsugoLog.push('start ${name}'); return settings.key + '${name}' }, stop: () => { tsugoLog.push('stop ${name}') } })`
+  const dep = (name: string) => `import { dep } from '@tsugo/core'\nexport default dep({ start: ({ settings }) => { tsugoLog.push('start ${name}'); return settings.key + '${name}' }, stop: () => { tsugoLog.push('stop ${name}') } })`
 
   log.length = 0
 

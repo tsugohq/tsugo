@@ -1,4 +1,4 @@
-import type { ContentPage } from 'tsugo'
+import type { ContentPage } from '@tsugo/core'
 
 import { isBelow } from '@tsugo/docs/paths'
 

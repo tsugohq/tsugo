@@ -1,4 +1,4 @@
-import { type Action, invalid, redirect } from 'tsugo'
+import { type Action, invalid, redirect } from '@tsugo/core'
 import { z } from 'zod'
 
 import { createUser } from '@/models/user'
