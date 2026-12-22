@@ -40,6 +40,10 @@ does not give features for one use case.
 | Config | `tsugo.config.ts` |
 | Build folder | `.tsugo/` |
 
+The page `/go` of the site (`examples/site/app/views/go.tsx`) tells the Go tool where the module is. The
+module is in a folder, so a release needs two tags: `v0.3.0` for npm, and `packages/core/go/v0.3.0` for
+Go. An app does not need them, because the npm package has the module.
+
 The Go import path must continue to work after a release. If the domain changes, each app that has
 Go changes its imports. We accept this until version 1.0.
 
@@ -492,9 +496,7 @@ Actions in a Worker for static sites, WebSocket, slices, i18n, HTTP cache.
 
 ## 10. Open decisions
 
-| Decision | Recommendation | Before |
-|---|---|---|
-| Go import | `github.com/tsugohq/tsugo/go`, because it needs no domain and has no product name | First release |
+None for the first release. Section 11 has the decisions for the live pages.
 
 The repository is public since 2026-12-22.
 
