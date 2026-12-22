@@ -1,6 +1,7 @@
 {
   "name": "tsugo-monorepo",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "pnpm -r test",

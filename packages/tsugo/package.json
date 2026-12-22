@@ -1,8 +1,23 @@
 {
   "name": "tsugo",
   "version": "0.0.0",
-  "private": true,
+  "description": "A web framework where a file is a route: static sites, and apps with a server.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "packages/tsugo"
+  },
   "type": "module",
+  "files": [
+    "src",
+    "go",
+    "!go/**/*_test.go",
+    "types.d.ts"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
   "bin": {
     "tsugo": "./src/main.ts"
   },

@@ -91,6 +91,14 @@ async function useWithoutBrowser() {
   check('the protected page sends a visitor to sign-in', [closed.status, closed.headers.get('location')], [303, '/sign-in'])
   check('the protected action refuses a visitor', (await fetch(`${url}/notes`, { method: 'POST', body: '{"text":"x"}', headers: { 'content-type': 'application/json' } })).status, 401)
 
+  const manifest = await (await fetch(`${url}/manifest.webmanifest`)).json()
+  const icon = await fetch(url + manifest.icons[0].src)
+  const worker = await fetch(`${url}/sw.js`)
+
+  check('the app can be installed', [manifest.name, icon.status, icon.headers.get('content-type')], ['Notes', 200, 'image/png'])
+  check('the browser asks for the worker again each time', [worker.status, worker.headers.get('cache-control')], [200, 'public, max-age=0, must-revalidate'])
+  check('the offline page is ready', (await (await fetch(`${url}/_offline`)).text()).includes('You are offline'), true)
+
   const ana = await send('/sign-up', 'email=ana%40example.com&password=a-long-password')
   const cookie = ana.headers.getSetCookie()[0]!.split(';')[0]!
 

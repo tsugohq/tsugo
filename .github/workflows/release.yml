@@ -1,0 +1,71 @@
+# Publishes the packages on npm for a tag vX.Y.Z. The tag is the version: in the repository, all the
+# packages stay at 0.0.0. It needs the secret NPM_TOKEN.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# A package goes to npm only one time, so nothing stops a release halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pack
+        run: bun scripts/pack.ts "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/packages"
+
+      # There is no --provenance: npm accepts it only from a public repository.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PACKAGES: ${{ runner.temp }}/packages
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "This repository cannot read the secret NPM_TOKEN" >&2
+            exit 1
+          fi
+
+          version="${GITHUB_REF_NAME#v}"
+          tag="$([[ "$version" == *-* ]] && echo next || echo latest)"
+
+          # "tsugo" is after the package that it needs. A version that is on npm is skipped, so a second run can finish a release.
+          for name in @tsugo/core tsugo @tsugo/docs; do
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+              continue
+            fi
+
+            file="${name#@}"
+
+            npm publish "$PACKAGES/${file//\//-}-$version.tgz" --access public --tag "$tag"
+          done
