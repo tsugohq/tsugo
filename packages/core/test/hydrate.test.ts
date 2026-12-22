@@ -1,16 +1,12 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 
-import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { createElement } from 'react'
 
-// React chooses its way of work when it loads, so the browser must be there first.
-beforeAll(() => GlobalRegistrator.register())
+import { closeBrowser, openBrowser } from '@test/browser'
 
-afterAll(async () => {
-  // React does its last work after the test.
-  await Bun.sleep(50)
-  await GlobalRegistrator.unregister()
-})
+// React chooses its way of work when it loads, so the browser must be there first.
+beforeAll(() => openBrowser())
+afterAll(closeBrowser)
 
 const Hello = ({ name }: { name?: string }) => createElement('p', null, `Hello ${name}`)
 

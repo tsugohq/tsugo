@@ -55,7 +55,8 @@ test('a page, its CSS and a public file', async () => {
   const css = /href="([^"]+\.css)"/.exec(text)![1]!
 
   expect(text).toContain('<p>one</p>')
-  expect(text).toContain('EventSource')
+  expect(text).toContain('<head><script src="/_tsugo/hot.js">')
+  expect((await get('/_tsugo/hot.js')).text).toContain('/_tsugo/events')
   expect((await get(css)).text).toContain('red')
   expect((await get('/b.txt')).text).toBe('public')
   expect((await get('/%2e%2e%2ftsugo.config.ts')).status).toBe(404)
@@ -82,7 +83,7 @@ test('an error shows in the page, and goes away after the correction', async () 
 
   expect(await change({ 'app/views/index.tsx': 'export default () => <p>' }, '/', 'does not compile')).toBe(true)
   expect((await get('/')).status).toBe(500)
-  expect((await get('/')).text).toContain('EventSource')
+  expect((await get('/')).text).toStartWith('<!doctype html><script src="/_tsugo/hot.js">')
   expect(events.at(-1)!.error).toBeDefined()
   expect(await change({ 'app/views/index.tsx': page('good again') }, '/', 'good again')).toBe(true)
   expect((await get('/')).status).toBe(200)
@@ -118,10 +119,63 @@ test('the browser gets a message after a change', async () => {
   const reader = (await dev.fetch(new Request('http://localhost/_tsugo/events'))).body!.getReader()
 
   await reader.read()
-  await writeFiles(root, { 'app/views/index.tsx': page('two') })
+  // The first message can be about the new folders of this test.
+  let message = ''
 
-  expect(String((await reader.read()).value)).toContain('reload')
+  for (let i = 0; i < 5 && message !== 'data: change\n\n'; i++) {
+    await writeFiles(root, { 'app/views/index.tsx': page(`version ${i}`) })
+
+    message = String((await reader.read()).value)
+  }
+
+  expect(message).toBe('data: change\n\n')
+
+  await writeFiles(root, { 'tsugo.config.ts': CONFIG.replace("'Test'", "'Other'") })
+
+  expect(String((await reader.read()).value)).toBe('data: reload\n\n')
 })
+
+test('each module of an island has its own file, and only the changed ones get a new name', async () => {
+  const island = 'import { useState } from "react"\nimport { Text } from "./text"\nimport "./a.css"\nexport default function A() { useState(1); return <Text /> }'
+
+  const { get, change } = await start({
+    'app/views/index.tsx': 'import A from "../a.client"\nimport B from "../b.client"\nexport default () => <><A /><B /></>',
+    'app/a.client.tsx': island,
+    'app/b.client.tsx': island,
+    'app/a.css': 'p { color: red }',
+    'app/text.tsx': 'import { other } from "./other"\nexport const Text = () => <p>{other}</p>',
+    'app/other.ts': 'import { Text } from "./text"\nexport const other = "one"\nexport const self = () => Text',
+  })
+
+  /** All the scripts of the page, with the ones that they import. */
+  const scripts = async () => {
+    const found = new Map<string, string>()
+    const queue = [...(await get('/')).text.matchAll(/type="module" src="([^"]+)"/g)].map(match => match[1]!)
+
+    for (const name of queue) {
+      if (found.has(name)) continue
+
+      const { text } = await get(name)
+
+      found.set(name, text)
+      queue.push(...[...text.matchAll(/"(\/_tsugo\/[^"]+\.js)"/g)].map(match => match[1]!))
+    }
+
+    return found
+  }
+
+  const before = await scripts()
+
+  for (const text of before.values()) expect(text).not.toMatch(/^var ([\w$]+) = \1;$/m)
+
+  expect(await change({ 'app/a.client.tsx': island.replace('<Text />', '<b>new <Text /></b>') }, '/', 'new ')).toBe(true)
+
+  const after = await scripts()
+  const changed = [...after].filter(([name]) => !before.has(name)).map(([, text]) => text)
+
+  expect(changed).toHaveLength(2)
+  expect(changed.some(text => text.includes('new '))).toBe(true)
+}, 20000)
 
 test('only localhost can use the server', async () => {
   const { dev } = await start({ 'app/views/index.tsx': page('one') })

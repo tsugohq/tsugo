@@ -26,11 +26,11 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 }
 
 /** Does all the work that "build" and "dev" share. */
-export async function prepare(root: string): Promise<Project> {
+export async function prepare(root: string, isDev = false): Promise<Project> {
   const config = await loadConfig(root)
   const manifest = scan(root, config.output)
 
-  const [bundled, built] = await Promise.all([bundle(root, manifest, config.plugins), buildGo(root, manifest)])
+  const [bundled, built] = await Promise.all([bundle(root, manifest, config.plugins, isDev), buildGo(root, manifest)])
   const { modules, entry } = bundled
   const pwa = await buildPwa(root, config, bundled)
 

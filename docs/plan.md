@@ -443,7 +443,20 @@ manifest, the tags of the page and a worker.
 - Only one plugin can load a `.css` file, so `tailwind()` and `postcss()` do not work together.
 - The plugins stay in this repository until 1.0, because they change together with the core.
 
+### M6: hot reload (done on 2026-12-22)
+
+- The server sends one message after each build. The page gets its own new HTML, and `idiomorph`
+  changes only the different parts. The islands use React Fast Refresh (`react-refresh`).
+- In dev, each module and each package of an island has its own file, with a hash of its content. A
+  file that did not change does not run again, so React and the contexts stay.
+- If something is not possible, the page loads again. It never stays with an old version.
+- `react-refresh` and `idiomorph` are only in dev. `build` does not use them.
+- Bun 1.4.5 declares a default function two times with Fast Refresh. `repairRefresh` corrects it.
+
 ### Later
+
+Change of page without a new load, as Turbo does in Rails: the code of the hot reload already puts
+the HTML of the server in the page and keeps the islands, so it can be the base.
 
 Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18n, HTTP cache.
 

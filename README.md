@@ -5,6 +5,7 @@ A web framework where a file is a route. It makes static sites, and apps with a 
 - TypeScript is the default language. An action can also be a Go file.
 - A page sends JavaScript to the browser only when it has an island.
 - The output is a folder of files, or one executable.
+- `dev` shows each change at once, and keeps the state of the page.
 - Installed apps (PWA) are included. Documentation, Tailwind and PostCSS are plugins.
 
 ```tsx

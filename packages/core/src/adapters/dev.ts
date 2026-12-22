@@ -3,8 +3,10 @@ import { join } from 'node:path'
 
 import { findFile, safeDecode } from '@tsugo/core/adapters/files'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
+import { buildHotClient } from '@tsugo/core/build/hot'
 import { pathsOf } from '@tsugo/core/build/paths'
 import { prepare, type Project } from '@tsugo/core/build/prepare'
+import { EVENTS, HOT_SCRIPT } from '@tsugo/core/client/hot/address'
 import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
@@ -13,30 +15,25 @@ import { type App, createApp } from '@tsugo/core/runtime/app'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { createSessions } from '@tsugo/core/runtime/session'
 
-const EVENTS = `${PUBLIC_PATH}events`
 const FOLDERS = ['app', 'content', 'public']
 const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', 'go.mod', 'go.sum', ...FOLDERS])
 const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
-
-// The page asks for a new copy of itself after each change, and after the server starts again.
-const RELOAD = `<script>{
-  const events = new EventSource('${EVENTS}')
-  let lost = false
-  events.onmessage = () => location.reload()
-  events.onerror = () => { lost = true }
-  events.onopen = () => { if (lost) location.reload() }
-}</script>`
 
 type State = { project: Project; app: App; stop: () => Promise<void> } | { error: unknown }
 
 export type DevEvent = { file?: string; ms: number; error?: unknown }
 
+/** A file of public/ keeps its address, so only a new page gets it. The config can change everything. */
+const isHot = (file: string) => /^(app|content)\b/.test(file)
+
 /** Builds in memory, watches the files and tells the browser about each change. */
 export async function createDev(root: string, report: (event: DevEvent) => void) {
   const browsers = new Set<ReadableStreamDefaultController<string>>()
+  const hotClient = buildHotClient()
 
   let current = load(root)
   let changed: string | undefined
+  let needsReload = false
   let timer: ReturnType<typeof setTimeout> | undefined
   let working = false
   let closed = false
@@ -46,9 +43,11 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     if (closed || working || changed === undefined) return
 
     const file = changed
+    const message = needsReload ? 'reload' : 'change'
     const start = performance.now()
 
     changed = undefined
+    needsReload = false
     working = true
     current = replace(current)
 
@@ -58,7 +57,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
 
     report({ file, ms: performance.now() - start, ...('error' in state ? { error: state.error } : {}) })
 
-    for (const browser of browsers) browser.enqueue('data: reload\n\n')
+    for (const browser of browsers) browser.enqueue(`data: ${message}\n\n`)
 
     await rebuild()
   }
@@ -74,6 +73,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
 
   const stopWatching = watchFiles(root, file => {
     changed = file
+    needsReload ||= !isHot(file)
 
     clearTimeout(timer)
 
@@ -99,6 +99,8 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     if (!LOCAL.test(hostname)) return new Response('Only localhost', { status: 403 })
 
     if (pathname === EVENTS) return listen(browsers)
+
+    if (pathname === HOT_SCRIPT) return new Response(await hotClient, { headers: { 'content-type': 'text/javascript; charset=utf-8' } })
 
     const state = await current
 
@@ -144,7 +146,7 @@ function withoutWorker({ assets, extras, ...project }: Project): Project {
 
 async function load(root: string): Promise<State> {
   try {
-    const project = withoutWorker(await prepare(root))
+    const project = withoutWorker(await prepare(root, true))
 
     const { config, routes, assets, go } = project
     const settings = readSettings(config, process.env)
@@ -198,7 +200,7 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
   const isRead = request.method === 'GET' || request.method === 'HEAD'
   const file = isRead ? await findFile(join(project.root, 'public'), pathname) : null
 
-  if (file) return new Response(file)
+  if (file) return new Response(file, { headers: { 'cache-control': 'no-cache' } })
 
   const extra = project.extras[pathname.slice(1)]
 
@@ -255,11 +257,14 @@ function errorPage(error: unknown) {
   const text = error instanceof TsugoError ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error)
   const style = 'margin: 0; padding: 2rem; font: 14px/1.6 ui-monospace, monospace; color: #fecaca; background: #1c1917'
 
-  return html(`<!doctype html><title>Error</title><body style="${style}"><pre style="white-space: pre-wrap">${Bun.escapeHTML(text)}</pre></body>`, 500)
+  return html(`<!doctype html><title>Error</title><body style="${style}"><pre data-tsugo-error style="white-space: pre-wrap">${Bun.escapeHTML(text)}</pre></body>`, 500)
 }
 
 function html(text: string, status: number) {
-  return new Response(text + RELOAD, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+  // The script must run before the islands, which are later in the page.
+  const page = text.replace(/<head(\s[^>]*)?>|^<!doctype html>(?![^]*<head[\s>])/i, start => `${start}<script src="${HOT_SCRIPT}"></script>`)
+
+  return new Response(page, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
 }
 
 function watchFiles(root: string, onChange: (file: string) => void) {

@@ -3,6 +3,7 @@ import { basename, join, relative, resolve } from 'node:path'
 
 import type { BuildArtifact, BuildConfig, BunPlugin } from 'bun'
 
+import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
 import type { Plugin } from '@tsugo/core/plugin'
@@ -28,16 +29,24 @@ const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', 'tsugo', 'tsug
 type Island = { name: string; file: string }
 
 /** Makes one bundle for the server, then one script for each island that the server bundle found. */
-export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = []): Promise<Bundle> {
+export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = [], isDev = false): Promise<Bundle> {
   const work = join(root, '.tsugo/bundle')
 
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
   const server = await buildServer(root, work, manifest, plugins, islands)
-  const client = await buildClient(root, work, plugins, [...islands.values()])
+  // The bundler finds the islands in any order, and the names of the shared files depend on it.
+  const sorted = [...islands.values()].sort((a, b) => a.name.localeCompare(b.name))
+  const client = await buildClient(root, work, plugins, sorted, isDev)
 
-  const files = [...server.filter(isPublic), ...client.outputs.filter(isScript)]
+  const scripts = client.outputs.filter(isScript)
+
+  const files = await Promise.all([
+    ...server.filter(isPublic).map(fileOf),
+    ...scripts.map(async output => ({ ...fileOf(output), content: isDev ? await repairRefresh(output) : output })),
+  ])
+
   const css = server.filter(output => output.path.endsWith('.css')).map(addressOf)
   const entry = server.find(output => output.kind === 'entry-point')!
 
@@ -45,7 +54,7 @@ export async function bundle(root: string, manifest: Manifest, plugins: Plugin[]
     modules: (await import(entry.path)).modules,
     entry: entry.path,
     assets: { css, islands: client.scripts },
-    files: files.map(output => ({ name: basename(output.path), content: output })),
+    files,
   }
 }
 
@@ -74,18 +83,29 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
   })
 }
 
-async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[]) {
+async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[], isDev: boolean) {
   if (!islands.length) return { outputs: [], scripts: {} }
 
-  const entries = await Promise.all(
-    islands.map(async ({ name, file }) => {
+  const hydrate = isDev ? HOT_HYDRATE : 'tsugo/client'
+  const modules = isDev ? await modulesOf(root, islands.map(({ file }) => file)) : []
+
+  const entries = await Promise.all([
+    ...islands.map(async ({ name, file }) => {
       const entry = join(work, `${name}.ts`)
 
-      await Bun.write(entry, `import { hydrate } from 'tsugo/client'\n\nimport Component from ${JSON.stringify(file)}\n\nhydrate(${JSON.stringify(name)}, Component)\n`)
+      await Bun.write(entry, `import { hydrate } from ${JSON.stringify(hydrate)}\n\nimport Component from ${JSON.stringify(file)}\n\nhydrate(${JSON.stringify(name)}, Component)\n`)
 
       return entry
     }),
-  )
+
+    ...modules.map(async name => {
+      const entry = join(work, `module_${Bun.hash(name).toString(36)}.ts`)
+
+      await Bun.write(entry, `export * from ${JSON.stringify(name)}\n`)
+
+      return entry
+    }),
+  ])
 
   const outputs = await run(root, {
     entrypoints: entries,
@@ -93,9 +113,10 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
     target: 'browser',
     splitting: true,
     plugins: plugins.flatMap(bundlerOf),
-    minify: process.env.NODE_ENV === 'production',
+    minify: !isDev && process.env.NODE_ENV === 'production',
+    reactFastRefresh: isDev,
     define: {
-      'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'development'),
+      'process.env.NODE_ENV': JSON.stringify(isDev ? 'development' : (process.env.NODE_ENV ?? 'development')),
       'process.env': '{}',
     },
   })
@@ -179,7 +200,7 @@ async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> 
     root,
     env: 'disable',
     publicPath: PUBLIC_PATH,
-    naming: { entry: '[name]-[hash].[ext]', chunk: '[name]-[hash].[ext]', asset: '[name]-[hash].[ext]' },
+    naming: { entry: '[name]-[hash].[ext]', chunk: 'shared-[hash].[ext]', asset: '[name]-[hash].[ext]' },
     throw: false,
   })
 
@@ -200,6 +221,8 @@ const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...
 const filesOfPlugin = ({ layouts = [], components = [] }: Plugin) => [...layouts.map(({ file }) => file), ...components]
 
 const bundlerOf = ({ bundler = [] }: Plugin) => bundler
+
+const fileOf = (output: BuildArtifact) => ({ name: basename(output.path), content: output as Blob })
 
 const addressOf = ({ path }: BuildArtifact) => PUBLIC_PATH + basename(path)
 
