@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { closeOnSignal, forwardSignals } from '@tsugo/core/adapters/signals'
@@ -10,13 +11,28 @@ const HELP = `Usage: tsugo <command>
   start     Run what the build made (--port 3000)
   console   Use the deps of the app in a prompt
   routes    Show the pages and actions, with their files and hooks
+
+  --help, -h       Show this text
+  --version, -v    Show the version of Tsugo
 `
+
+const OPTIONS = {
+  port: { type: 'string' },
+  target: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
+} as const
 
 type Mode = 'development' | 'production'
 
 /** The command line. "script" is the file that starts it, for a second process. */
 export async function main(args: string[], root: string, script: string): Promise<void> {
   const { positionals, values } = readArguments(args)
+
+  if (values.help) return console.log(HELP)
+
+  if (values.version) return console.log(await readVersion())
+
   const port = values.port ?? process.env.PORT ?? '3000'
   const [command] = positionals
 
@@ -68,8 +84,15 @@ export async function main(args: string[], root: string, script: string): Promis
 
 function readArguments(args: string[]) {
   try {
-    return parseArgs({ args, allowPositionals: true, options: { port: { type: 'string' }, target: { type: 'string' } } })
+    return parseArgs({ args, allowPositionals: true, options: OPTIONS })
   } catch (error) {
     throw new TsugoError(error instanceof Error ? error.message : String(error))
   }
+}
+
+/** The release writes the version in this file. In the repository it is 0.0.0. */
+async function readVersion(): Promise<string> {
+  const { version } = await Bun.file(join(import.meta.dir, '../../package.json')).json()
+
+  return version
 }

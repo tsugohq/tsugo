@@ -72,6 +72,19 @@ test('the help, and a command that does not exist', async () => {
   await expect(main(['dev', '--what'], '/', script)).rejects.toThrow(TsugoError)
 })
 
+test('--help shows the commands, also after a command, and --version shows the version', async () => {
+  const lines: string[] = []
+  const log = spyOn(console, 'log').mockImplementation(line => void lines.push(line))
+
+  for (const args of [['--help'], ['build', '-h'], ['--version'], ['-v']]) await main(args, '/', '')
+
+  log.mockRestore()
+
+  expect(lines[0]).toContain('Usage: tsugo <command>')
+  expect(lines[1]).toBe(lines[0]!)
+  expect(lines.slice(2)).toEqual(['0.0.0', '0.0.0'])
+})
+
 test('routes shows the methods, the files and the hooks', async () => {
   const root = await makeApp({
     ...home,

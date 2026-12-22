@@ -453,7 +453,13 @@ manifest, the tags of the page and a worker.
 - `react-refresh` and `idiomorph` are only in dev. `build` does not use them.
 - Bun 1.4.5 declares a default function two times with Fast Refresh. `repairRefresh` corrects it.
 
-### Next: live pages
+### Next: small parts and the first real site
+
+These come before the live pages, because a real site shows what is missing: SEO tags, a plugin for
+the share image, the basics of a server (health check, compression, `ETag`), the first release on npm
+(the CLI is the package `tsugo`), and one real site.
+
+### After that: live pages
 
 The goal: a dashboard stays open, something changes in the database, and the screen updates by itself,
 with no refresh and no polling. Section 11 has the design. The tasks are on the board (`board/`), and
