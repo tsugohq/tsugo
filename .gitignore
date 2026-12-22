@@ -1,7 +1,6 @@
 node_modules/
 .tsugo/
 out/
-.wrangler/
 .tmp/
 .tmp-*/
 .DS_Store

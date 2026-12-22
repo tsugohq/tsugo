@@ -9,7 +9,6 @@ autoInstallPeers: false
 # The core uses the docs plugin in its tests, and the plugin uses the core.
 ignoreWorkspaceCycles: true
 
-# drizzle-kit uses esbuild, and wrangler uses workerd. The two work without their install scripts.
+# drizzle-kit uses esbuild, which works without its install script.
 allowBuilds:
   esbuild: false
-  workerd: false

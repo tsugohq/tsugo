@@ -35,9 +35,8 @@ You need Bun 1.4.5, Go 1.27, Node 24 and pnpm.
 | `pnpm install` | Installs the packages |
 | `pnpm check` | Runs lint, types and tests. The tests must cover 90% or more |
 | `pnpm e2e` | Uses `examples/app` in Docker, with Postgres and a browser |
-| `pnpm deploy:landing` | Publishes the site on Cloudflare. A push to `main` does it too |
 
-The documentation is in `examples/site`: run `pnpm dev` there. The plan is in `docs/plan.md`.
+The documentation is at https://tsugo.clowk.dev/docs, and its source is in `tsugohq/tsugo-lp`. The plan is in `docs/plan.md`.
 
 ## Release
 

@@ -3,7 +3,7 @@ import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({
   name: 'Tsugo',
-  url: 'https://tsugo.clowk.dev',
+  url: 'https://example.com',
   output: 'static',
   pwa: { description: 'A web framework where a file is a route.', color: { light: '#ffffff', dark: '#0c0a09' } },
 
