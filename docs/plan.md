@@ -149,11 +149,11 @@ import { isOwner, signedIn } from '@/lib/hooks'
 
 export const before = [signedIn, isOwner]
 
-export const input = z.object({
+export const schema = z.object({
   confirm: z.literal('DELETE'),
 })
 
-export default async function deleteAccount({ user, accounts }: Action<typeof input>) {
+export default async function deleteAccount({ user, accounts }: Action<typeof schema>) {
   await accounts.delete(user.id)
 
   return { ok: true }

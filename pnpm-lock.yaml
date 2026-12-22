@@ -102,6 +102,9 @@ importers:
       tsugo:
         specifier: workspace:*
         version: link:../tsugo
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
 
   packages/docs:
     devDependencies:

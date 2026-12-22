@@ -1,19 +1,19 @@
 import { join } from 'node:path'
 
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
-import { connect } from '@tsugo/core/build/modules'
-import { type LoadedConfig, loadConfig, readSettings } from '@tsugo/core/config/load'
+import { checkFile, typesFile } from '@tsugo/core/build/types'
+import { type LoadedConfig, loadConfig } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
-import type { AppParts } from '@tsugo/core/runtime/types'
+import { connect } from '@tsugo/core/runtime/connect'
+import type { Routes } from '@tsugo/core/runtime/types'
 
-export type Project = {
+export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
   root: string
   config: LoadedConfig
   manifest: Manifest
-  parts: AppParts
-  files: Bundle['files']
+  routes: Routes
 
   /** Text files that the core and the plugins make, by name. public/ can replace them. */
   extras: Record<string, string>
@@ -22,22 +22,45 @@ export type Project = {
 /** Does all the work that "build" and "dev" share. */
 export async function prepare(root: string): Promise<Project> {
   const config = await loadConfig(root)
-
-  if (config.output === 'server') throw new TsugoError('output: "server" is not ready yet. Use "static".')
-
   const manifest = scan(root, config.output)
-  const settings = readSettings(config, process.env)
 
-  await Bun.write(join(root, '.tsugo/config.json'), JSON.stringify({ ...config, plugins: config.plugins.map(({ name }) => name) }, null, 2))
-  await Bun.write(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
+  const { modules, assets, files, entry } = await bundle(root, manifest, config.plugins)
+  const routes = connect(modules, manifest, config.plugins, config.lang)
 
-  const { modules, assets, files } = await bundle(root, manifest, config.plugins)
+  if (config.output === 'static') refuseHooks(manifest, routes)
 
-  const connected = connect(modules, manifest, config.plugins, config.lang)
-  const site = { name: config.name, url: config.url, content: connected.content }
+  const site = { name: config.name, url: config.url, content: routes.content }
   const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
 
   Object.assign(extras, ...config.plugins.map(plugin => plugin.files?.(site)))
 
-  return { root, config, manifest, files, extras, parts: { ...connected, settings, assets } }
+  await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
+  await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
+  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, routes.actions))
+  await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, routes.actions))
+
+  return { root, config, manifest, routes, assets, files, entry, extras }
+}
+
+/** A static page has no server, so its hooks would never run. */
+function refuseHooks(manifest: Manifest, { views }: Routes) {
+  for (const [i, { hooks }] of views.entries()) {
+    if (hooks.before.length || hooks.after.length || hooks.around.length) {
+      throw new TsugoError(`${manifest.views[i]!.file} has hooks, but the output is "static", with no server to run them`)
+    }
+  }
+}
+
+/** The config without functions: names of secrets, and never their values. */
+export function plainConfig({ plugins, ...config }: LoadedConfig) {
+  return { ...config, plugins: plugins.map(({ name, layouts, components }) => ({ name, layouts, components })) }
+}
+
+/** An editor reads these files, so they change only when their text changes. */
+async function writeChanged(path: string, text: string) {
+  const file = Bun.file(path)
+
+  if ((await file.exists()) && (await file.text()) === text) return
+
+  await Bun.write(path, text)
 }

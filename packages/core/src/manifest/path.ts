@@ -5,7 +5,7 @@ const PLAIN = /^[\w.~-]+$/
 
 /** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug. */
 export function pathOf(file: string, folder = 'app/views'): string {
-  const parts = file.replace(/\.(tsx|mdx?)$/, '').split('/')
+  const parts = file.replace(/\.(tsx?|mdx?|go)$/, '').split('/')
 
   if (parts.at(-1) === 'index') parts.pop()
 

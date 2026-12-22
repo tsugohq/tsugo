@@ -4,12 +4,21 @@ import { TsugoError } from '@tsugo/core/errors'
 
 export async function runDev(root: string, value: string) {
   const port = readPort(value)
-  const { fetch } = await createDev(root, print)
+  const { fetch, close } = await createDev(root, print)
 
   // The connection for the reload stays open, so there is no time limit.
   const server = Bun.serve({ port, hostname: 'localhost', idleTimeout: 0, fetch })
 
   console.log(`✓ ${server.url}`)
+
+  const stop = async () => {
+    await close()
+
+    process.exit(0)
+  }
+
+  process.once('SIGTERM', stop)
+  process.once('SIGINT', stop)
 }
 
 function print({ file, ms, error }: DevEvent) {

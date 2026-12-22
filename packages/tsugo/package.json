@@ -9,7 +9,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
-    "./island": "./src/island.ts"
+    "./island": "./src/island.ts",
+    "./call": "./src/call.ts",
+    "./check": "./src/check.ts",
+    "./server": "./src/server.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

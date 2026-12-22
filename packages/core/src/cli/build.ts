@@ -1,13 +1,15 @@
 import { build } from '@tsugo/core/build/build'
 
-export async function runBuild(root: string) {
+export async function runBuild(root: string, target?: string) {
   const start = performance.now()
-  const { out, pages, redirects } = await build(root)
-  const time = Math.round(performance.now() - start)
+  const result = await build(root, target)
+  const time = `(${Math.round(performance.now() - start)} ms)`
 
-  for (const page of pages) console.log(`  ${page}`)
+  if (result.output === 'server') return console.log(`✓ ${result.routes} routes in ${result.out}/server ${time}`)
 
-  for (const line of redirects) console.log(`  ${line.replace(' ', ' → ')}`)
+  for (const page of result.pages) console.log(`  ${page}`)
 
-  console.log(`\n✓ ${pages.length} pages in ${out}/ (${time} ms)`)
+  for (const line of result.redirects) console.log(`  ${line.replace(' ', ' → ')}`)
+
+  console.log(`\n✓ ${result.pages.length} pages in ${result.out}/ ${time}`)
 }

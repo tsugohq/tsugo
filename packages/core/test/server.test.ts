@@ -1,0 +1,303 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { join } from 'node:path'
+
+import { createServer } from '@tsugo/core/adapters/server'
+import { prepare } from '@tsugo/core/build/prepare'
+
+import { type Files, makeApp, page, removeApps, SECRET, SERVER } from '@test/app'
+
+afterAll(removeApps)
+
+type Options = { method?: string; body?: unknown; form?: Record<string, string> | URLSearchParams; headers?: Record<string, string>; user?: string }
+
+async function start(files: Files, env: Record<string, string> = {}) {
+  const root = await makeApp({ 'tsugo.config.ts': SERVER, ...files })
+  const { config, manifest, assets, entry } = await prepare(root)
+  const { modules } = await import(entry)
+  const server = await createServer({ modules, manifest, assets, config }, join(root, 'public'), { SESSION_SECRET: SECRET, ...env })
+
+  const ask = (path: string, { method, body, form, headers = {}, user }: Options = {}) => {
+    const all = new Headers({ host: 'example.com', ...headers })
+
+    if (user) all.set('cookie', user)
+
+    if (body !== undefined) all.set('content-type', 'application/json')
+
+    const data = form ? new URLSearchParams(form) : body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+
+    return server.fetch(new Request(`https://example.com${path}`, { method: method ?? (data ? 'POST' : 'GET'), body: data, headers: all }))
+  }
+
+  return { ...server, ask }
+}
+
+const cookieOf = (response: Response) => response.headers.getSetCookie()[0]?.split(';')[0] ?? ''
+
+const log: string[] = ((globalThis as Record<string, unknown>).tsugoLog = [])
+
+const files: Files = {
+  'app/lib/hooks.ts': `
+    import { redirect } from 'tsugo'
+    export const signedIn = ({ request, session }) => {
+      const id = session.get('userId')
+      if (id) return { user: { id } }
+      return request.method === 'GET' ? redirect('/sign-in') : Response.json({ ok: false }, { status: 401 })
+    }
+  `,
+  'app/hooks/index.ts': `
+    export const before = [() => { tsugoLog.push('before app') }]
+    export const after = [() => { tsugoLog.push('after app') }]
+    export const around = [async (ctx, next) => { tsugoLog.push('in'); const r = await next(); tsugoLog.push('out'); return r }]
+  `,
+  'app/hooks/account.ts': 'import { signedIn } from "../lib/hooks"\nexport const before = [signedIn]',
+  'app/views/index.tsx': 'export default () => <p>home</p>',
+  'app/views/account/index.tsx': 'import { signedIn } from "../../lib/hooks"\nexport const before = [signedIn]\nexport const load = ({ user }) => { tsugoLog.push("PROTECTED"); return { id: user.id } }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
+  'app/views/account/[id].tsx': 'export const load = ({ params }) => { tsugoLog.push("PROTECTED"); return params }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
+  'app/views/form.tsx': 'export const load = ({ errors }) => ({ errors })\nexport default ({ errors }) => <p>{JSON.stringify(errors)}</p>',
+  'app/views/lost.tsx': 'import { notFound } from "tsugo"\nexport const load = () => notFound()\nexport default () => null',
+  'app/views/broken.tsx': 'export default () => { throw new Error("password is hunter2") }',
+  'app/views/_404.tsx': page('nothing here'),
+  'content/account/secret.md': '# PROTECTED text',
+  'app/actions/sign-in.ts': 'import { z } from "zod"\nexport const schema = z.object({ id: z.string() })\nexport default ({ input, session }) => { session.set("userId", input.id); return { ok: true } }',
+  'app/actions/sign-out.ts': 'export default ({ session }) => session.clear()',
+  'app/actions/account/delete.ts': `
+    export const before = [({ user }) => { tsugoLog.push('before file ' + user.id) }]
+    export const after = [() => { tsugoLog.push('after file') }]
+    export default ({ user }) => { tsugoLog.push('PROTECTED'); return { id: user.id } }
+  `,
+  'app/actions/contact.ts': `
+    import { invalid, redirect } from 'tsugo'
+    import { z } from 'zod'
+    export const schema = z.object({ email: z.email(), tags: z.union([z.string(), z.array(z.string())]).optional() })
+    export default async ({ input }) => {
+      if (input.email === 'used@a.com') return invalid({ email: ['is in use'] })
+      if (input.email === 'form@a.com') return redirect('/', 303)
+      return input
+    }
+  `,
+  'app/actions/api/items.ts': `
+    import { z } from 'zod'
+    export const schema = { GET: z.object({ page: z.coerce.number().default(1) }) }
+    export const GET = ({ input }) => input
+    export const POST = async ({ request, input }) => ({ raw: await request.text(), input: input ?? null })
+  `,
+  'app/actions/api/items/[id].ts': 'export const DELETE = ({ params }) => params\nexport const GET = ({ params }) => params',
+  'app/actions/hook.ts': 'export const origin = "any"\nexport default () => ({ ok: true })',
+  'app/actions/hook.test.ts': 'throw new Error("a test is not a route")',
+  'app/actions/fail.ts': 'export default () => { throw new Error("password is hunter2") }',
+  'public/a.txt': 'public file',
+}
+
+let app: Awaited<ReturnType<typeof start>>
+let user: string
+
+beforeAll(async () => {
+  app = await start(files)
+  user = cookieOf(await app.ask('/sign-in', { body: { id: 'ana' } }))
+  log.length = 0
+})
+
+test('without a session, no address arrives at a protected page or action', async () => {
+  const reads = ['/account', '/account/', '//account', '/account/7', '/account/secret', '/ACCOUNT', '/%61ccount', '/account%2F7', '/account/../account', '/x/../account/7', '/account?a=1', '/account;x', '/account.html', '/account/secret.html']
+
+  for (const path of reads) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await app.ask(path, { method })
+
+      expect([path, (await response.text()).includes('PROTECTED')]).toEqual([path, false])
+    }
+  }
+
+  for (const path of ['/account/delete', '/account/delete/', '//account/delete', '/account/%64elete']) {
+    expect([401, 404]).toContain((await app.ask(path, { method: 'POST' })).status)
+  }
+
+  expect(log).not.toContain('PROTECTED')
+  expect((await app.ask('/account')).headers.get('location')).toBe('/sign-in')
+})
+
+test('with a session, the same addresses work', async () => {
+  expect(await (await app.ask('/account', { user })).text()).toContain('PROTECTED <!-- -->ana')
+  expect(await (await app.ask('/account/secret', { user })).text()).toContain('PROTECTED text')
+  expect(await (await app.ask('/account/delete', { user, method: 'POST' })).json()).toEqual({ id: 'ana' })
+})
+
+test('the order of the hooks', async () => {
+  log.length = 0
+
+  await app.ask('/account/delete', { user, method: 'POST' })
+
+  expect(log).toEqual(['in', 'before app', 'before file ana', 'PROTECTED', 'after file', 'after app', 'out'])
+
+  log.length = 0
+
+  await app.ask('/account/delete', { method: 'POST' })
+
+  expect(log).toEqual(['in', 'before app', 'out'])
+})
+
+test('a changed cookie, or one of another secret, is no session', async () => {
+  const other = await start(files, { SESSION_SECRET: 'another-secret-of-32-characters-xx' })
+  const [name, value] = user.split('=')
+  const foreign = cookieOf(await other.ask('/sign-in', { body: { id: 'ana' } }))
+
+  for (const cookie of [`${name}=${value!.slice(0, -2)}AA`, `${name}=`, `${name}=x`, `${name}=eyJ1c2VySWQiOiJhbmEifQ`, foreign, user.replace('__Host-', '')]) {
+    expect((await app.ask('/account', { user: cookie })).status).toBe(302)
+  }
+
+  await other.stop()
+})
+
+test('the cookie has the safe options, and its content is not readable', async () => {
+  const [cookie] = (await app.ask('/sign-in', { body: { id: 'visible-id' } })).headers.getSetCookie()
+  const bytes = Buffer.from(cookie!.split('=')[1]!.split(';')[0]!, 'base64url').toString('latin1')
+
+  expect(cookie).toMatch(/^__Host-session=[\w-]+; Max-Age=1209600; Path=\/; HttpOnly; SameSite=Lax; Secure$/)
+  expect(bytes).not.toContain('visible-id')
+  expect((await app.ask('/', { user })).headers.getSetCookie()).toEqual([])
+  expect((await app.ask('/sign-out', { user, method: 'POST' })).headers.getSetCookie()[0]).toContain('Max-Age=0')
+})
+
+test.each([
+  [{ 'sec-fetch-site': 'same-origin' }, 200],
+  [{ 'sec-fetch-site': 'none' }, 200],
+  [{ 'sec-fetch-site': 'cross-site', 'origin': 'https://evil.com' }, 403],
+  [{ 'sec-fetch-site': 'same-site', 'origin': 'https://blog.example.com' }, 403],
+  [{ 'sec-fetch-site': 'cross-site' }, 403],
+  [{ origin: 'https://evil.com' }, 403],
+  [{ origin: 'null' }, 403],
+  [{ origin: 'https://example.com.evil.com' }, 403],
+  [{ origin: 'https://example.com' }, 200],
+  [{}, 200],
+])('a request from %j answers %d', async (headers, status) => {
+  expect((await app.ask('/account/delete', { user, method: 'POST', headers: headers as Record<string, string> })).status).toBe(status)
+  expect((await app.ask('/hook', { method: 'POST', headers: headers as Record<string, string> })).status).toBe(200)
+})
+
+test('input: JSON, form, query and the raw request', async () => {
+  expect(await (await app.ask('/contact', { body: { email: 'a@b.com', other: 1 } })).json()).toEqual({ email: 'a@b.com' })
+  expect(await (await app.ask('/contact', { form: new URLSearchParams([['email', 'a@b.com'], ['tags', '1'], ['tags', '2']]) })).json()).toEqual({ email: 'a@b.com', tags: ['1', '2'] })
+  expect(await (await app.ask('/api/items?page=3')).json()).toEqual({ page: 3 })
+  expect(await (await app.ask('/api/items', { body: '{"a": 1}' })).json()).toEqual({ raw: '{"a": 1}', input: null })
+  expect(await (await app.ask('/api/items/a%20b', { method: 'DELETE' })).json()).toEqual({ id: 'a b' })
+})
+
+test('data that is not valid', async () => {
+  const wrong = await app.ask('/contact', { body: { email: 'x' } })
+
+  expect(wrong.status).toBe(422)
+  expect(Object.keys((await wrong.json()).errors)).toEqual(['email'])
+  expect((await app.ask('/contact', { body: '{' })).status).toBe(400)
+  expect((await app.ask('/contact', { method: 'POST' })).status).toBe(422)
+  expect((await app.ask('/contact', { body: '{"__proto__": {"email": "a@b.com"}}' })).status).toBe(422)
+  expect(await (await app.ask('/contact', { body: { email: 'used@a.com' } })).json()).toEqual({ ok: false, errors: { email: ['is in use'] } })
+})
+
+test('a form without JavaScript goes back with the errors, one time', async () => {
+  const headers = { accept: 'text/html', referer: 'https://example.com/form?a=1' }
+  const response = await app.ask('/contact', { form: { email: 'used@a.com' }, headers })
+  const cookie = cookieOf(response)
+
+  expect([response.status, response.headers.get('location')]).toEqual([303, '/form?a=1'])
+
+  const first = await app.ask('/form', { user: cookie })
+
+  expect(await first.text()).toContain('is in use')
+  expect(first.headers.getSetCookie()[0]).toContain('Max-Age=0')
+  expect((await app.ask('/contact', { form: { email: 'form@a.com' }, headers })).headers.get('location')).toBe('/')
+  expect((await app.ask('/contact', { form: { email: 'x' }, headers: { ...headers, referer: 'https://evil.com/' } })).status).toBe(422)
+})
+
+test('404, 405 and errors', async () => {
+  const missing = await app.ask('/nothing')
+  const wrongMethod = await app.ask('/api/items/1', { method: 'PUT' })
+
+  expect([missing.status, await missing.text()]).toEqual([404, expect.stringContaining('nothing here')])
+  expect(await (await app.ask('/lost')).text()).toContain('nothing here')
+  expect((await app.ask('/lost')).status).toBe(404)
+  expect((await app.ask('/nothing', { method: 'POST' })).headers.get('content-type')).toContain('json')
+  expect([wrongMethod.status, wrongMethod.headers.get('allow')]).toEqual([405, 'GET, DELETE'])
+  expect((await app.ask('/', { method: 'POST' })).status).toBe(405)
+  expect((await app.ask('/hook.test', { method: 'POST' })).status).toBe(404)
+
+  const original = console.error
+
+  console.error = () => {}
+
+  for (const [path, method] of [['/broken', 'GET'], ['/fail', 'POST']] as const) {
+    const response = await app.ask(path, { method })
+
+    expect([response.status, (await response.text()).includes('hunter2')]).toEqual([500, false])
+  }
+
+  console.error = original
+})
+
+test('files and headers', async () => {
+  const response = await app.ask('/')
+
+  expect(await (await app.ask('/a.txt')).text()).toBe('public file')
+  expect((await app.ask('/%2e%2e%2ftsugo.config.ts')).status).toBe(404)
+  expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+  expect(response.headers.get('cache-control')).toBe('private, no-cache')
+})
+
+test('deps start in order, arrive in the context, and stop in the other order', async () => {
+  const dep = (name: string) => `import { dep } from 'tsugo'\nexport default dep({ start: ({ settings }) => { tsugoLog.push('start ${name}'); return settings.key + '${name}' }, stop: () => { tsugoLog.push('stop ${name}') } })`
+
+  log.length = 0
+
+  const { ask, stop } = await start({
+    'tsugo.config.ts': SERVER.replace('})', ', settings: { key: { env: "KEY" } } })'),
+    'app/deps/a.ts': dep('a'),
+    'app/deps/b.ts': dep('b'),
+    'app/actions/x.ts': 'export const GET = ({ a, b }) => [a, b]',
+  }, { KEY: 'k-' })
+
+  expect(await (await ask('/x')).json()).toEqual(['k-a', 'k-b'])
+
+  await stop()
+
+  expect(log).toEqual(['start a', 'start b', 'stop b', 'stop a'])
+})
+
+const action = 'export default () => null'
+
+const refused: Array<[string, Files, string, Record<string, string>?]> = [
+  ['no SESSION_SECRET', { 'app/actions/a.ts': action }, 'SESSION_SECRET has no value', { SESSION_SECRET: '' }],
+  ['a short SESSION_SECRET', { 'app/actions/a.ts': action }, '32 characters', { SESSION_SECRET: 'short' }],
+  ['a dep that fails', { 'app/actions/a.ts': action, 'app/deps/db.ts': 'export default { start: () => { throw new Error("no connection") } }' }, 'app/deps/db.ts did not start: no connection'],
+  ['a dep without start', { 'app/actions/a.ts': action, 'app/deps/db.ts': 'export default {}' }, 'made with dep('],
+  ['a dep with a name in use', { 'app/actions/a.ts': action, 'app/deps/session.ts': 'export default {}' }, 'already in use'],
+  ['a hook file for nothing', { 'app/actions/a.ts': action, 'app/hooks/acount.ts': 'export const before = []' }, 'protects /acount, but'],
+  ['a hook file with a wrong name inside', { 'app/actions/a.ts': action, 'app/hooks/a.ts': 'export const befor = []' }, 'exports "befor"'],
+  ['an empty hook file', { 'app/actions/a.ts': action, 'app/hooks/a.ts': 'export {}' }, 'must export "before"'],
+  ['a hook that is not a function', { 'app/actions/a.ts': `${action}\nexport const before = [undefined]` }, 'must be a list of functions'],
+  ['an action with a wrong export', { 'app/actions/a.ts': `${action}\nexport const shema = 1` }, 'exports "shema"'],
+  ['an action without a function', { 'app/actions/a.ts': 'export const schema = { "~standard": {} }' }, 'must have a default function'],
+  ['default and POST', { 'app/actions/a.ts': `${action}\nexport const POST = () => 1` }, 'cannot also export POST'],
+  ['input that is not a schema', { 'app/actions/a.ts': `${action}\nexport const schema = 1` }, 'must be a schema'],
+  ['input for another method', { 'app/actions/a.ts': `${action}\nexport const schema = { PUT: { "~standard": {} } }` }, 'has PUT'],
+  ['a page and an action with one GET', { 'app/views/a.tsx': page('a'), 'app/actions/a.ts': 'export const GET = () => 1' }, 'both answer GET /a'],
+  ['Go', { 'app/actions/a.go': '' }, 'Go is not ready yet'],
+]
+
+test.each(refused)('the app stops: %s', async (_, wrong, message, env) => {
+  await expect(start(wrong, env)).rejects.toThrow(message)
+})
+
+test('a hook cannot replace a value of the context', async () => {
+  const { ask, stop } = await start({ 'app/actions/a.ts': `${action}\nexport const before = [function evil() { return { session: 1 } }]` })
+  const errors: unknown[] = []
+  const original = console.error
+
+  console.error = (...values) => void errors.push(...values)
+
+  expect((await ask('/a', { method: 'POST' })).status).toBe(500)
+
+  console.error = original
+
+  expect(String(errors)).toContain('The hook evil returns "session"')
+
+  await stop()
+})

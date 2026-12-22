@@ -4,9 +4,9 @@ import { join } from 'node:path'
 
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
 
-import { CONFIG, exists, type Files, makeApp, page, removeApps, writeFiles } from '@test/app'
+import { CONFIG, exists, type Files, makeApp, page, removeApps, SERVER, writeFiles } from '@test/app'
 
-let close = () => {}
+let close: () => void | Promise<void> = () => {}
 
 afterEach(() => close())
 afterAll(removeApps)
@@ -128,4 +128,32 @@ test('only localhost can use the server', async () => {
 
   expect((await dev.fetch(new Request('http://evil.example/'))).status).toBe(403)
   expect((await dev.fetch(new Request('http://127.0.0.1:3000/'))).status).toBe(200)
+})
+
+test('an app with a server: actions, session, deps, and a new version after a change', async () => {
+  const log: string[] = ((globalThis as Record<string, unknown>).devLog = [])
+
+  const { dev, change, root } = await start({
+    'tsugo.config.ts': SERVER,
+    'app/deps/db.ts': 'export default { start: () => { devLog.push("start"); return 1 }, stop: () => { devLog.push("stop") } }',
+    'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana"); return { ok: true } }',
+    'app/views/index.tsx': 'export const load = ({ session, db }) => ({ id: session.get("id"), db })\nexport default ({ id, db }) => <p>one {id} {db}</p>',
+  })
+
+  const response = await dev.fetch(new Request('http://localhost/in', { method: 'POST' }))
+  const cookie = response.headers.getSetCookie()[0]!
+
+  expect(cookie).toStartWith('session=')
+  expect(cookie).not.toContain('Secure')
+  expect(await change({ 'app/views/index.tsx': 'export const load = ({ session }) => ({ id: session.get("id") })\nexport default ({ id }) => <p>two {id}</p>' }, '/', 'two')).toBe(true)
+
+  // The session continues, also in a new process with the same .tsugo/ folder.
+  await close()
+
+  const again = await createDev(root, () => {})
+
+  close = again.close
+
+  expect(await (await again.fetch(new Request('http://localhost/', { headers: { cookie: cookie.split(';')[0]! } }))).text()).toContain('two <!-- -->ana')
+  expect(log).toEqual(['start', 'stop', 'start', 'stop', 'start'])
 })

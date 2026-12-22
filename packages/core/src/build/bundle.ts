@@ -11,6 +11,9 @@ import type { Assets } from '@tsugo/core/runtime/assets'
 export type Bundle = {
   /** The modules of the app, by file. */
   modules: Record<string, object>
+
+  /** The server bundle on the disk. */
+  entry: string
   assets: Assets
 
   /** Files for the browser: name and content. */
@@ -40,13 +43,21 @@ export async function bundle(root: string, manifest: Manifest, plugins: Plugin[]
 
   return {
     modules: (await import(entry.path)).modules,
+    entry: entry.path,
     assets: { css, islands: client.scripts },
     files: files.map(output => ({ name: basename(output.path), content: output })),
   }
 }
 
 async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>) {
-  const files = [...new Set([...manifest.views.flatMap(filesOf), ...(manifest.notFound ? filesOf(manifest.notFound) : []), ...plugins.flatMap(filesOfPlugin)])]
+  const files = [
+    ...new Set([
+      ...manifest.views.flatMap(filesOf),
+      ...(manifest.notFound ? filesOf(manifest.notFound) : []),
+      ...[...manifest.actions, ...manifest.hooks, ...manifest.deps].map(({ file }) => file),
+      ...plugins.flatMap(filesOfPlugin),
+    ]),
+  ]
   const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(resolve(root, file))}`)
   const names = files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`)
   const entry = join(work, 'server.ts')

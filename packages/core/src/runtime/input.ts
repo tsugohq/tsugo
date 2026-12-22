@@ -1,0 +1,88 @@
+/** https://standardschema.dev: Zod, Valibot, ArkType and others have it. */
+export type Schema<In = unknown, Out = unknown> = {
+  '~standard': {
+    version: 1
+    vendor: string
+    validate: (value: unknown) => Result<Out> | Promise<Result<Out>>
+    types?: { input: In; output: Out } | undefined
+  }
+}
+
+type Issue = { message: string; path?: ReadonlyArray<PropertyKey | { key: PropertyKey }> | undefined }
+
+type Result<Out> = { value: Out; issues?: undefined } | { issues: ReadonlyArray<Issue> }
+
+/** The value after the check. */
+export type Input<S> = S extends Schema ? NonNullable<S['~standard']['types']>['output'] : undefined
+
+/** The messages for each field. */
+export type Errors = Record<string, string[]>
+
+/** The answer for data that is not valid. An action can also return it, after a check in the database. */
+export class Invalid extends Response {
+  readonly errors: Errors
+
+  constructor(errors: Errors, status = 422) {
+    super(JSON.stringify({ ok: false, errors }), { status, headers: { 'content-type': 'application/json' } })
+
+    this.errors = errors
+  }
+}
+
+/** Example: return invalid({ email: ['is already in use'] }) */
+export function invalid(errors: Errors): Invalid {
+  return new Invalid(errors)
+}
+
+export async function readInput(schema: Schema, request: Request): Promise<{ value: unknown } | Invalid> {
+  let raw: unknown
+
+  try {
+    raw = await readRaw(request)
+  } catch {
+    return new Invalid({ input: ['The data is not complete or not valid'] }, 400)
+  }
+
+  const result = await schema['~standard'].validate(raw)
+
+  if (!result.issues) return { value: result.value }
+
+  const errors = new Map<string, string[]>()
+
+  for (const { message, path = [] } of result.issues) {
+    const field = path.map(part => String(typeof part === 'object' ? part.key : part)).join('.') || 'input'
+
+    errors.set(field, [...(errors.get(field) ?? []), message])
+  }
+
+  return new Invalid(Object.fromEntries(errors))
+}
+
+async function readRaw(request: Request): Promise<unknown> {
+  const type = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
+
+  if (request.method === 'GET' || !type) return toObject(new URL(request.url).searchParams)
+
+  if (type === 'application/json' || type.endsWith('+json')) return request.json()
+
+  if (isForm(request)) return toObject(await request.formData())
+
+  throw new Error(`The content type ${type} is not supported`)
+}
+
+export function isForm(request: Request): boolean {
+  return /^(application\/x-www-form-urlencoded|multipart\/form-data)\b/i.test(request.headers.get('content-type') ?? '')
+}
+
+/** A name that is there two times becomes a list. */
+function toObject(data: URLSearchParams | FormData): Record<string, unknown> {
+  const values = new Map<string, unknown>()
+
+  for (const name of new Set(data.keys())) {
+    const all = data.getAll(name)
+
+    values.set(name, all.length === 1 ? all[0] : all)
+  }
+
+  return Object.fromEntries(values)
+}

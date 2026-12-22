@@ -39,5 +39,7 @@ export default tseslint.config(
     },
   },
 
-  { files: ['**/cli/**'], rules: { 'no-console': 'off' } },
+  { files: ['**/types.d.ts'], rules: { '@typescript-eslint/no-empty-object-type': 'off' } },
+
+  { files: ['**/cli/**', '**/adapters/server.ts'], rules: { 'no-console': 'off' } },
 )

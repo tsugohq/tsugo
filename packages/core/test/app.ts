@@ -9,6 +9,10 @@ import { defineConfig } from 'tsugo'
 export default defineConfig({ name: 'Test', url: 'https://example.com' })
 `
 
+export const SERVER = CONFIG.replace('})', ", output: 'server' })")
+
+export const SECRET = 'a-secret-of-32-characters-or-more!'
+
 /** A page that shows only a text. */
 export const page = (text: string) => `export default () => <p>${text}</p>`
 

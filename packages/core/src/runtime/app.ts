@@ -1,35 +1,99 @@
-import { type Context, Hono } from 'hono'
+import { Hono } from 'hono'
 
+import { comparePaths, shapeOf } from '@tsugo/core/manifest/path'
+import { backToForm, runAction } from '@tsugo/core/runtime/action'
+import type { Assets } from '@tsugo/core/runtime/assets'
+import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
+import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
-import type { AppParts, Load } from '@tsugo/core/runtime/types'
+import { Session, type Sessions } from '@tsugo/core/runtime/session'
+import type { ActionRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
+
+export type AppParts = {
+  routes: Routes
+  settings: Record<string, string>
+  assets: Assets
+
+  /** The values of the deps, by name. */
+  deps: Record<string, unknown>
+
+  /** The public address of the app. */
+  url: string
+
+  /** Without it, there is no session. A static site has none. */
+  sessions?: Sessions
+
+  /** Makes the answer for an error that nobody expected. */
+  onError: (error: unknown, request: Request) => Response | Promise<Response>
+}
+
+export type App = { fetch: (request: Request) => Promise<Response> }
+
+type Handler = (ctx: Record<string, unknown> & { request: Request; session: Session }) => Promise<Response>
 
 /** Connects the routes to a function that changes a Request into a Response. */
-export function createApp({ views, notFound, content, settings, assets }: AppParts) {
+export function createApp({ routes, settings, assets, deps, url, sessions, onError }: AppParts): App {
+  const { views, actions, notFound, content } = routes
   const app = new Hono()
 
-  const contextOf = (c: Context, page: Load['page'] = null): Load => ({
-    request: c.req.raw,
-    params: c.req.param(),
-    settings,
-    content,
-    page,
-  })
+  /** Makes the context, and saves the session after the answer. */
+  const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
+    const session = sessions ? await sessions.open(request) : new Session()
+    const response = await handler({ ...deps, request, params, settings, session })
 
-  const missing = (c: Context) => render(notFound, contextOf(c), { assets, status: 404 })
+    return sessions ? sessions.save(session, response) : response
+  }
 
-  for (const route of views) {
-    app.get(route.path, async c => {
-      const response = await render(route, contextOf(c, route.page), { assets })
+  const missing = (request: Request) => answer(request, {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
 
-      return response.status === 404 ? missing(c) : response
+  const page = (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
+    Object.assign(ctx, { content, page: route.page ?? null, errors: ctx.session.takeErrors() })
+
+    return runHooks(route.hooks, ctx, async () => {
+      const response = await render(route, ctx, { assets, status })
+
+      // `load` stopped with notFound(): show the page of the app, with the session of this request.
+      return response.status === 404 && status !== 404 ? render(notFound, ctx, { assets, status: 404 }) : response
     })
   }
 
-  app.notFound(missing)
+  const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
+    if (route.method !== 'GET' && !route.anyOrigin && !isFromHere(request, url)) {
+      return Response.json({ ok: false, errors: { input: ['The request came from another site'] } }, { status: 403 })
+    }
 
-  app.onError(error => {
-    throw error
+    return answer(request, params, async ctx => {
+      // The name is there before the hooks run, so that no hook can use it.
+      ctx.input = undefined
+
+      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx))
+
+      return backToForm(request, response, ctx.session)
+    })
+  }
+
+  const all = [
+    ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, params, ctx => page(route, ctx)) })),
+    ...actions.map(route => ({ path: route.path, method: route.method, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
+  ].sort((a, b) => comparePaths(a.path, b.path))
+
+  for (const { path, method, run } of all) app.on(method, path, c => run(c.req.raw, c.req.param()))
+
+  // The address exists, but not with this method.
+  for (const shape of new Set(all.map(({ path }) => shapeOf(path)))) {
+    const same = all.filter(({ path }) => shapeOf(path) === shape)
+    const allow = [...new Set(same.map(({ method }) => method))].join(', ')
+
+    app.all(same[0]!.path, () => Response.json({ ok: false, errors: {} }, { status: 405, headers: { allow } }))
+  }
+
+  app.notFound(c => {
+    const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
+
+    return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
   })
 
-  return { fetch: async (request: Request): Promise<Response> => app.fetch(request) }
+  app.onError((error, c) => onError(error, c.req.raw))
+
+  return { fetch: async request => app.fetch(request) }
 }

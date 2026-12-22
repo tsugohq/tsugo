@@ -2,22 +2,40 @@ import type { ComponentType, ReactNode } from 'react'
 
 import type { ContentPage } from '@tsugo/core/content/types'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { Dep } from '@tsugo/core/runtime/deps'
+import type { HookSet } from '@tsugo/core/runtime/hooks'
+import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { Session } from '@tsugo/core/runtime/session'
 
-/** What `load` receives. */
-export type Load = {
+/** What all the functions of the server receive. The deps of the app are here too, by name. */
+export type Context = {
   request: Request
   params: Record<string, string>
-  settings: Record<string, string>
+  settings: Tsugo.Settings & Record<string, string>
+  session: Session
+} & Tsugo.Deps
 
+type Area = keyof Tsugo.Areas
+
+type FromArea<A extends Area> = [A] extends [never] ? unknown : Tsugo.Areas[A]
+
+/** What `load` receives. Load<'/account'> also has what the hooks of /account return. */
+export type Load<A extends Area = never> = Context & {
   /** All the pages of content/, in the order of a menu. */
   content: ContentPage[]
 
   /** The content file of this page, if it has one. */
   page: ContentPage | null
-}
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a plugin layout also receives its options
-type Loader = (ctx: any) => unknown
+  /** The errors of the form that the browser sent before this page. */
+  errors: Errors
+} & FromArea<A>
+
+/** What an action receives: Action<typeof schema>, or Action<typeof schema, '/account'>. */
+export type Action<S extends Schema | undefined = undefined, A extends Area = never> = Context & { input: Input<S> } & FromArea<A>
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the build checks the real type, in .tsugo/check.ts
+export type Loader = (ctx: any) => unknown
 
 type Data<L extends Loader> = Exclude<Awaited<ReturnType<L>>, Response | void | undefined | null>
 
@@ -45,13 +63,27 @@ export type ViewRoute = {
   path: string
   view: ViewModule
   layouts: LayoutModule[]
+  hooks: HookSet
   page?: ContentPage
 }
 
-export type AppParts = {
-  views: ViewRoute[]
-  notFound: Omit<ViewRoute, 'path'>
-  content: ContentPage[]
-  settings: Record<string, string>
-  assets: Assets
+export type ActionRoute = {
+  path: string
+  method: string
+  run: Loader
+  schema?: Schema
+  hooks: HookSet
+
+  /** True for an action that other sites can call from a browser. */
+  anyOrigin: boolean
 }
+
+export type Routes = {
+  views: ViewRoute[]
+  actions: ActionRoute[]
+  notFound: Pick<ViewRoute, 'view' | 'layouts'>
+  content: ContentPage[]
+  deps: Record<string, Dep>
+}
+
+export type { Assets }

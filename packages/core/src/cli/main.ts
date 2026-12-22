@@ -5,9 +5,10 @@ import { TsugoError } from '@tsugo/core/errors'
 const HELP = `Usage: tsugo <command>
 
   dev       Work on the site, with reload (--port 3000)
-  build     Make the site in out/
-  start     Serve out/ on this computer (--port 3000)
-  routes    Show the pages and their files
+  build     Make out/: files for a static site, or one executable (--target linux-x64)
+  start     Run what the build made (--port 3000)
+  console   Use the deps of the app in a prompt
+  routes    Show the pages and actions, with their files and hooks
 `
 
 try {
@@ -28,8 +29,11 @@ async function main() {
     case 'dev':
       return withMode('development', async () => (await import('@tsugo/core/cli/dev')).runDev(root, port))
 
+    case 'console':
+      return withMode('development', async () => (await import('@tsugo/core/cli/console')).runConsole(root))
+
     case 'build':
-      return withMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root))
+      return withMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root, values.target))
 
     case 'start':
       return (await import('@tsugo/core/cli/start')).runStart(root, port)
@@ -62,7 +66,7 @@ async function withMode(mode: 'development' | 'production', command: () => Promi
 
 function readArguments() {
   try {
-    return parseArgs({ args: process.argv.slice(2), allowPositionals: true, options: { port: { type: 'string' } } })
+    return parseArgs({ args: process.argv.slice(2), allowPositionals: true, options: { port: { type: 'string' }, target: { type: 'string' } } })
   } catch (error) {
     throw new TsugoError(error instanceof Error ? error.message : String(error))
   }

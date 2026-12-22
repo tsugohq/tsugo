@@ -1,0 +1,127 @@
+import { dirname, join } from 'node:path'
+
+import { findFile } from '@tsugo/core/adapters/files'
+import { type LoadedConfig, readSettings } from '@tsugo/core/config/load'
+import { TsugoError } from '@tsugo/core/errors'
+import type { Manifest } from '@tsugo/core/manifest/scan'
+import { createApp } from '@tsugo/core/runtime/app'
+import type { Assets } from '@tsugo/core/runtime/assets'
+import { connect, type Modules } from '@tsugo/core/runtime/connect'
+import { startDeps } from '@tsugo/core/runtime/deps'
+import { createSessions } from '@tsugo/core/runtime/session'
+
+/** All that the executable contains. */
+export type ServerInput = {
+  modules: Modules
+  manifest: Manifest
+  config: Omit<LoadedConfig, 'plugins'> & Pick<LoadedConfig, 'plugins'>
+  assets: Assets
+}
+
+const MAX_BODY = 10 * 1024 * 1024
+const PUBLIC_PATH = '/_tsugo/'
+
+const SAFE_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'SAMEORIGIN',
+}
+
+type Environment = Record<string, string | undefined>
+
+/** Makes the function of the server, without a port, so that a test can use it. */
+export async function createServer({ modules, manifest, config, assets }: ServerInput, folder: string, env: Environment) {
+  const settings = readSettings(config, env)
+
+  if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
+
+  const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'))
+  const routes = connect(modules, manifest, config.plugins, config.lang)
+  const { values, stop } = await startDeps(routes.deps, settings)
+
+  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
+
+  async function fetch(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url)
+    const isRead = request.method === 'GET' || request.method === 'HEAD'
+    const file = isRead ? await findFile(folder, pathname) : null
+
+    if (file) {
+      const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
+
+      return new Response(file, { headers: { ...SAFE_HEADERS, 'cache-control': cache } })
+    }
+
+    return withHeaders(await app.fetch(request))
+  }
+
+  return { fetch, stop }
+}
+
+/** The start of the executable. */
+export async function runServer(input: ServerInput) {
+  try {
+    const { fetch, stop } = await createServer(input, join(dirname(process.execPath), 'public'), process.env)
+
+    const server = Bun.serve({
+      port: Number(process.env.PORT ?? 3000),
+      hostname: process.env.HOST ?? '0.0.0.0',
+      maxRequestBodySize: MAX_BODY,
+
+      async fetch(request) {
+        const start = performance.now()
+        const response = await fetch(request)
+
+        // Only the path: the rest of an address can have a token.
+        console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)
+
+        return response
+      },
+    })
+
+    console.log(`✓ ${server.url}`)
+
+    const close = async () => {
+      // The requests that are open can finish, but not for more than 10 seconds.
+      setTimeout(() => process.exit(1), 10_000).unref()
+
+      await server.stop()
+      await stop()
+
+      process.exit(0)
+    }
+
+    process.once('SIGTERM', close)
+    process.once('SIGINT', close)
+  } catch (error) {
+    console.error(error instanceof TsugoError ? `✗ ${error.message}` : error)
+
+    process.exit(1)
+  }
+}
+
+/** The log has the error, and the user sees only that there was one. */
+function answerError(error: unknown, request: Request): Response {
+  console.error(`${request.method} ${new URL(request.url).pathname}`, error)
+
+  if (request.headers.get('accept')?.includes('text/html')) {
+    return new Response('<!doctype html><title>Error</title><h1>Something went wrong</h1><p>Try again in a moment.</p>', {
+      status: 500,
+      headers: { 'content-type': 'text/html; charset=utf-8' },
+    })
+  }
+
+  return Response.json({ ok: false, errors: {} }, { status: 500 })
+}
+
+function withHeaders(response: Response): Response {
+  const result = new Response(response.body, response)
+
+  for (const [name, value] of Object.entries(SAFE_HEADERS)) {
+    if (!result.headers.has(name)) result.headers.set(name, value)
+  }
+
+  if (!result.headers.has('cache-control')) result.headers.set('cache-control', 'private, no-cache')
+
+  return result
+}

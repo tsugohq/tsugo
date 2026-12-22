@@ -133,7 +133,7 @@ const refused: Array<[string, Files, string]> = [
   ['wrong MDX', { 'content/a.mdx': '# A\n\n<B>' }, '\n  content/a.mdx: Expected a closing tag for `<B>` (3:1'],
   ['wrong YAML', { 'content/a.md': '---\ntitle: [\n---' }, 'content/a.md: the values at the top are not valid YAML'],
   ['wrong order', { 'content/a.md': '---\ntitle: A\norder: first\n---' }, '"order" must be a number'],
-  ['content and view with one address', { 'content/a.md': '# A', 'app/views/a.tsx': page('a') }, 'Two files are the page /a'],
+  ['content and view with one address', { 'content/a.md': '# A', 'app/views/a.tsx': page('a') }, 'Two files have the address /a'],
   ['content with a parameter', { 'content/[a].md': '# A' }, 'cannot have a parameter'],
   ['a component that does not exist', { 'content/a.mdx': '# A\n\n<Nothing />' }, 'Nothing'],
   ['a plugin that is not called', { 'tsugo.config.ts': config('docs', 'import { docs } from "@tsugo/docs"'), 'content/a.md': '# A' }, 'is not a plugin'],

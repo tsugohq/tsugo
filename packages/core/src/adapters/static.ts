@@ -1,9 +1,11 @@
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { OutputFiles } from '@tsugo/core/adapters/output'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { pathsOf } from '@tsugo/core/build/paths'
 import type { Project } from '@tsugo/core/build/prepare'
+import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
 import { createApp } from '@tsugo/core/runtime/app'
 
@@ -18,7 +20,8 @@ ${PUBLIC_PATH}*
 `
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
-export async function writeStatic({ root, config, manifest, parts, files: assets, extras }: Project): Promise<StaticResult> {
+export async function writeStatic(project: Project, settings: Record<string, string>, deps: Record<string, unknown>): Promise<StaticResult> {
+  const { root, config, manifest, routes, assets, extras } = project
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
 
@@ -28,14 +31,14 @@ export async function writeStatic({ root, config, manifest, parts, files: assets
   if (existsSync(join(root, 'public'))) cpSync(join(root, 'public'), temporary, { recursive: true })
 
   const files = new OutputFiles(temporary)
-  const app = createApp(parts)
+  const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
   const pages: string[] = []
   const redirects: string[] = []
 
-  for (const { name, content } of assets) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
+  for (const { name, content } of project.files) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
   for (const [i, entry] of manifest.views.entries()) {
-    for (const path of await pathsOf(entry, parts.views[i]!)) {
+    for (const path of await pathsOf(entry, routes.views[i]!)) {
       const response = await ask(app, config.url, path, entry.file)
       const location = response.headers.get('location')
 
@@ -55,7 +58,7 @@ export async function writeStatic({ root, config, manifest, parts, files: assets
 
   await files.write('404.html', await missing.text())
   await files.writeDefault('_headers', HEADERS)
-  await files.writeDefault('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${config.url}/sitemap.xml\n`)
+  await files.writeDefault('robots.txt', robots(config.url))
   await files.writeDefault('sitemap.xml', sitemap(config.url, pages))
 
   for (const [name, text] of Object.entries(extras)) await files.writeDefault(name, text)
@@ -68,6 +71,10 @@ export async function writeStatic({ root, config, manifest, parts, files: assets
   return { out: relative(root, out), pages, redirects }
 }
 
+function rethrow(error: unknown): never {
+  throw error
+}
+
 async function ask(app: ReturnType<typeof createApp>, url: string, path: string, file: string): Promise<Response> {
   try {
     return await app.fetch(new Request(url + path))
@@ -75,39 +82,5 @@ async function ask(app: ReturnType<typeof createApp>, url: string, path: string,
     if (cause instanceof Error) cause.message = `${file} (${path}): ${cause.message}`
 
     throw cause
-  }
-}
-
-function sitemap(url: string, pages: string[]): string {
-  const items = pages.map(path => `  <url><loc>${escapeXml(url + path)}</loc></url>`)
-
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${items.join('\n')}\n</urlset>\n`
-}
-
-function escapeXml(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\'', '&apos;').replaceAll('"', '&quot;')
-}
-
-/** Writes files, and refuses to write over a file of public/ or of another page. */
-class OutputFiles {
-  constructor(private folder: string) {}
-
-  page(path: string, html: string) {
-    const name = path === '/' ? 'index' : decodeURIComponent(path.slice(1))
-
-    return this.write(`${name}.html`, html)
-  }
-
-  async write(name: string, content: string | Blob) {
-    if (existsSync(join(this.folder, name))) {
-      throw new TsugoError(`Two things write out/${name}: look in public/ and in the list of pages`)
-    }
-
-    await Bun.write(join(this.folder, name), content)
-  }
-
-  /** public/ can replace this file. */
-  async writeDefault(name: string, content: string) {
-    if (!existsSync(join(this.folder, name))) await this.write(name, content)
   }
 }

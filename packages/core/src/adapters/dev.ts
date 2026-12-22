@@ -5,8 +5,11 @@ import { findFile, safeDecode } from '@tsugo/core/adapters/files'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { pathsOf } from '@tsugo/core/build/paths'
 import { prepare, type Project } from '@tsugo/core/build/prepare'
+import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
-import { createApp } from '@tsugo/core/runtime/app'
+import { type App, createApp } from '@tsugo/core/runtime/app'
+import { startDeps } from '@tsugo/core/runtime/deps'
+import { createSessions } from '@tsugo/core/runtime/session'
 
 const EVENTS = `${PUBLIC_PATH}events`
 const FOLDERS = ['app', 'content', 'public']
@@ -22,7 +25,7 @@ const RELOAD = `<script>{
   events.onopen = () => { if (lost) location.reload() }
 }</script>`
 
-type State = { project: Project; app: ReturnType<typeof createApp> } | { error: unknown }
+type State = { project: Project; app: App; stop: () => Promise<void> } | { error: unknown }
 
 export type DevEvent = { file?: string; ms: number; error?: unknown }
 
@@ -44,7 +47,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
 
     changed = undefined
     working = true
-    current = load(root)
+    current = replace(current)
 
     const state = await current
 
@@ -55,6 +58,15 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     for (const browser of browsers) browser.enqueue('data: reload\n\n')
 
     await rebuild()
+  }
+
+  /** Stops the deps of the old version first, because two versions can want the same port or file. */
+  async function replace(old: Promise<State>): Promise<State> {
+    const state = await old
+
+    if ('stop' in state) await state.stop().catch(error => report({ ms: 0, error }))
+
+    return load(root)
   }
 
   const stopWatching = watchFiles(root, file => {
@@ -98,13 +110,17 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     }
   }
 
-  function close() {
+  async function close() {
     clearTimeout(timer)
     stopWatching()
 
     for (const browser of browsers) browser.close()
 
     browsers.clear()
+
+    const state = await current
+
+    if ('stop' in state) await state.stop()
   }
 
   return { fetch, close }
@@ -114,10 +130,30 @@ async function load(root: string): Promise<State> {
   try {
     const project = await prepare(root)
 
-    return { project, app: createApp(project.parts) }
+    const { config, routes, assets } = project
+    const settings = readSettings(config, process.env)
+    const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
+    const { values, stop } = await startDeps(routes.deps, settings)
+
+    const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: rethrow })
+
+    return { project, app, stop }
   } catch (error) {
     return { error }
   }
+}
+
+function rethrow(error: unknown): never {
+  throw error
+}
+
+/** The same secret after each start, so that a session continues. */
+async function devSecret(root: string): Promise<string> {
+  const file = Bun.file(join(root, '.tsugo/dev_secret'))
+
+  if (!(await file.exists())) await Bun.write(file, crypto.randomUUID() + crypto.randomUUID())
+
+  return file.text()
 }
 
 async function answer({ project, app }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
@@ -127,7 +163,8 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
     return file ? new Response(file.content) : new Response(null, { status: 404 })
   }
 
-  const file = await findFile(join(project.root, 'public'), pathname)
+  const isRead = request.method === 'GET' || request.method === 'HEAD'
+  const file = isRead ? await findFile(join(project.root, 'public'), pathname) : null
 
   if (file) return new Response(file)
 
@@ -135,20 +172,25 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
 
   if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
 
-  // The build makes only the pages that paths() lists, so dev shows only those too.
-  const target = (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
+  // A static build makes only the pages that paths() lists, so dev shows only those too.
+  const target = project.config.output === 'server' || (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
   const response = await app.fetch(target)
 
   if (!response.headers.get('content-type')?.startsWith('text/html')) return response
 
-  return html(await response.text(), response.status)
+  // The copy keeps the other headers, such as the cookie of the session.
+  const result = html(await response.text(), response.status)
+
+  for (const cookie of response.headers.getSetCookie()) result.headers.append('set-cookie', cookie)
+
+  return result
 }
 
-async function isListed({ manifest, parts }: Project, pathname: string): Promise<boolean> {
+async function isListed({ manifest, routes }: Project, pathname: string): Promise<boolean> {
   const name = safeDecode(pathname)
 
   for (const [i, entry] of manifest.views.entries()) {
-    const paths = await pathsOf(entry, parts.views[i]!)
+    const paths = await pathsOf(entry, routes.views[i]!)
 
     if (paths.some(path => decodeURIComponent(path) === name)) return true
   }

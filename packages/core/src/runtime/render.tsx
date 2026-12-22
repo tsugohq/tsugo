@@ -2,12 +2,12 @@ import type { ComponentType, ReactNode } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
 
 import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
-import type { Load, ViewRoute } from '@tsugo/core/runtime/types'
+import type { ViewRoute } from '@tsugo/core/runtime/types'
 
 type Options = { assets: Assets; status?: number }
 
 /** Loads the data of the layouts and of the page in parallel, then renders the HTML. */
-export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, options: Options): Promise<Response> {
+export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: object, options: Options): Promise<Response> {
   const { assets, status = 200 } = options
   const parts = [...route.layouts, route.view]
   const data = await Promise.all(parts.map(part => part.load?.(ctx)))

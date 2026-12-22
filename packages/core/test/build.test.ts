@@ -117,8 +117,8 @@ const home = { 'app/views/index.tsx': page('home') }
 
 const refused: Array<[string, Files, string]> = [
   ['no page', {}, 'There is no page'],
-  ['two files for one page', { 'app/views/a.tsx': page('1'), 'app/views/a/index.tsx': page('2') }, 'Two files are the page /a'],
-  ['two parameters in one place', { 'app/views/[a].tsx': page('1'), 'app/views/[b].tsx': page('2') }, 'Two files are the page'],
+  ['two files for one page', { 'app/views/a.tsx': page('1'), 'app/views/a/index.tsx': page('2') }, 'Two files have the address /a'],
+  ['two parameters in one place', { 'app/views/[a].tsx': page('1'), 'app/views/[b].tsx': page('2') }, 'Two files have the address'],
   ['parameter without paths', { 'app/views/[id].tsx': page('1') }, 'needs "export function paths()"'],
   ['parameter that leaves out/', { 'app/views/[id].tsx': 'export const paths = () => [{ id: ".." }]\nexport default () => null' }, 'not valid: ".."'],
   ['parameter with a slash', { 'app/views/[id].tsx': 'export const paths = () => [{ id: "a/b" }]\nexport default () => null' }, 'not valid: "a/b"'],
@@ -126,8 +126,9 @@ const refused: Array<[string, Files, string]> = [
   ['the same page two times', { 'app/views/[id].tsx': 'export const paths = () => [{ id: "a" }, { id: "a" }]\nexport default () => null' }, 'Two things write out/a.html'],
   ['page and public file', { ...home, 'public/index.html': 'x' }, 'Two things write out/index.html'],
   ['page that is not found', { 'app/views/index.tsx': 'import { notFound } from "tsugo"\nexport const load = () => notFound()\nexport default () => null' }, 'answered 404'],
-  ['no default function', { 'app/views/index.tsx': 'export const a = 1' }, 'must have a default function'],
-  ['hook in a static page', { 'app/views/index.tsx': 'export const before = []\nexport default () => null' }, 'exports "before"'],
+  ['no default function', { 'app/views/index.tsx': 'export const load = () => 1' }, 'must have a default function'],
+  ['hook in a static page', { 'app/views/index.tsx': 'export const before = [() => {}]\nexport default () => null' }, 'app/views/index.tsx has hooks'],
+  ['a page with an unknown export', { 'app/views/index.tsx': 'export const befor = []\nexport default () => null' }, 'exports "befor"'],
   ['hook in a static layout', { ...home, 'app/views/_layout.tsx': 'export const before = []\nexport default () => null' }, 'exports "before"'],
   ['action in a static site', { ...home, 'app/actions/contact.ts': '' }, 'app/actions/contact.ts needs a server'],
   ['Go in a static site', { ...home, 'app/actions/report.go': '' }, 'app/actions/report.go needs a server'],
@@ -138,7 +139,6 @@ const refused: Array<[string, Files, string]> = [
   ['no config', { ...home, 'tsugo.config.ts': 'export {}' }, 'tsugo.config.ts is not valid'],
   ['wrong name in the config', { ...home, 'tsugo.config.ts': 'export default { name: "T", url: "https://a.com", outptu: "static" }' }, 'outptu'],
   ['url with a path', { ...home, 'tsugo.config.ts': 'export default { name: "T", url: "https://a.com/docs" }' }, 'must have no path'],
-  ['server output', { ...home, 'tsugo.config.ts': 'export default { name: "T", url: "https://a.com", output: "server" }' }, 'not ready yet'],
   ['missing setting', { ...home, 'tsugo.config.ts': 'export default { name: "T", url: "https://a.com", settings: { key: { env: "TSUGO_NOT_HERE" } } }' }, 'TSUGO_NOT_HERE (settings.key)'],
 ]
 
