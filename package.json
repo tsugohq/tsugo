@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "coverage": "bun scripts/coverage.ts",
     "e2e": "bun scripts/e2e.ts",
+    "deploy:landing": "pnpm --filter example-site run deploy",
     "check": "pnpm lint && pnpm typecheck && pnpm coverage"
   },
   "devDependencies": {
