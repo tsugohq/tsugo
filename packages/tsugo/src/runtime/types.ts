@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 
+import type { ContentPage } from '#tsugo/content/types'
 import type { Assets } from '#tsugo/runtime/assets'
 
 /** What `load` receives. */
@@ -7,9 +8,16 @@ export type Load = {
   request: Request
   params: Record<string, string>
   settings: Record<string, string>
+
+  /** All the pages of content/, in the order of a menu. */
+  content: ContentPage[]
+
+  /** The content file of this page, if it has one. */
+  page: ContentPage | null
 }
 
-type Loader = (ctx: Load) => unknown
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a plugin layout also receives its options
+type Loader = (ctx: any) => unknown
 
 type Data<L extends Loader> = Exclude<Awaited<ReturnType<L>>, Response | void | undefined | null>
 
@@ -37,12 +45,13 @@ export type ViewRoute = {
   path: string
   view: ViewModule
   layouts: LayoutModule[]
+  page?: ContentPage
 }
 
 export type AppParts = {
   views: ViewRoute[]
   notFound: Omit<ViewRoute, 'path'>
+  content: ContentPage[]
   settings: Record<string, string>
-  lang: string
   assets: Assets
 }

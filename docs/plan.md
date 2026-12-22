@@ -1,6 +1,7 @@
 # Tsugo: plan
 
-Status: draft of 2026-12-22. The bridge test (M0) passed. M1 is in progress.
+Status: draft of 2026-12-22. The bridge test (M0) passed. M1, the static
+version, works. Nothing is on npm yet.
 
 > A file is a route, code appears only when you need it, and one config decides if the project
 > becomes static files or a server.
@@ -79,7 +80,8 @@ export default defineConfig({
 - The build evaluates the config one time and writes the result as JSON.
 - The result contains the names of the secrets, never their values.
 - A server does not start if a setting is missing.
-- A plugin can add routes, components, a build step or a command, and nothing more.
+- A plugin can add layouts for content, components for MDX, files, and plugins for the bundler of
+  Bun, and nothing more. Tailwind is `{ name: 'tailwind', bundler: [tailwind] }`.
 
 ### Views
 
@@ -123,6 +125,15 @@ export default function OrderPage({ order }: Page<typeof load>) {
 - `load` never goes to the browser.
 - A layout can have its own `load`. The layouts and the page load in parallel, and one never reads
   the result of another.
+
+### Content
+
+- `content/docs/install.mdx` is the page `/docs/install`. It uses the layouts of `app/views` that have
+  the same address, and then the layouts of the plugins.
+- `title`, `description` and `order` go at the top of the file. A page without a title stops the build.
+- `load` receives all the content in `content`, for a list of posts for example.
+- We do not use Fumadocs. Its components share one React context in the whole page, and islands do not
+  share a context.
 
 ### Actions
 
@@ -239,7 +250,7 @@ The CLI is in TypeScript and runs on Bun. Each project installs its own version.
 | Input | Zod, through Standard Schema |
 | Pages and islands | React 19, `Bun.build` |
 | Markdown and code | `@mdx-js/mdx`, Shiki |
-| Documentation | Fumadocs in the first version |
+| Documentation | `@tsugo/docs`, our own small layout and search |
 | Database | Drizzle, first candidate |
 | Type check | TypeScript 7.1, the normal `tsc` command |
 | Cloudflare | Wrangler |
@@ -351,7 +362,7 @@ Done when:
 If the test fails, Go becomes a separate service with a typed client, and the rest of the plan does
 not change.
 
-### M1: version 0.1, static
+### M1: version 0.1, static (done on 2026-12-22)
 
 Config, manifest, views, layouts, islands, `load`, content, `docs()`, and the commands `dev`,
 `build`, `start` and `routes`.
@@ -363,9 +374,10 @@ Config, manifest, views, layouts, islands, `load`, content, `docs()`, and the co
 | `build`, `start`, `routes` | Done |
 | CSS, CSS Modules, images and islands, with file names that have a hash | Done |
 | `dev` with reload | Done |
-| Content, `docs()`, search, `llms.txt` | Next |
+| Content, `docs()`, search, `llms.txt` | Done |
 
-Done when `examples/site`, a landing page and documentation with about 40 pages, runs on Tsugo with:
+Done when `examples/site`, a landing page and documentation, runs on Tsugo, and a test builds a site
+with 200 pages, with:
 
 - a menu, code blocks and a working search;
 - sitemap, robots, 404 page and `llms.txt` made by the build;
@@ -406,7 +418,6 @@ Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18
 | Decision | Recommendation | Before |
 |---|---|---|
 | How a Go file says that it answers `GET` | `func GetReport`, to test | M3 |
-| Fumadocs or our own documentation UI | Fumadocs first, behind `docs()` | M1 |
 | Sessions | Signed cookie, with sign-in as a plugin | M2 |
 | Database library | Drizzle, behind a dep | M2 |
-| License, and public or private repository | Private until 0.1 works | M1 |
+| License, public or private repository, npm | Private until M2 works | M2 |

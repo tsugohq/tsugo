@@ -1,0 +1,26 @@
+{
+  "name": "@tsugo/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "imports": {
+    "#docs/*.css": "./src/*.css",
+    "#docs/*.client": "./src/*.client.tsx",
+    "#docs/*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "tsugo": "workspace:*"
+  },
+  "devDependencies": {
+    "react": "^19.3.1",
+    "tsugo": "workspace:*"
+  }
+}

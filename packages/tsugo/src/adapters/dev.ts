@@ -131,6 +131,10 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
 
   if (file) return new Response(file)
 
+  const extra = project.extras[pathname.slice(1)]
+
+  if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
+
   // The build makes only the pages that paths() lists, so dev shows only those too.
   const target = (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
   const response = await app.fetch(target)

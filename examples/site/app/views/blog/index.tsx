@@ -8,7 +8,7 @@ export function load() {
 
 export default function Blog({ posts }: Page<typeof load>) {
   return (
-    <>
+    <main className="page">
       <title>Blog</title>
 
       <h1>Blog</h1>
@@ -20,6 +20,6 @@ export default function Blog({ posts }: Page<typeof load>) {
           </li>
         ))}
       </ul>
-    </>
+    </main>
   )
 }

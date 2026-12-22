@@ -1,0 +1,46 @@
+---
+title: Data
+description: A page gets its data from load.
+order: 2
+---
+
+## The load function
+
+`load` runs before the page. What it returns are the props of the page.
+
+```tsx
+import { type Load, notFound, type Page } from 'tsugo'
+
+export async function load({ params }: Load) {
+  const post = await findPost(params.slug)
+
+  if (!post) return notFound()
+
+  return { post }
+}
+
+export default function Post({ post }: Page<typeof load>) {
+  return <h1>{post.title}</h1>
+}
+```
+
+In a static site, `load` runs one time, during the build. It never goes to the browser.
+
+<Callout type="danger" title="Be careful with secrets">
+  All that a page shows is in the HTML. Do not return a secret from `load`.
+</Callout>
+
+## What load receives
+
+| Name | Value |
+|---|---|
+| `params` | The parameters of the address |
+| `settings` | The settings of the config |
+| `content` | All the pages of `content/` |
+| `request` | The request |
+
+## Redirects
+
+```ts
+export const load = () => redirect('/new-address', 301)
+```

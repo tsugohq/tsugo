@@ -1,15 +1,40 @@
 /* page */
+:root {
+  color-scheme: light dark;
+}
+
 body {
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 2rem 1rem;
+  margin: 0;
+  color: light-dark(#1c1917, #e7e5e4);
+  background: light-dark(#fff, #0c0a09);
   font-family: system-ui, sans-serif;
   line-height: 1.6;
 }
 
-/* menu */
-nav {
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.page a {
+  color: light-dark(#c2410c, #fb923c);
+}
+
+/* header */
+header {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
+  border-bottom: 1px solid light-dark(#e7e5e4, #292524);
+}
+
+header nav {
+  display: flex;
   gap: 1rem;
+}
+
+header a {
+  color: inherit;
+  text-decoration: none;
 }

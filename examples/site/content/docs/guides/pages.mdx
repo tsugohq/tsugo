@@ -1,0 +1,30 @@
+---
+title: Pages
+description: Files in app/views become addresses.
+order: 1
+---
+
+## Files and addresses
+
+| File | Address |
+|---|---|
+| `app/views/index.tsx` | `/` |
+| `app/views/about.tsx` | `/about` |
+| `app/views/blog/index.tsx` | `/blog` |
+| `app/views/blog/[slug].tsx` | `/blog/hello` |
+
+A fixed name comes before a parameter. Two files for the same address stop the build.
+
+## Pages with a parameter
+
+A static build must know all the pages. Export `paths` with the list:
+
+```tsx
+export function paths() {
+  return [{ slug: 'hello' }, { slug: 'islands' }]
+}
+```
+
+## The 404 page
+
+Create `app/views/_404.tsx`. Without it, Tsugo shows a simple page.

@@ -1,3 +1,5 @@
+import type { Plugin } from '#tsugo/plugin'
+
 export type Secret = { env: string }
 
 export type Config = {
@@ -15,6 +17,8 @@ export type Config = {
 
   /** Values for `load`. Use env('NAME') for a secret. */
   settings?: Record<string, string | Secret>
+
+  plugins?: Plugin[]
 }
 
 export function defineConfig(config: Config): Config {

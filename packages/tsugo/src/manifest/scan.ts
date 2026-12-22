@@ -9,6 +9,9 @@ export type ViewEntry = {
   file: string
   layouts: string[]
   params: string[]
+
+  /** The page is a .md or .mdx file of content/. */
+  content?: true
 }
 
 /** The only description of the app. All other parts read it, and do not read the folders. */
@@ -18,6 +21,7 @@ export type Manifest = {
 }
 
 const VIEWS = 'app/views'
+const CONTENT = 'content'
 const SPECIAL = new Set(['_layout.tsx', '_404.tsx'])
 
 export function scan(root: string, output: 'static' | 'server'): Manifest {
@@ -28,13 +32,14 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
 
   refuseUnknownSpecials(files)
 
-  const views = files
+  const views: ViewEntry[] = files
     .filter(file => !file.split('/').some(part => part.startsWith('_')))
     .map(file => {
       const path = pathOf(file)
 
       return { path, file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known), params: paramsOf(path) }
     })
+    .concat(contentIn(root, known))
     .sort((a, b) => comparePaths(a.path, b.path))
 
   if (!views.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
@@ -44,6 +49,19 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
   const notFound = known.has('_404.tsx') ? { file: `${VIEWS}/_404.tsx`, layouts: layoutsOf('_404.tsx', known) } : null
 
   return { views, notFound }
+}
+
+/** A content page uses the layouts of app/views that have the same address. */
+function contentIn(root: string, known: Set<string>): ViewEntry[] {
+  return filesIn(join(root, CONTENT))
+    .filter(file => /\.mdx?$/.test(file))
+    .map(file => {
+      const path = pathOf(file, CONTENT)
+
+      if (paramsOf(path).length) throw new TsugoError(`${CONTENT}/${file}: a content page cannot have a parameter`)
+
+      return { path, file: `${CONTENT}/${file}`, layouts: layoutsOf(`${path.slice(1)}/index`, known), params: [], content: true }
+    })
 }
 
 /** The layouts of a file, from the root folder to its own folder. */

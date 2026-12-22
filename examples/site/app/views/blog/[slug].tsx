@@ -16,12 +16,12 @@ export function load({ params }: Load) {
 
 export default function Post({ post }: Page<typeof load>) {
   return (
-    <article>
+    <main className="page">
       <title>{post.title}</title>
 
       <h1>{post.title}</h1>
 
       <p>{post.text}</p>
-    </article>
+    </main>
   )
 }

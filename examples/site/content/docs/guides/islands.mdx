@@ -1,0 +1,20 @@
+---
+title: Islands
+description: JavaScript only for the parts that need it.
+order: 4
+---
+
+import Counter from '@/components/counter.client'
+
+A component in a file with the name `*.client.tsx` works in the browser. The rest of the page is only HTML.
+
+<Counter start={1} />
+
+## Rules
+
+1. The file has one default component, and no other export.
+2. The props are plain data: text, numbers, booleans, lists and objects.
+3. Islands do not share a React context.
+4. An island cannot read environment variables.
+
+The build stops if a file breaks one of the first two rules, or the last one.

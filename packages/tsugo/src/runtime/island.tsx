@@ -31,6 +31,8 @@ export function island(name: string, Component: ComponentType<object>) {
         <script async type="module" src={src} />
 
         {createElement('tsugo-island', {
+          // The element does not change the layout of the page.
+          'style': { display: 'contents' },
           'data-name': name,
           'data-id': id,
           'data-props': JSON.stringify(props),

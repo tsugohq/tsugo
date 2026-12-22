@@ -11,12 +11,16 @@ export default function RootLayout({ children }: Layout) {
       </head>
 
       <body>
-        <nav>
-          <a href="/">Home</a>
-          <a href="/blog">Blog</a>
-        </nav>
+        <header>
+          <a href="/">Tsugo</a>
 
-        <main>{children}</main>
+          <nav>
+            <a href="/docs">Docs</a>
+            <a href="/blog">Blog</a>
+          </nav>
+        </header>
+
+        {children}
       </body>
     </html>
   )

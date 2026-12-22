@@ -1,0 +1,25 @@
+---
+title: Styles
+description: CSS, CSS Modules, images and fonts.
+order: 5
+---
+
+## CSS
+
+Import a CSS file in a layout, a page or an island. All the CSS goes to one file, with a hash in its name.
+
+```tsx
+import '@/site.css'
+```
+
+## CSS Modules
+
+```tsx
+import styles from '@/components/button.module.css'
+
+export const Button = () => <button className={styles.button}>Send</button>
+```
+
+## Files without changes
+
+A file in `public/` keeps its name. `public/icon.svg` is `/icon.svg`.

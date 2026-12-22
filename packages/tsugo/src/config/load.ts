@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import { TsugoError } from '#tsugo/errors'
+import type { Plugin } from '#tsugo/plugin'
 
 const schema = z.strictObject({
   name: z.string().min(1),
@@ -11,6 +12,7 @@ const schema = z.strictObject({
   output: z.enum(['static', 'server']).default('static'),
   lang: z.string().min(2).default('en'),
   settings: z.record(z.string(), z.union([z.string(), z.strictObject({ env: z.string().min(1) })])).default({}),
+  plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 
 export type LoadedConfig = z.output<typeof schema>
@@ -56,6 +58,10 @@ export function readSettings(config: LoadedConfig, source: Record<string, string
   if (missing.length) throw new TsugoError(`These settings have no value:\n  ${missing.join('\n  ')}`)
 
   return settings
+}
+
+function isPlugin(value: unknown) {
+  return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
 }
 
 function isOrigin(value: string) {

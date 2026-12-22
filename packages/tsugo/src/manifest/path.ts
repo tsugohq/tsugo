@@ -4,8 +4,8 @@ const PARAM = /^\[([A-Za-z]\w*)\]$/
 const PLAIN = /^[\w.~-]+$/
 
 /** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug. */
-export function pathOf(file: string): string {
-  const parts = file.replace(/\.tsx$/, '').split('/')
+export function pathOf(file: string, folder = 'app/views'): string {
+  const parts = file.replace(/\.(tsx|mdx?)$/, '').split('/')
 
   if (parts.at(-1) === 'index') parts.pop()
 
@@ -17,10 +17,10 @@ export function pathOf(file: string): string {
     if (!param) {
       if (PLAIN.test(part)) return part
 
-      throw new TsugoError(`app/views/${file}: "${part}" is not a valid name for a route`)
+      throw new TsugoError(`${folder}/${file}: "${part}" is not a valid name for a route`)
     }
 
-    if (params.has(param)) throw new TsugoError(`app/views/${file}: the parameter "${param}" is there two times`)
+    if (params.has(param)) throw new TsugoError(`${folder}/${file}: the parameter "${param}" is there two times`)
 
     params.add(param)
 

@@ -1,0 +1,27 @@
+---
+title: Config
+description: All the values of tsugo.config.ts.
+---
+
+```ts
+import { docs } from '@tsugo/docs'
+import { defineConfig, env } from 'tsugo'
+
+export default defineConfig({
+  name: 'My site',
+  url: 'https://example.com',
+  settings: { key: env('SECRET_KEY') },
+  plugins: [docs()],
+})
+```
+
+## Values
+
+| Name | Use |
+|---|---|
+| `name` | The name of the site |
+| `url` | The public address, without a path |
+| `output` | `static`. The value `server` is not ready yet |
+| `lang` | The language, for a site without a layout |
+| `settings` | Values for `load`. The build stops if one is missing |
+| `plugins` | The list of plugins |

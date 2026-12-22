@@ -4,11 +4,11 @@ import { renderToReadableStream } from 'react-dom/server'
 import { type Assets, AssetsContext } from '#tsugo/runtime/assets'
 import type { Load, ViewRoute } from '#tsugo/runtime/types'
 
-type Options = { lang: string; assets: Assets; status?: number }
+type Options = { assets: Assets; status?: number }
 
 /** Loads the data of the layouts and of the page in parallel, then renders the HTML. */
 export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, options: Options): Promise<Response> {
-  const { lang, assets, status = 200 } = options
+  const { assets, status = 200 } = options
   const parts = [...route.layouts, route.view]
   const data = await Promise.all(parts.map(part => part.load?.(ctx)))
   const stop = data.find(value => value instanceof Response)
@@ -24,9 +24,7 @@ export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, options:
     return <Layout {...props(data[i])}>{children}</Layout>
   }, page)
 
-  const document = route.layouts.length ? tree : <Document lang={lang}>{tree}</Document>
-
-  return new Response(await toHtml(<WithAssets assets={assets}>{document}</WithAssets>), {
+  return new Response(await toHtml(<WithAssets assets={assets}>{tree}</WithAssets>), {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })
@@ -40,20 +38,6 @@ function WithAssets({ assets, children }: { assets: Assets; children: ReactNode 
 
       {children}
     </AssetsContext>
-  )
-}
-
-/** The document of an app that has no layout. */
-function Document({ lang, children }: { lang: string; children: ReactNode }) {
-  return (
-    <html lang={lang}>
-      <head>
-        <meta charSet="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-      </head>
-
-      <body>{children}</body>
-    </html>
   )
 }
 

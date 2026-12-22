@@ -1,10 +1,11 @@
 import { rmSync } from 'node:fs'
-import { basename, join, relative } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 
 import type { BuildArtifact, BuildConfig, BunPlugin } from 'bun'
 
 import { TsugoError } from '#tsugo/errors'
 import type { Manifest } from '#tsugo/manifest/scan'
+import type { Plugin } from '#tsugo/plugin'
 import type { Assets } from '#tsugo/runtime/assets'
 
 export type Bundle = {
@@ -24,14 +25,14 @@ const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', 'tsugo', 'tsug
 type Island = { name: string; file: string }
 
 /** Makes one bundle for the server, then one script for each island that the server bundle found. */
-export async function bundle(root: string, manifest: Manifest): Promise<Bundle> {
+export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = []): Promise<Bundle> {
   const work = join(root, '.tsugo/bundle')
 
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
-  const server = await buildServer(root, work, manifest, islands)
-  const client = await buildClient(root, work, [...islands.values()])
+  const server = await buildServer(root, work, manifest, plugins, islands)
+  const client = await buildClient(root, work, plugins, [...islands.values()])
 
   const files = [...server.filter(isPublic), ...client.outputs.filter(isScript)]
   const css = server.filter(output => output.path.endsWith('.css')).map(addressOf)
@@ -44,9 +45,9 @@ export async function bundle(root: string, manifest: Manifest): Promise<Bundle> 
   }
 }
 
-async function buildServer(root: string, work: string, manifest: Manifest, islands: Map<string, Island>) {
-  const files = [...new Set([...manifest.views.flatMap(filesOf), ...(manifest.notFound ? filesOf(manifest.notFound) : [])])]
-  const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(join(root, file))}`)
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>) {
+  const files = [...new Set([...manifest.views.flatMap(filesOf), ...(manifest.notFound ? filesOf(manifest.notFound) : []), ...plugins.flatMap(filesOfPlugin)])]
+  const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(resolve(root, file))}`)
   const names = files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`)
   const entry = join(work, 'server.ts')
 
@@ -58,11 +59,11 @@ async function buildServer(root: string, work: string, manifest: Manifest, islan
     target: 'bun',
     external: EXTERNAL,
     sourcemap: 'inline',
-    plugins: [islandPlugin(root, islands)],
+    plugins: [islandPlugin(root, islands), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
   })
 }
 
-async function buildClient(root: string, work: string, islands: Island[]) {
+async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[]) {
   if (!islands.length) return { outputs: [], scripts: {} }
 
   const entries = await Promise.all(
@@ -80,6 +81,7 @@ async function buildClient(root: string, work: string, islands: Island[]) {
     outdir: join(work, 'client'),
     target: 'browser',
     splitting: true,
+    plugins: plugins.flatMap(bundlerOf),
     minify: process.env.NODE_ENV === 'production',
     define: {
       'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'development'),
@@ -145,6 +147,21 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
   }
 }
 
+function contentPlugin(root: string): BunPlugin {
+  return {
+    name: 'tsugo-content',
+
+    setup(builder) {
+      builder.onLoad({ filter: /\.mdx?$/ }, async ({ path }) => {
+        // The compiler is large, so an app without content does not load it.
+        const { compileContent } = await import('#tsugo/content/compile')
+
+        return { loader: 'js', contents: await compileContent(relative(root, path), await Bun.file(path).text()) }
+      })
+    },
+  }
+}
+
 async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> {
   const result = await Bun.build({
     ...config,
@@ -158,7 +175,8 @@ async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> 
   if (result.success) return result.outputs
 
   const lines = result.logs.map(({ message, position }) => {
-    const place = position ? `${relative(root, position.file)}:${position.line}:${position.column}: ` : ''
+    // An error of a plugin has no position, and its message already names the file.
+    const place = position?.line ? `${relative(root, position.file)}:${position.line}:${position.column}: ` : ''
 
     return `  ${place}${message}`
   })
@@ -167,6 +185,10 @@ async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> 
 }
 
 const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...layouts, file]
+
+const filesOfPlugin = ({ layouts = [], components = [] }: Plugin) => [...layouts.map(({ file }) => file), ...components]
+
+const bundlerOf = ({ bundler = [] }: Plugin) => bundler
 
 const addressOf = ({ path }: BuildArtifact) => PUBLIC_PATH + basename(path)
 

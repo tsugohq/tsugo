@@ -4,16 +4,22 @@ import { render } from '#tsugo/runtime/render.tsx'
 import type { AppParts, Load } from '#tsugo/runtime/types'
 
 /** Connects the routes to a function that changes a Request into a Response. */
-export function createApp({ views, notFound, settings, lang, assets }: AppParts) {
+export function createApp({ views, notFound, content, settings, assets }: AppParts) {
   const app = new Hono()
 
-  const contextOf = (c: Context): Load => ({ request: c.req.raw, params: c.req.param(), settings })
+  const contextOf = (c: Context, page: Load['page'] = null): Load => ({
+    request: c.req.raw,
+    params: c.req.param(),
+    settings,
+    content,
+    page,
+  })
 
-  const missing = (c: Context) => render(notFound, contextOf(c), { lang, assets, status: 404 })
+  const missing = (c: Context) => render(notFound, contextOf(c), { assets, status: 404 })
 
   for (const route of views) {
     app.get(route.path, async c => {
-      const response = await render(route, contextOf(c), { lang, assets })
+      const response = await render(route, contextOf(c, route.page), { assets })
 
       return response.status === 404 ? missing(c) : response
     })

@@ -18,7 +18,7 @@ ${PUBLIC_PATH}*
 `
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
-export async function writeStatic({ root, config, manifest, parts, files: assets }: Project): Promise<StaticResult> {
+export async function writeStatic({ root, config, manifest, parts, files: assets, extras }: Project): Promise<StaticResult> {
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
 
@@ -57,6 +57,8 @@ export async function writeStatic({ root, config, manifest, parts, files: assets
   await files.writeDefault('_headers', HEADERS)
   await files.writeDefault('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${config.url}/sitemap.xml\n`)
   await files.writeDefault('sitemap.xml', sitemap(config.url, pages))
+
+  for (const [name, text] of Object.entries(extras)) await files.writeDefault(name, text)
 
   if (redirects.length) await files.write('_redirects', `${redirects.join('\n')}\n`)
 

@@ -1,27 +1,75 @@
+import type { ContentModule } from '#tsugo/content/compile'
+import { contentView, describe } from '#tsugo/content/page.tsx'
+import type { ContentPage } from '#tsugo/content/types'
 import { TsugoError } from '#tsugo/errors'
-import type { Manifest } from '#tsugo/manifest/scan'
+import type { Manifest, ViewEntry } from '#tsugo/manifest/scan'
+import type { Plugin } from '#tsugo/plugin'
+import { defaultLayout } from '#tsugo/runtime/document.tsx'
 import * as defaultNotFound from '#tsugo/runtime/not_found.tsx'
-import type { AppParts, LayoutModule, ViewModule } from '#tsugo/runtime/types'
+import type { AppParts, LayoutModule, Load, ViewModule } from '#tsugo/runtime/types'
 
 type Modules = Record<string, object>
 
-/** Finds the module of each file that the manifest names. */
-export function connect(modules: Modules, manifest: Manifest): Pick<AppParts, 'views' | 'notFound'> {
-  const layoutsOf = (files: string[]) => files.map(file => moduleOf<LayoutModule>(modules, file))
+type Connected = Pick<AppParts, 'views' | 'notFound' | 'content'>
 
-  const views = manifest.views.map(({ path, file, layouts }) => ({
-    path,
-    view: moduleOf<ViewModule>(modules, file),
-    layouts: layoutsOf(layouts),
-  }))
+/** Finds the module of each file that the manifest and the plugins name. */
+export function connect(modules: Modules, manifest: Manifest, plugins: Plugin[], lang: string): Connected {
+  const layoutsOf = (files: string[]) => (files.length ? files.map(file => moduleOf<LayoutModule>(modules, file)) : [defaultLayout(lang)])
 
-  const root404 = manifest.notFound
+  const pages = new Map<string, ContentPage>()
 
-  if (root404) {
-    return { views, notFound: { view: moduleOf<ViewModule>(modules, root404.file), layouts: layoutsOf(root404.layouts) } }
+  for (const { path, file } of manifest.views.filter(({ content }) => content)) {
+    pages.set(file, describe(path, file, modules[file] as ContentModule))
   }
 
-  return { views, notFound: { view: defaultNotFound, layouts: [] } }
+  const components = Object.assign({}, ...plugins.flatMap(plugin => plugin.components ?? []).map(file => modules[file]))
+
+  const views = manifest.views.map(entry => {
+    const layouts = layoutsOf(entry.layouts)
+    const page = pages.get(entry.file)
+
+    if (!page) return { path: entry.path, layouts, view: moduleOf<ViewModule>(modules, entry.file) }
+
+    return {
+      path: entry.path,
+      page,
+      view: contentView(modules[entry.file] as ContentModule, page, components),
+      layouts: [...layouts, ...pluginLayouts(modules, plugins, entry)],
+    }
+  })
+
+  const { notFound } = manifest
+
+  return {
+    views,
+    content: [...pages.values()].sort(compareContent),
+    notFound: {
+      view: notFound ? moduleOf<ViewModule>(modules, notFound.file) : defaultNotFound,
+      layouts: layoutsOf(notFound?.layouts ?? []),
+    },
+  }
+}
+
+/** Folder by folder, and by "order" in each folder. */
+function compareContent(a: ContentPage, b: ContentPage) {
+  const folders = folderOf(a).localeCompare(folderOf(b))
+
+  if (folders) return folders
+
+  return a.order === b.order ? a.path.localeCompare(b.path) : (a.order ?? Infinity) - (b.order ?? Infinity)
+}
+
+const folderOf = ({ path }: ContentPage) => path.slice(0, path.lastIndexOf('/'))
+
+function pluginLayouts(modules: Modules, plugins: Plugin[], { path }: ViewEntry): LayoutModule[] {
+  return plugins
+    .flatMap(plugin => plugin.layouts ?? [])
+    .filter(layout => layout.path === '/' || path === layout.path || path.startsWith(`${layout.path}/`))
+    .map(({ file, options = {} }) => {
+      const module = moduleOf<LayoutModule>(modules, file)
+
+      return { ...module, load: (ctx: Load) => module.load?.({ ...ctx, options }) }
+    })
 }
 
 function moduleOf<T extends object>(modules: Modules, file: string): T {
