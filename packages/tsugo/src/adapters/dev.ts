@@ -1,0 +1,211 @@
+import { existsSync, type FSWatcher, watch } from 'node:fs'
+import { join } from 'node:path'
+
+import { findFile, safeDecode } from '#tsugo/adapters/files'
+import { PUBLIC_PATH } from '#tsugo/build/bundle'
+import { pathsOf } from '#tsugo/build/paths'
+import { prepare, type Project } from '#tsugo/build/prepare'
+import { TsugoError } from '#tsugo/errors'
+import { createApp } from '#tsugo/runtime/app'
+
+const EVENTS = `${PUBLIC_PATH}events`
+const FOLDERS = ['app', 'content', 'public']
+const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', ...FOLDERS])
+const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
+
+// The page asks for a new copy of itself after each change, and after the server starts again.
+const RELOAD = `<script>{
+  const events = new EventSource('${EVENTS}')
+  let lost = false
+  events.onmessage = () => location.reload()
+  events.onerror = () => { lost = true }
+  events.onopen = () => { if (lost) location.reload() }
+}</script>`
+
+type State = { project: Project; app: ReturnType<typeof createApp> } | { error: unknown }
+
+export type DevEvent = { file?: string; ms: number; error?: unknown }
+
+/** Builds in memory, watches the files and tells the browser about each change. */
+export async function createDev(root: string, report: (event: DevEvent) => void) {
+  const browsers = new Set<ReadableStreamDefaultController<string>>()
+
+  let current = load(root)
+  let changed: string | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let working = false
+
+  async function rebuild() {
+    // A change during a build waits, so that two builds never write the same files.
+    if (working || changed === undefined) return
+
+    const file = changed
+    const start = performance.now()
+
+    changed = undefined
+    working = true
+    current = load(root)
+
+    const state = await current
+
+    working = false
+
+    report({ file, ms: performance.now() - start, ...('error' in state ? { error: state.error } : {}) })
+
+    for (const browser of browsers) browser.enqueue('data: reload\n\n')
+
+    await rebuild()
+  }
+
+  const stopWatching = watchFiles(root, file => {
+    changed = file
+
+    clearTimeout(timer)
+
+    timer = setTimeout(rebuild, 20)
+  })
+
+  const start = performance.now()
+
+  working = true
+
+  const first = await current
+
+  working = false
+
+  report({ ms: performance.now() - start, ...('error' in first ? { error: first.error } : {}) })
+
+  void rebuild()
+
+  async function fetch(request: Request): Promise<Response> {
+    const { hostname, pathname } = new URL(request.url)
+
+    // Another site cannot read this server through a domain that points to this computer.
+    if (!LOCAL.test(hostname)) return new Response('Only localhost', { status: 403 })
+
+    if (pathname === EVENTS) return listen(browsers)
+
+    const state = await current
+
+    if ('error' in state) return errorPage(state.error)
+
+    try {
+      return await answer(state, request, pathname)
+    } catch (error) {
+      report({ ms: 0, error })
+
+      return errorPage(error)
+    }
+  }
+
+  function close() {
+    clearTimeout(timer)
+    stopWatching()
+
+    for (const browser of browsers) browser.close()
+
+    browsers.clear()
+  }
+
+  return { fetch, close }
+}
+
+async function load(root: string): Promise<State> {
+  try {
+    const project = await prepare(root)
+
+    return { project, app: createApp(project.parts) }
+  } catch (error) {
+    return { error }
+  }
+}
+
+async function answer({ project, app }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
+  if (pathname.startsWith(PUBLIC_PATH)) {
+    const file = project.files.find(({ name }) => PUBLIC_PATH + name === pathname)
+
+    return file ? new Response(file.content) : new Response(null, { status: 404 })
+  }
+
+  const file = await findFile(join(project.root, 'public'), pathname)
+
+  if (file) return new Response(file)
+
+  // The build makes only the pages that paths() lists, so dev shows only those too.
+  const target = (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
+  const response = await app.fetch(target)
+
+  if (!response.headers.get('content-type')?.startsWith('text/html')) return response
+
+  return html(await response.text(), response.status)
+}
+
+async function isListed({ manifest, parts }: Project, pathname: string): Promise<boolean> {
+  const name = safeDecode(pathname)
+
+  for (const [i, entry] of manifest.views.entries()) {
+    const paths = await pathsOf(entry, parts.views[i]!)
+
+    if (paths.some(path => decodeURIComponent(path) === name)) return true
+  }
+
+  return false
+}
+
+function listen(browsers: Set<ReadableStreamDefaultController<string>>) {
+  let browser: ReadableStreamDefaultController<string>
+
+  const stream = new ReadableStream<string>({
+    start(controller) {
+      browser = controller
+
+      browsers.add(browser)
+      browser.enqueue(': connected\n\n')
+    },
+
+    cancel() {
+      browsers.delete(browser)
+    },
+  })
+
+  return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
+}
+
+function errorPage(error: unknown) {
+  const text = error instanceof TsugoError ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error)
+  const style = 'margin: 0; padding: 2rem; font: 14px/1.6 ui-monospace, monospace; color: #fecaca; background: #1c1917'
+
+  return html(`<!doctype html><title>Error</title><body style="${style}"><pre style="white-space: pre-wrap">${Bun.escapeHTML(text)}</pre></body>`, 500)
+}
+
+function html(text: string, status: number) {
+  return new Response(text + RELOAD, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+}
+
+function watchFiles(root: string, onChange: (file: string) => void) {
+  const watchers = new Map<string, FSWatcher>()
+
+  const watchFolders = () => {
+    for (const folder of FOLDERS) {
+      const path = join(root, folder)
+
+      if (!existsSync(path)) {
+        watchers.get(folder)?.close()
+        watchers.delete(folder)
+      } else if (!watchers.has(folder)) {
+        watchers.set(folder, watch(path, { recursive: true }, (_, name) => onChange(join(folder, String(name ?? '')))))
+      }
+    }
+  }
+
+  watchFolders()
+
+  const top = watch(root, (_, name) => {
+    if (!name || !ROOT_FILES.has(String(name))) return
+
+    watchFolders()
+    onChange(String(name))
+  })
+
+  return () => [top, ...watchers.values()].forEach(watcher => watcher.close())
+}

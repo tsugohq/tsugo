@@ -1,20 +1,11 @@
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
-import { type Bundle, PUBLIC_PATH } from '#tsugo/build/bundle'
-import type { LoadedConfig } from '#tsugo/config/load'
+import { PUBLIC_PATH } from '#tsugo/build/bundle'
+import { pathsOf } from '#tsugo/build/paths'
+import type { Project } from '#tsugo/build/prepare'
 import { TsugoError } from '#tsugo/errors'
-import type { Manifest, ViewEntry } from '#tsugo/manifest/scan'
 import { createApp } from '#tsugo/runtime/app'
-import type { AppParts, ViewRoute } from '#tsugo/runtime/types'
-
-type StaticInput = {
-  root: string
-  config: LoadedConfig
-  manifest: Manifest
-  parts: AppParts
-  files: Bundle['files']
-}
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
 
@@ -27,7 +18,7 @@ ${PUBLIC_PATH}*
 `
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
-export async function writeStatic({ root, config, manifest, parts, files: assets }: StaticInput): Promise<StaticResult> {
+export async function writeStatic({ root, config, manifest, parts, files: assets }: Project): Promise<StaticResult> {
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
 
@@ -83,35 +74,6 @@ async function ask(app: ReturnType<typeof createApp>, url: string, path: string,
 
     throw cause
   }
-}
-
-/** The addresses of one file: one, or one for each item of `paths`. */
-async function pathsOf(entry: ViewEntry, route: ViewRoute): Promise<string[]> {
-  if (!entry.params.length) return [entry.path]
-
-  if (!route.view.paths) {
-    throw new TsugoError(`${entry.file} has [${entry.params[0]}], so a static build needs "export function paths()" with the list of pages`)
-  }
-
-  const list = await route.view.paths()
-
-  if (!Array.isArray(list)) throw new TsugoError(`${entry.file}: paths() must return a list`)
-
-  return list.map(params => {
-    const segments = entry.path.split('/').map(part => {
-      if (!part.startsWith(':')) return part
-
-      const value = params[part.slice(1)]
-
-      if (typeof value !== 'string' || !value || /[/\\\0]/.test(value) || value === '.' || value === '..') {
-        throw new TsugoError(`${entry.file}: paths() has a value for "${part.slice(1)}" that is not valid: ${JSON.stringify(value)}`)
-      }
-
-      return encodeURIComponent(value)
-    })
-
-    return segments.join('/')
-  })
 }
 
 function sitemap(url: string, pages: string[]): string {

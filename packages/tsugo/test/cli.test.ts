@@ -5,10 +5,11 @@ import { makeApp, page, read, removeApps } from '#test/app'
 
 afterAll(removeApps)
 
+const main = join(import.meta.dir, '../src/cli/main.ts')
+
 const tsugo = (cwd: string, ...args: string[]) => run(cwd, args)
 
 async function run(cwd: string, args: string[], env: Record<string, string> = {}) {
-  const main = join(import.meta.dir, '../src/cli/main.ts')
   const child = Bun.spawn([process.execPath, main, ...args], { cwd, stdout: 'pipe', stderr: 'pipe', env: { PATH: process.env.PATH, ...env } })
 
   const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
@@ -42,4 +43,21 @@ test('a mistake gives a short message and code 1', async () => {
   expect((await tsugo(root, 'biuld')).code).toBe(1)
   expect((await tsugo(root, 'start')).err).toContain('Run "tsugo build" first')
   expect((await tsugo(root, 'start', '--port', 'x')).err).toContain('not a valid port')
+})
+
+test('dev answers, and a stop signal leaves no process', async () => {
+  const root = await makeApp({ 'app/views/index.tsx': page('home') })
+  const child = Bun.spawn([process.execPath, main, 'dev', '--port', '0'], { cwd: root, stdout: 'pipe', env: { PATH: process.env.PATH } })
+  const reader = child.stdout.getReader()
+  const text = new TextDecoder().decode((await reader.read()).value)
+  const url = /http\S+/.exec(text)![0]
+
+  expect(await (await fetch(url)).text()).toContain('<p>home</p>')
+
+  child.kill('SIGTERM')
+
+  await child.exited
+  await Bun.sleep(50)
+
+  await expect(fetch(url)).rejects.toThrow()
 })

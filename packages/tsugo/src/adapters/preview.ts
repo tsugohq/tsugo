@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import { join } from 'node:path'
 
+import { findFile, safeDecode } from '#tsugo/adapters/files'
 import { TsugoError } from '#tsugo/errors'
 
 /** Serves out/ with the same addresses as Cloudflare: /about is about.html. */
@@ -17,29 +18,13 @@ export async function createPreview(root: string) {
 
     if (rule) return new Response(null, { status: rule.status, headers: { location: rule.to } })
 
-    const file = await findFile(out, pathname)
+    const isRule = /^\/_(headers|redirects)$/.test(safeDecode(pathname) ?? '')
+    const file = isRule ? null : await findFile(out, pathname === '/' ? '/index.html' : pathname, ['', '.html'])
 
     if (file) return new Response(file)
 
     return new Response(Bun.file(join(out, '404.html')), { status: 404 })
   }
-}
-
-async function findFile(out: string, pathname: string) {
-  const name = safeDecode(pathname)
-
-  if (name === null || ['/_headers', '/_redirects'].includes(name)) return null
-
-  const candidates = name === '/' ? ['/index.html'] : [name, `${name}.html`]
-
-  for (const candidate of candidates) {
-    const path = resolve(out, `.${candidate}`)
-    const file = Bun.file(path)
-
-    if (path.startsWith(out + sep) && (await file.exists())) return file
-  }
-
-  return null
 }
 
 async function readRedirects(path: string) {
@@ -54,14 +39,4 @@ async function readRedirects(path: string) {
   }
 
   return rules
-}
-
-function safeDecode(pathname: string): string | null {
-  try {
-    const name = decodeURIComponent(pathname)
-
-    return name.includes('\0') ? null : name
-  } catch {
-    return null
-  }
 }

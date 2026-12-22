@@ -20,7 +20,8 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
 
   if (!existsSync(file)) throw new TsugoError(`There is no tsugo.config.ts in ${root}`)
 
-  const module = await import(file)
+  // The address changes with the content, so that "dev" reads a new version of the file.
+  const module = await import(`${file}?v=${Bun.hash(await Bun.file(file).text())}`)
 
   return parseConfig(module.default)
 }

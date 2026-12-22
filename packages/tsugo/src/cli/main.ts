@@ -5,6 +5,7 @@ import { TsugoError } from '#tsugo/errors'
 
 const HELP = `Usage: tsugo <command>
 
+  dev       Work on the site, with reload (--port 3000)
   build     Make the site in out/
   start     Serve out/ on this computer (--port 3000)
   routes    Show the pages and their files
@@ -22,13 +23,17 @@ try {
 async function main() {
   const { positionals, values } = readArguments()
   const root = process.cwd()
+  const port = values.port ?? process.env.PORT ?? '3000'
 
   switch (positionals[0]) {
+    case 'dev':
+      return withMode('development', async () => (await import('#tsugo/cli/dev')).runDev(root, port))
+
     case 'build':
-      return inProduction(async () => (await import('#tsugo/cli/build')).runBuild(root))
+      return withMode('production', async () => (await import('#tsugo/cli/build')).runBuild(root))
 
     case 'start':
-      return (await import('#tsugo/cli/start')).runStart(root, values.port ?? process.env.PORT ?? '3000')
+      return (await import('#tsugo/cli/start')).runStart(root, port)
 
     case 'routes':
       return (await import('#tsugo/cli/routes')).runRoutes(root)
@@ -41,14 +46,17 @@ async function main() {
   }
 }
 
-/** Bun chooses how it compiles JSX when it starts, so production needs a new process. */
-async function inProduction(command: () => Promise<void>) {
-  if (process.env.NODE_ENV === 'production') return command()
+/** Bun chooses how it compiles JSX when it starts, so another mode needs a new process. */
+async function withMode(mode: 'development' | 'production', command: () => Promise<void>) {
+  if (process.env.NODE_ENV === mode) return command()
 
   const child = Bun.spawn([process.execPath, ...process.argv.slice(1)], {
-    env: { ...process.env, NODE_ENV: 'production' },
+    env: { ...process.env, NODE_ENV: mode },
     stdio: ['inherit', 'inherit', 'inherit'],
   })
+
+  // A stop signal goes to the parent only, so the parent sends it on.
+  for (const signal of ['SIGTERM', 'SIGHUP', 'SIGINT'] as const) process.on(signal, () => child.kill(signal))
 
   process.exitCode = await child.exited
 }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsugo dev",
     "build": "tsugo build",
     "start": "tsugo start",
     "routes": "tsugo routes",

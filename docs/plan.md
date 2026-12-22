@@ -362,8 +362,8 @@ Config, manifest, views, layouts, islands, `load`, content, `docs()`, and the co
 | Static output, sitemap, robots, 404, redirects | Done |
 | `build`, `start`, `routes` | Done |
 | CSS, CSS Modules, images and islands, with file names that have a hash | Done |
-| `dev` with reload | Next |
-| Content, `docs()`, search, `llms.txt` | |
+| `dev` with reload | Done |
+| Content, `docs()`, search, `llms.txt` | Next |
 
 Done when `examples/site`, a landing page and documentation with about 40 pages, runs on Tsugo with:
 
