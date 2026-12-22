@@ -1,8 +1,9 @@
 packages:
   - packages/*
+  - plugins/*
   - examples/*
 
-# If not, bun-plugin-tailwind installs the npm copy of Bun, which hides the installed one.
+# If not, a package with Bun as a peer installs the npm copy of Bun, which hides the installed one.
 autoInstallPeers: false
 
 # The core uses tsugo in its tests, and tsugo uses the core.

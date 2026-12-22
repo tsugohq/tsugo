@@ -1,0 +1,42 @@
+{
+  "name": "@tsugo/tailwind",
+  "version": "0.0.0",
+  "description": "Tailwind CSS for a Tsugo app.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "plugins/tailwind"
+  },
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5"
+  },
+  "peerDependencies": {
+    "tailwindcss": "^4.3.5",
+    "tsugo": "workspace:*"
+  },
+  "devDependencies": {
+    "@tsugo/docs": "workspace:*",
+    "@tsugo/core": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsugo": "workspace:*",
+    "typescript": "7.1.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

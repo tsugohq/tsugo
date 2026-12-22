@@ -13,9 +13,9 @@ export function describe(path: string, file: string, { data, sections }: Content
   return { path, title, description: String(data.description ?? ''), order: data.order ?? null, data, sections }
 }
 
-/** Makes a page from a content file. The title is also the first heading, if the text has none. */
-export function contentView({ default: Text }: ContentModule, page: ContentPage, components: object): ViewModule {
-  const hasHeading = page.sections.some(({ depth }) => depth === 1)
+/** Makes a page from a content file. The title is also the first heading, if the text and the layout have none. */
+export function contentView({ default: Text }: ContentModule, page: ContentPage, components: object, hasTitle: boolean): ViewModule {
+  const needsHeading = hasTitle && !page.sections.some(({ depth }) => depth === 1)
 
   return {
     default: function Content() {
@@ -25,7 +25,7 @@ export function contentView({ default: Text }: ContentModule, page: ContentPage,
 
           {page.description && <meta name="description" content={page.description} />}
 
-          {!hasHeading && <h1>{page.title}</h1>}
+          {needsHeading && <h1>{page.title}</h1>}
 
           <Text components={components} />
         </>

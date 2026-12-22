@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 
+import { Glyph } from '@tsugo/docs/glyph'
 import { type Entry, find } from '@tsugo/docs/search'
 
 export default function Search({ index, label }: { index: string; label: string }) {
@@ -54,7 +55,9 @@ export default function Search({ index, label }: { index: string; label: string 
 
   return (
     <>
-      <button type="button" className="docs-search" onClick={open}>
+      <button type="button" className="docs-search" onClick={open} aria-label={label}>
+        <Glyph name="search" />
+
         <span>{label}</span>
 
         <kbd>⌘K</kbd>

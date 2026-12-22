@@ -1,6 +1,9 @@
 import { Children, type ComponentProps, isValidElement, type ReactElement, type ReactNode, useId } from 'react'
 
 import CopyButton from '@tsugo/docs/copy.client'
+import { Icon } from '@tsugo/docs/icon'
+
+export { Icon } from '@tsugo/docs/icon'
 
 /** A code block, with a button to copy it. */
 export function pre(props: ComponentProps<'pre'>) {
@@ -42,9 +45,11 @@ export function Cards({ children }: { children: ReactNode }) {
   return <div className="docs-cards">{children}</div>
 }
 
-export function Card({ title, href, children }: { title: string; href: string; children?: ReactNode }) {
+export function Card({ title, href, icon, children }: { title: string; href: string; icon?: Parameters<typeof Icon>[0]['name']; children?: ReactNode }) {
   return (
     <a className="docs-card" href={href}>
+      {icon && <Icon name={icon} />}
+
       <strong>{title}</strong>
 
       <span>{children}</span>

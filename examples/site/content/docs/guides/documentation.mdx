@@ -2,9 +2,85 @@
 title: Documentation
 description: Use the docs plugin, and change any part of it.
 order: 7
+icon: layers
 ---
 
-`docs()` gives a layout, a search and components for the pages of `content/docs`. Each part is a piece that you can change, replace or leave out.
+`docs()` gives two templates, four themes, a search and components for the pages of `content/docs`. Each part is a piece that you can change, replace or leave out.
+
+```sh
+pnpm add @tsugo/docs
+```
+
+```ts
+import { docs } from '@tsugo/docs'
+import { defineConfig } from 'tsugo'
+
+export default defineConfig({
+  name: 'Acme',
+  url: 'https://acme.com',
+
+  plugins: [
+    docs({
+      template: 'topbar',
+      theme: 'paper',
+      brand: { name: 'Acme', logo: '/logo.svg', version: 'v1.2' },
+      links: [{ title: 'Blog', href: '/blog' }],
+      action: { title: 'Sign in', href: '/login' },
+    }),
+  ],
+})
+```
+
+## Templates
+
+| Template | What it is |
+|---|---|
+| `sidebar` | The default. All the pages at the left, in groups that open and close |
+| `topbar` | A bar at the top, one tab for each first folder, and a button that copies the page |
+
+On a phone, the menu of both is a drawer. A template fills the window, so put the header of your site in the layout of the other pages, and not in the first `_layout.tsx`.
+
+## Themes
+
+| Theme | Colors |
+|---|---|
+| `stone` | The default. Warm gray and orange |
+| `violet` | Violet, on a very dark violet |
+| `navy` | Green on dark blue, with square corners |
+| `paper` | Black, white and pink |
+
+Each theme has a light and a dark version. `mode: 'system'` follows the device, and shows a button that changes it. `mode: 'light'` and `mode: 'dark'` have no button.
+
+## Icons
+
+A page asks for its icon at the top of the file. The icon of `index.mdx` is also the icon of the folder:
+
+```md
+---
+title: Install
+icon: rocket
+---
+```
+
+The name is one of the [Lucide](https://lucide.dev/icons) set. We have a part of it, and a wrong name stops the build with the list. For your own drawing, use a file of `public/`: `icon: /cart.svg`.
+
+## Other values
+
+| Name | Use |
+|---|---|
+| `path` | The address. The default is `/docs` |
+| `note` | A small text in the menu, for example the version of the build |
+| `labels` | The words of the interface, for another language: `{ search: 'Buscar' }` |
+
+## Components
+
+`.mdx` files can use these without an import: `Callout`, `Steps`, `Cards`, `Card`, `Tabs`, `Tab` and `Icon`.
+
+```mdx
+<Cards>
+  <Card title="Install" icon="download" href="/docs/install">Start here.</Card>
+</Cards>
+```
 
 ## Change the colors
 
@@ -13,8 +89,11 @@ The CSS of the app always wins:
 ```css
 .tsugo-docs {
   --docs-accent: light-dark(#0369a1, #38bdf8);
+  --docs-radius: 0;
 }
 ```
+
+The other names are `--docs-page`, `--docs-side`, `--docs-fill`, `--docs-raise`, `--docs-line`, `--docs-text`, `--docs-soft`, `--docs-on-accent`, `--docs-font`, `--docs-mono` and `--docs-width`.
 
 ## Replace a component
 
@@ -36,27 +115,33 @@ export function Callout({ title, children }) {
 docs({ layout: 'app/docs/layout.tsx' })
 ```
 
-Build it with the pieces that you want:
+The templates have only public pieces, so you can start from a copy of one, or write your own:
 
 ```tsx
 import '@tsugo/docs/docs.css'
 
-import { Contents, load, Menu, NextLinks, Search } from '@tsugo/docs/parts'
+import { Frame, type load, Menu, NextLinks, Search, Title } from '@tsugo/docs/parts'
 import type { Layout } from 'tsugo'
 
-export { load }
+export { load } from '@tsugo/docs/parts'
 
 export default function MyLayout({ children, ...docs }: Layout<typeof load>) {
   return (
-    <main className="my-docs">
-      <Menu {...docs} />
+    <Frame {...docs} className="my-docs">
+      <Search {...docs} />
 
-      {children}
+      <Menu {...docs} groups={docs.menu} folds />
 
-      <NextLinks {...docs} />
-    </main>
+      <main className="docs-body">
+        <Title {...docs} />
+
+        {children}
+
+        <NextLinks {...docs} />
+      </main>
+    </Frame>
   )
 }
 ```
 
-`load` also gives the plain data, `menu`, `page`, `previous` and `next`, if you want to write a piece yourself.
+`load` also gives the plain data, `menu`, `tabs`, `page`, `previous` and `next`, if you want to write a piece yourself.

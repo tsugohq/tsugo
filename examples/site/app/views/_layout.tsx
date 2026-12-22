@@ -10,18 +10,7 @@ export default function RootLayout({ children }: Layout) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
 
-      <body>
-        <header>
-          <a href="/">Tsugo</a>
-
-          <nav>
-            <a href="/docs">Docs</a>
-            <a href="/blog">Blog</a>
-          </nav>
-        </header>
-
-        {children}
-      </body>
+      <body>{children}</body>
     </html>
   )
 }

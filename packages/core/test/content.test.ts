@@ -60,22 +60,6 @@ test('load receives the content, in order', async () => {
   expect(await read(root, 'out/index.html')).toContain('<p>C3,B2,A1</p>')
 })
 
-test('Tailwind works as a plugin of the bundler', async () => {
-  const { root } = await built({
-    'tsugo.config.ts': config('{ name: "tailwind", bundler: [tailwind] }', 'import tailwind from "bun-plugin-tailwind"'),
-    'app/views/_layout.tsx': 'import "../site.css"\nexport default ({ children }) => <html><body>{children}</body></html>',
-    'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <p className="mt-[13px]"><I /></p>',
-    'app/i.client.tsx': 'export default () => <b className="mb-[17px]" />',
-    'app/site.css': '@import "tailwindcss";',
-  })
-
-  const css = /href="(\/_tsugo\/[^"]+\.css)"/.exec(await read(root, 'out/index.html'))![1]!
-  const text = await read(root, `out${css}`)
-
-  expect(text).toContain('13px')
-  expect(text).toContain('17px')
-}, 20000)
-
 test('200 pages of documentation', async () => {
   const pages = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`content/docs/part-${i % 10}/page-${i}.mdx`, `---\ntitle: Page ${i}\n---\n\n## One\n\nWord${i}.\n\n## Two\n\n\`\`\`ts\nconst a = ${i}\n\`\`\`\n`]))
   const { root, result } = await built({ 'tsugo.config.ts': DOCS, 'content/docs/index.md': '# Start', ...pages })
@@ -83,7 +67,7 @@ test('200 pages of documentation', async () => {
 
   expect(result.pages).toHaveLength(201)
   expect(html).toContain('aria-current="page">Page 13</a>')
-  expect(html).toContain('<strong>Part 3</strong>')
+  expect(html).toContain('<span>Part 3</span>')
   expect(await read(root, 'out/docs/search.json')).toContain('"/docs/part-3/page-13#one"')
 }, 30000)
 

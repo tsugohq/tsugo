@@ -5,7 +5,7 @@ A web framework where a file is a route. It makes static sites, and apps with a 
 - TypeScript is the default language. An action can also be a Go file.
 - A page sends JavaScript to the browser only when it has an island.
 - The output is a folder of files, or one executable.
-- Documentation, search and installed apps (PWA) are included.
+- Installed apps (PWA) are included. Documentation, Tailwind and PostCSS are plugins.
 
 ```tsx
 export default function HomePage() {
@@ -14,6 +14,16 @@ export default function HomePage() {
 ```
 
 This file is `app/views/index.tsx`, and it answers `/`.
+
+## Plugins
+
+An app installs only the plugins that it uses, and imports them in `tsugo.config.ts`.
+
+| Package | Use |
+|---|---|
+| `@tsugo/docs` | Documentation: two templates, four themes, search and components |
+| `@tsugo/tailwind` | Tailwind CSS 4 |
+| `@tsugo/postcss` | Your own PostCSS plugins |
 
 ## Work on this repository
 

@@ -12,7 +12,7 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version) || !folder) {
 }
 
 const root = join(import.meta.dir, '..')
-const files = [...new Glob('packages/*/package.json').scanSync(root)].sort().map(name => Bun.file(join(root, name)))
+const files = [...new Glob('{packages,plugins}/*/package.json').scanSync(root)].sort().map(name => Bun.file(join(root, name)))
 const before = await Promise.all(files.map(file => file.text()))
 
 try {

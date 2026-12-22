@@ -58,7 +58,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
       path: entry.path,
       page,
       hooks: hooksOf(entry.hooks),
-      view: contentView(modules[entry.file] as ContentModule, page, components),
+      view: contentView(modules[entry.file] as ContentModule, page, components, !layoutsFor(plugins, entry).some(({ ownsTitle }) => ownsTitle)),
       layouts: [...layouts, ...pluginLayouts(modules, plugins, entry)],
     }
   })
@@ -96,15 +96,16 @@ function compareContent(a: ContentPage, b: ContentPage) {
 
 const folderOf = ({ path }: ContentPage) => path.slice(0, path.lastIndexOf('/'))
 
-function pluginLayouts(modules: Modules, plugins: PluginParts[], { path }: ViewEntry): LayoutModule[] {
-  return plugins
-    .flatMap(plugin => plugin.layouts ?? [])
-    .filter(layout => layout.path === '/' || path === layout.path || path.startsWith(`${layout.path}/`))
-    .map(({ file, options = {} }) => {
-      const module = layoutOf(modules, file)
+function layoutsFor(plugins: PluginParts[], { path }: ViewEntry) {
+  return plugins.flatMap(plugin => plugin.layouts ?? []).filter(layout => layout.path === '/' || path === layout.path || path.startsWith(`${layout.path}/`))
+}
 
-      return { ...module, load: (ctx: Load) => module.load?.({ ...ctx, options }) }
-    })
+function pluginLayouts(modules: Modules, plugins: PluginParts[], entry: ViewEntry): LayoutModule[] {
+  return layoutsFor(plugins, entry).map(({ file, options = {} }) => {
+    const module = layoutOf(modules, file)
+
+    return { ...module, load: (ctx: Load) => module.load?.({ ...ctx, options }) }
+  })
 }
 
 function viewOf(modules: Modules, file: string): ViewModule {

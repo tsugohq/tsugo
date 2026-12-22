@@ -8,8 +8,8 @@ export type Site = { name: string; url: string; content: ContentPage[] }
 export type Plugin = {
   name: string
 
-  /** A layout for the content pages of an address. `file` is an absolute path. */
-  layouts?: Array<{ path: string; file: string; options?: object }>
+  /** A layout for the content pages of an address. `file` is an absolute path. With `ownsTitle`, the layout writes the title of the page. */
+  layouts?: Array<{ path: string; file: string; options?: object; ownsTitle?: boolean }>
 
   /** Files with components that all the .mdx pages can use. Absolute paths. */
   components?: string[]

@@ -6,7 +6,7 @@ const blocks = ['if', 'for', 'while', 'do', 'switch', 'try', 'function', 'class'
 const variables = ['const', 'let', 'var']
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/', '**/.tsugo/', '**/out/', '**/.tmp/'] },
+  { ignores: ['**/node_modules/', '**/.tsugo/', '**/out/', '**/.tmp/', '**/.tmp-*/'] },
 
   ...tseslint.configs.recommended,
 
@@ -40,7 +40,7 @@ export default tseslint.config(
   },
 
   // Only a namespace can add types to Tsugo from another package.
-  { files: ['packages/*/src/**'], rules: { '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }] } },
+  { files: ['{packages,plugins}/*/src/**'], rules: { '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }] } },
 
   { files: ['**/types.d.ts'], rules: { '@typescript-eslint/no-empty-object-type': 'off' } },
 

@@ -10,7 +10,7 @@ const root = join(import.meta.dir, '..')
 
 type Count = { file: string; lines: number; linesHit: number; functions: number; functionsHit: number }
 
-const packages = [...new Glob('packages/*/test').scanSync({ cwd: root, onlyFiles: false })].map(path => join(root, path, '..')).sort()
+const packages = [...new Glob('{packages,plugins}/*/test').scanSync({ cwd: root, onlyFiles: false })].map(path => join(root, path, '..')).sort()
 const results = await Promise.all([...packages.map(measure), measureGo(join(root, 'packages/tsugo/go'))])
 
 process.exit(results.every(Boolean) ? 0 : 1)

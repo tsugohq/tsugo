@@ -83,7 +83,9 @@ export default defineConfig({
 - The result contains the names of the secrets, never their values.
 - A server does not start if a setting is missing.
 - A plugin can add layouts for content, components for MDX, files, and plugins for the bundler of
-  Bun, and nothing more. Tailwind is `{ name: 'tailwind', bundler: [tailwind] }`.
+  Bun, and nothing more.
+- The official plugins are in `plugins/`, one npm package each. The core does not know them, and an
+  app installs only what it imports.
 
 ### Views
 
@@ -226,8 +228,12 @@ tsugo/
 │   │       ├── bridge/      starts the Go process, talks by socket
 │   │       └── cli/         dev, build, start, routes, console
 │   │
-│   ├── create-tsugo/
-│   └── docs/                menu, search, documentation components
+│   └── create-tsugo/
+│
+├── plugins/                 the official plugins, one package each
+│   ├── docs/                templates, themes, menu, search, components
+│   ├── tailwind/
+│   └── postcss/
 │
 ├── examples/                site, app
 └── tests/                   runs the examples from start to end
@@ -425,6 +431,15 @@ manifest, the tags of the page and a worker.
 - `dev` has no worker, and removes one that `start` left on the same port.
 - `pwa: false` removes the worker from the browsers that have it.
 - Not made: the first-screen images of the iPhone, notifications, and data without a connection.
+
+### M5: official plugins (done on 2026-12-22)
+
+- `@tsugo/docs`: the templates `sidebar` and `topbar`, and the themes `stone`, `violet`, `navy` and
+  `paper`. The templates have only public pieces, so an app can start from a copy.
+- `@tsugo/tailwind`: our own small plugin. `bun-plugin-tailwind` installs a second copy of Bun.
+- `@tsugo/postcss`: for the plugins that an app already has.
+- Only one plugin can load a `.css` file, so `tailwind()` and `postcss()` do not work together.
+- The plugins stay in this repository until 1.0, because they change together with the core.
 
 ### Later
 

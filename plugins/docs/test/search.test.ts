@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import type { ContentPage, Section } from 'tsugo'
 
 import { docs } from '@tsugo/docs/index'
-import { makeMenu } from '@tsugo/docs/menu'
+import { makeMenu, makeTabs } from '@tsugo/docs/menu'
 import { type Entry, find, makeIndex } from '@tsugo/docs/search'
 
 const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {} })
@@ -48,16 +48,29 @@ test('the index has only the pages of the documentation', () => {
 })
 
 test('the menu has one group for each folder', () => {
-  const menu = makeMenu([page('/docs', 'Start'), page('/docs/a', 'A'), page('/docs/z', 'Last', 1), page('/docs/m', 'Middle', 2), page('/docs/big-ideas/b', 'B'), page('/docs/z/c', 'C'), page('/docs/m/d', 'D'), page('/blog/x', 'X')], '/docs')
+  const menu = makeMenu([page('/docs', 'Start'), page('/docs/a', 'A'), page('/docs/z', 'Last', 1), page('/docs/m', 'Middle', 2), page('/docs/big-ideas/b', 'B'), page('/docs/z/c', 'C'), page('/docs/m/d', 'D'), page('/blog/x', 'X')], '/docs', 'First')
 
   expect(menu.map(({ title, pages }) => [title, pages.map(({ title }) => title)])).toEqual([
-    ['', ['Start', 'A']],
+    ['First', ['A']],
     ['Last', ['C']],
     ['Middle', ['D']],
     ['Big ideas', ['B']],
   ])
 })
 
-test('a wrong path stops', () => {
+test('the tabs are the first folders', () => {
+  const menu = makeMenu([page('/', 'Start'), page('/api', 'API'), page('/api/users/list', 'List'), page('/deep/er/x', 'X')], '/', 'First')
+
+  expect(makeTabs(menu, '/').map(({ folder, title, first, groups }) => [folder, title, first.path, groups.length])).toEqual([
+    ['/', 'First', '/', 1],
+    ['/api', 'API', '/api', 2],
+    ['/deep', 'Deep', '/deep/er/x', 1],
+  ])
+})
+
+test('a wrong path or name stops', () => {
+  expect(() => docs({ template: 'side' as 'sidebar' })).toThrow('docs(): "template" can be sidebar, topbar, and not "side"')
+  expect(() => docs({ theme: 'red' as 'navy' })).toThrow('"theme" can be')
+
   expect(() => docs({ path: 'docs' })).toThrow('"docs" is not a valid path')
 })

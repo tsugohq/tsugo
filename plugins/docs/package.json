@@ -6,7 +6,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tsugohq/tsugo.git",
-    "directory": "packages/docs"
+    "directory": "plugins/docs"
   },
   "type": "module",
   "files": [
@@ -18,10 +18,17 @@
   "exports": {
     ".": "./src/index.ts",
     "./docs.css": "./src/docs.css",
+    "./templates/sidebar.css": "./src/templates/sidebar.css",
+    "./templates/topbar.css": "./src/templates/topbar.css",
+    "./templates/sidebar": "./src/templates/sidebar.tsx",
+    "./templates/topbar": "./src/templates/topbar.tsx",
     "./parts": "./src/parts.tsx",
-    "./layout": "./src/layout.tsx",
     "./components": "./src/components.tsx",
+    "./icon": "./src/icon.tsx",
+    "./glyph": "./src/glyph.tsx",
+    "./contents.client": "./src/contents.client.tsx",
     "./copy.client": "./src/copy.client.tsx",
+    "./mode.client": "./src/mode.client.tsx",
     "./search.client": "./src/search.client.tsx",
     "./*": "./src/*.ts"
   },

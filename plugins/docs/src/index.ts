@@ -1,0 +1,33 @@
+import { join } from 'node:path'
+
+import type { Plugin } from 'tsugo'
+
+import { type DocsOptions, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
+import { makeIndex } from '@tsugo/docs/search'
+
+export type { Brand, DocsOptions, Labels, Link } from '@tsugo/docs/options'
+
+export function docs(options: DocsOptions = {}): Plugin {
+  const { path = '/docs', template = 'sidebar', theme = 'stone', mode = 'system' } = options
+
+  if (!/^\/([\w.~-]+(\/[\w.~-]+)*)?$/.test(path)) throw new Error(`docs(): "${path}" is not a valid path, for example "/docs"`)
+
+  requireOne('template', template, TEMPLATES)
+  requireOne('theme', theme, THEMES)
+  requireOne('mode', mode, MODES)
+
+  const file = (name: string) => join(import.meta.dir, name)
+  const index = `${path === '/' ? '' : path}/search.json`
+  const values = { ...options, path, theme, mode, index, labels: { ...LABELS, ...options.labels } }
+
+  return {
+    name: 'docs',
+    layouts: [{ path, file: options.layout ?? file(`templates/${template}.tsx`), options: values, ownsTitle: true }],
+    components: [file('components.tsx'), ...(options.components ? [options.components] : [])],
+    files: ({ content }) => ({ [index.slice(1)]: JSON.stringify(makeIndex(content, path)) }),
+  }
+}
+
+function requireOne(name: string, value: string, values: readonly string[]) {
+  if (!values.includes(value)) throw new Error(`docs(): "${name}" can be ${values.join(', ')}, and not "${value}"`)
+}
