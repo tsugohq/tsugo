@@ -42,6 +42,9 @@ The documentation is at https://tsugo.clowk.dev/docs, and its source is in `tsug
 
 Push a tag, for example `v0.3.0`. The tag is the version of all the packages.
 
+To publish from your computer: `npm login`, and then `pnpm release 0.3.0`. The two ways skip a package that is
+on npm already.
+
 ## License
 
 MIT

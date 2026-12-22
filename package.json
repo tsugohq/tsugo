@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "coverage": "bun scripts/coverage.ts",
     "e2e": "bun scripts/e2e.ts",
+    "release": "bun scripts/release.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm coverage"
   },
   "devDependencies": {

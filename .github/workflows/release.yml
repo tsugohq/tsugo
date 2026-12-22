@@ -46,30 +46,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Pack
-        run: bun scripts/pack.ts "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/packages"
-
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          PACKAGES: ${{ runner.temp }}/packages
-        run: |
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "This repository cannot read the secret NPM_TOKEN" >&2
-            exit 1
-          fi
-
-          version="${GITHUB_REF_NAME#v}"
-          tag="$([[ "$version" == *-* ]] && echo next || echo latest)"
-
-          # Each package is after the package that it needs. A version that is on npm is skipped, so a second run can finish a release.
-          for name in @tsugo/core @tsugo/cli @tsugo/docs @tsugo/tailwind @tsugo/postcss; do
-            if npm view "$name@$version" version > /dev/null 2>&1; then
-              echo "$name@$version is already on npm"
-              continue
-            fi
-
-            file="${name#@}"
-
-            npm publish "$PACKAGES/${file//\//-}-$version.tgz" --access public --provenance --tag "$tag"
-          done
+        run: bun scripts/release.ts "${GITHUB_REF_NAME#v}"
