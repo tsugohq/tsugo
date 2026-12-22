@@ -1,0 +1,17 @@
+# The site of Tsugo on Cloudflare: a Worker with static files, and no code. For "pnpm run deploy".
+#
+# The DNS record of tsugo.clowk.dev must exist and be proxied (the orange cloud). The route answers
+# before the address of the record, so the address does not matter.
+
+name = "tsugo-site"
+compatibility_date = "2026-12-01"
+
+routes = [
+  { pattern = "tsugo.clowk.dev/*", zone_name = "clowk.dev" },
+]
+
+[assets]
+directory = "./out"
+# out/docs/install.html answers at /docs/install.
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"

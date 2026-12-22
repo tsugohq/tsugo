@@ -6,6 +6,7 @@
     "dev": "tsugo dev",
     "build": "tsugo build",
     "start": "tsugo start",
+    "deploy": "pnpm build && wrangler deploy",
     "routes": "tsugo routes",
     "typecheck": "tsugo build && tsc -p ."
   },
@@ -16,6 +17,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tsugo/cli": "workspace:*"
+    "@tsugo/cli": "workspace:*",
+    "wrangler": "^4.173.1"
   }
 }
