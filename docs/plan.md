@@ -55,6 +55,8 @@ app/
 └── deps/            mail, database, other services
 
 content/             .md and .mdx files become pages
+
+public/              icon.png, images and fonts, with the same address: /photo.jpg
 ```
 
 Only `tsugo.config.ts` and one view are necessary.
@@ -423,7 +425,7 @@ Done when the five criteria of section 7 pass in the automatic tests.
 
 ### M4: installed app (done on 2026-12-22)
 
-A PWA is part of the core. An app with `app/icon.png` is one: the build makes the other sizes, the
+A PWA is part of the core. An app with `public/icon.png` is one: the build makes the other sizes, the
 manifest, the tags of the page and a worker.
 
 - The worker never saves a page, because a page can have the data of a user. Without a connection it

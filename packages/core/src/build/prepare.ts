@@ -34,7 +34,7 @@ export async function prepare(root: string): Promise<Project> {
   const { modules, entry } = bundled
   const pwa = await buildPwa(root, config, bundled)
 
-  if (manifest.offline && !pwa.head) throw new TsugoError(`${manifest.offline.file} is for a PWA, and this app is not one. Add app/icon.png.`)
+  if (manifest.offline && !pwa.head) throw new TsugoError(`${manifest.offline.file} is for a PWA, and this app is not one. Add public/icon.png.`)
 
   const go = built ? { ...built, bridge: createBridge(built.binary, process.env) } : undefined
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go.routes, send: go.bridge.send })

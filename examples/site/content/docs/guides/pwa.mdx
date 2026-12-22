@@ -4,7 +4,7 @@ description: One icon makes the site an app that a person can install.
 icon: smartphone
 ---
 
-Put a square PNG of 512 pixels or more in `app/icon.png`. The site is then a PWA: a person can install it on a phone or on a computer.
+Put a square PNG of 512 pixels or more in `public/icon.png`. The site is then a PWA: a person can install it on a phone or on a computer.
 
 The build makes all the other parts:
 
@@ -17,9 +17,9 @@ The build makes all the other parts:
 
 | File | Use |
 |---|---|
-| `app/icon.png` | Necessary. All the sizes come from it |
-| `app/icon.svg` | The icon in the tab of the browser |
-| `app/icon-maskable.png` | Android and iPhone, which cut the corners. Fill the complete square, and keep the drawing in the center 80% |
+| `public/icon.png` | Necessary. All the sizes come from it |
+| `public/icon.svg` | The icon in the tab of the browser |
+| `public/icon-maskable.png` | Android and iPhone, which cut the corners. Fill the complete square, and keep the drawing in the center 80% |
 
 Without `icon-maskable.png`, the iPhone uses `icon.png`, and shows its transparent parts in black.
 

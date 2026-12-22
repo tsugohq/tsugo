@@ -37,7 +37,7 @@ export type Config = {
   /** Values for `load`, actions, hooks and deps. Use env('NAME') for a secret. */
   settings?: Record<string, string | Secret>
 
-  /** An app with app/icon.png is a PWA. Use false to stop that. */
+  /** An app with public/icon.png is a PWA. Use false to stop that. */
   pwa?: PwaConfig | false
 
   plugins?: Plugin[]

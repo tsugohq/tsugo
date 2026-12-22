@@ -7,9 +7,9 @@ import { TsugoError } from '@tsugo/core/errors'
 import { MANIFEST, type PwaHead, WORKER } from '@tsugo/core/pwa/head'
 import { REMOVE_WORKER, START_WORKER, workerFile } from '@tsugo/core/pwa/worker'
 
-const ICON = 'app/icon.png'
-const MASKABLE = 'app/icon-maskable.png'
-const SVG = 'app/icon.svg'
+const ICON = 'public/icon.png'
+const MASKABLE = 'public/icon-maskable.png'
+const SVG = 'public/icon.svg'
 
 const SMALLEST = 512
 
@@ -24,7 +24,7 @@ export type Pwa = {
   extras: Record<string, string>
 }
 
-/** An app with app/icon.png is a PWA. The other sizes come from that image. */
+/** An app with public/icon.png is a PWA. The other sizes come from that image. */
 export async function buildPwa(root: string, config: LoadedConfig, { assets, entry }: Pick<Bundle, 'assets' | 'entry'>): Promise<Pwa> {
   const { name, lang, pwa } = config
 
@@ -123,7 +123,7 @@ async function resizeIcon(root: string, file: string, size: number): Promise<Uin
   if (info?.format !== 'png' || info.width !== info.height || info.width < SMALLEST) {
     const found = info ? `This one is a ${info.format} of ${info.width} × ${info.height}.` : 'This file is not an image.'
 
-    throw new TsugoError(`${file} must be a square PNG of ${SMALLEST} pixels or more. ${found}`)
+    throw new TsugoError(`${file} must be a square PNG of ${SMALLEST} pixels or more. ${found} If the app is not a PWA, write "pwa: false" in the config.`)
   }
 
   return new Uint8Array(await image.resize(size, size).png().bytes())

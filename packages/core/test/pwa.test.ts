@@ -24,7 +24,7 @@ beforeAll(async () => {
 
 afterAll(removeApps)
 
-async function pwaApp(files: Files = {}, images: Record<string, Uint8Array> = { 'app/icon.png': icon }) {
+async function pwaApp(files: Files = {}, images: Record<string, Uint8Array> = { 'public/icon.png': icon }) {
   const root = await makeApp({ ...home, ...files })
 
   await Promise.all(Object.entries(images).map(([name, bytes]) => Bun.write(join(root, name), bytes)))
@@ -130,8 +130,8 @@ test('an app with an icon is a PWA', async () => {
 test('the config and the other images change the PWA', async () => {
   const values = '{ shortName: "T", description: "A test", color: { light: "#fff", dark: "#000" }, background: "#123456", start: "/app", display: "minimal-ui", statusBar: "black-translucent" }'
   const root = await pwaApp(
-    { 'tsugo.config.ts': withPwa(values), 'app/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>', 'app/views/_offline.tsx': page('no network here') },
-    { 'app/icon.png': icon, 'app/icon-maskable.png': await png(512) },
+    { 'tsugo.config.ts': withPwa(values), 'public/icon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>', 'app/views/_offline.tsx': page('no network here') },
+    { 'public/icon.png': icon, 'public/icon-maskable.png': await png(512) },
   )
 
   await build(root)
@@ -294,13 +294,13 @@ describe('the worker', () => {
 })
 
 const refused: Array<[string, Files, () => Promise<Record<string, Uint8Array>>, string]> = [
-  ['the config has pwa, and there is no icon', { 'tsugo.config.ts': withPwa('{}') }, async () => ({}), 'there is no app/icon.png'],
-  ['the icon is small', {}, async () => ({ 'app/icon.png': await png(100) }), 'This one is a png of 100 × 100'],
-  ['the icon is not square', {}, async () => ({ 'app/icon.png': await png(600, 700) }), '600 × 700'],
-  ['the icon is not an image', {}, async () => ({ 'app/icon.png': new TextEncoder().encode('text') }), 'This file is not an image'],
-  ['the offline page has no PWA', { 'app/views/_offline.tsx': page('x') }, async () => ({}), 'Add app/icon.png'],
+  ['the config has pwa, and there is no icon', { 'tsugo.config.ts': withPwa('{}') }, async () => ({}), 'there is no public/icon.png'],
+  ['the icon is small', {}, async () => ({ 'public/icon.png': await png(100) }), 'This one is a png of 100 × 100. If the app is not a PWA, write "pwa: false"'],
+  ['the icon is not square', {}, async () => ({ 'public/icon.png': await png(600, 700) }), '600 × 700'],
+  ['the icon is not an image', {}, async () => ({ 'public/icon.png': new TextEncoder().encode('text') }), 'This file is not an image'],
+  ['the offline page has no PWA', { 'app/views/_offline.tsx': page('x') }, async () => ({}), 'Add public/icon.png'],
   ['the offline page is in a subfolder', { 'app/views/a/_offline.tsx': page('x') }, async () => ({}), '_offline.tsx can only be in app/views'],
-  ['the offline page goes to another page', { 'app/views/_offline.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/")\nexport default () => null' }, async () => ({ 'app/icon.png': icon }), 'The offline page answered 30'],
+  ['the offline page goes to another page', { 'app/views/_offline.tsx': 'import { redirect } from "tsugo"\nexport const load = () => redirect("/")\nexport default () => null' }, async () => ({ 'public/icon.png': icon }), 'The offline page answered 30'],
   ['a wrong value', { 'tsugo.config.ts': withPwa('{ colour: "#fff" }') }, async () => ({}), 'pwa'],
 ]
 
