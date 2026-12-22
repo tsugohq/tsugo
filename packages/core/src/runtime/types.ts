@@ -89,6 +89,9 @@ export type Routes = {
   views: ViewRoute[]
   actions: ActionRoute[]
   notFound: Pick<ViewRoute, 'view' | 'layouts'>
+
+  /** The page that a PWA shows without a connection. */
+  offline: Pick<ViewRoute, 'view' | 'layouts'>
   content: ContentPage[]
   deps: Record<string, Dep>
 }

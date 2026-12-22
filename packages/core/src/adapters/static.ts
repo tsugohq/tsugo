@@ -7,6 +7,7 @@ import { pathsOf } from '@tsugo/core/build/paths'
 import type { Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
+import { OFFLINE } from '@tsugo/core/pwa/head'
 import { createApp } from '@tsugo/core/runtime/app'
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
@@ -57,6 +58,15 @@ export async function writeStatic(project: Project, settings: Record<string, str
   const missing = await ask(app, config.url, '/_tsugo/404', 'the 404 page')
 
   await files.write('404.html', await missing.text())
+
+  if (assets.pwa) {
+    const offline = await ask(app, config.url, OFFLINE, 'the offline page')
+
+    if (offline.status !== 200) throw new TsugoError(`The offline page answered ${offline.status}`)
+
+    await files.page(OFFLINE, await offline.text())
+  }
+
   await files.writeDefault('_headers', HEADERS)
   await files.writeDefault('robots.txt', robots(config.url))
   await files.writeDefault('sitemap.xml', sitemap(config.url, pages))

@@ -3,7 +3,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { createPreview } from '@tsugo/core/adapters/preview'
 import { build } from '@tsugo/core/build/build'
 
-import { type Files, makeApp, page, read, removeApps } from '@test/app'
+import { buildStatic, type Files, makeApp, page, read, removeApps } from '@test/app'
 
 afterAll(removeApps)
 
@@ -13,7 +13,7 @@ const DOCS = config('docs()', 'import { docs } from "@tsugo/docs"')
 
 async function built(files: Files) {
   const root = await makeApp(files)
-  const result = await build(root)
+  const result = await buildStatic(root)
 
   return { root, result }
 }

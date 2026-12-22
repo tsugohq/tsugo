@@ -7,7 +7,7 @@
     "build": "tsugo build",
     "start": "tsugo start",
     "routes": "tsugo routes",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsugo build && tsc -p ."
   },
   "dependencies": {
     "@tsugo/docs": "workspace:*",

@@ -5,8 +5,9 @@ import { contentView, describe } from '@tsugo/core/content/page'
 import type { ContentPage } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 import { shapeOf } from '@tsugo/core/manifest/path'
-import type { ActionEntry, Manifest, ViewEntry } from '@tsugo/core/manifest/scan'
+import type { ActionEntry, Manifest, SpecialEntry, ViewEntry } from '@tsugo/core/manifest/scan'
 import type { Plugin } from '@tsugo/core/plugin'
+import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
 import { type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
@@ -36,6 +37,11 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     pages.set(file, describe(path, file, modules[file] as ContentModule))
   }
 
+  const special = (entry: SpecialEntry | null, view: ViewModule) => ({
+    view: entry ? viewOf(modules, entry.file) : view,
+    layouts: layoutsOf(entry?.layouts ?? []),
+  })
+
   const components = Object.assign({}, ...plugins.flatMap(plugin => plugin.components ?? []).map(file => modules[file]))
 
   const views = manifest.views.map(entry => {
@@ -61,17 +67,13 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
 
   refuseTwoReads(manifest.views, actions)
 
-  const { notFound } = manifest
-
   return {
     views,
     actions,
     deps: Object.fromEntries(manifest.deps.map(({ name, file }) => [name, depOf(modules, file)])),
     content: [...pages.values()].sort(compareContent),
-    notFound: {
-      view: notFound ? viewOf(modules, notFound.file) : defaultNotFound,
-      layouts: layoutsOf(notFound?.layouts ?? []),
-    },
+    notFound: special(manifest.notFound, defaultNotFound),
+    offline: special(manifest.offline, defaultOffline),
   }
 }
 

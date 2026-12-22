@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { comparePaths, shapeOf } from '@tsugo/core/manifest/path'
+import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { createCall } from '@tsugo/core/runtime/call'
@@ -34,7 +35,7 @@ type Handler = (ctx: Record<string, unknown> & { request: Request; session: Sess
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError }: AppParts): App {
-  const { views, actions, notFound, content } = routes
+  const { views, actions, notFound, offline, content } = routes
   const app = new Hono()
   const urlOf = (request: Request) => url ?? new URL(request.url).origin
 
@@ -87,6 +88,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       return backToForm(request, response, ctx.session)
     })
   }
+
+  // The worker of the browser asks for it one time, and keeps it.
+  if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
   const all = [
     ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, params, ctx => page(route, ctx)) })),

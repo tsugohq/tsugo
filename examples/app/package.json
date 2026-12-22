@@ -9,7 +9,7 @@
     "routes": "tsugo routes",
     "console": "tsugo console",
     "migration": "drizzle-kit generate",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsugo build && tsc -p ."
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

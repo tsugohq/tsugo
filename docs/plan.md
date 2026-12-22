@@ -415,6 +415,17 @@ end-to-end test uses a Go action with Postgres, and checks that the image has no
 
 Done when the five criteria of section 7 pass in the automatic tests.
 
+### M4: installed app (done on 2026-12-22)
+
+A PWA is part of the core. An app with `app/icon.png` is one: the build makes the other sizes, the
+manifest, the tags of the page and a worker.
+
+- The worker never saves a page, because a page can have the data of a user. Without a connection it
+  shows `app/views/_offline.tsx`.
+- `dev` has no worker, and removes one that `start` left on the same port.
+- `pwa: false` removes the worker from the browsers that have it.
+- Not made: the first-screen images of the iPhone, notifications, and data without a connection.
+
 ### Later
 
 Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18n, HTTP cache.
@@ -435,4 +446,4 @@ Actions in a Worker for static sites, server-sent events, WebSocket, slices, i18
 
 | Decision | Recommendation | Before |
 |---|---|---|
-| License, public or private repository, npm | Private until one real app uses it | First real app |
+| Public repository | Private until one real app uses it | First real app |

@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
 
+import { PwaTags } from '@tsugo/core/pwa/tags'
 import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
 
@@ -35,6 +36,8 @@ function WithAssets({ assets, children }: { assets: Assets; children: ReactNode 
   return (
     <AssetsContext value={assets}>
       {assets.css.map(href => <link key={href} rel="stylesheet" href={href} precedence="app" />)}
+
+      {assets.pwa && <PwaTags {...assets.pwa} />}
 
       {children}
     </AssetsContext>

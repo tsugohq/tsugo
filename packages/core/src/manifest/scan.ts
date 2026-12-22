@@ -27,13 +27,17 @@ export type HookEntry = { area: string; file: string }
 
 export type DepEntry = { name: string; file: string }
 
+/** A page without an address of its own. */
+export type SpecialEntry = Pick<ViewEntry, 'file' | 'layouts'>
+
 /** The only description of the app. All other parts read it, and do not read the folders. */
 export type Manifest = {
   views: ViewEntry[]
   actions: ActionEntry[]
   hooks: HookEntry[]
   deps: DepEntry[]
-  notFound: { file: string; layouts: string[] } | null
+  notFound: SpecialEntry | null
+  offline: SpecialEntry | null
 }
 
 const VIEWS = 'app/views'
@@ -45,7 +49,8 @@ const DEPS = 'app/deps'
 /** Names that the context already has. */
 const RESERVED = new Set(['request', 'params', 'settings', 'session', 'url', 'call', 'content', 'page', 'errors', 'input'])
 
-const SPECIAL = new Set(['_layout.tsx', '_404.tsx'])
+/** They can only be in the first folder. */
+const PAGES = ['_404.tsx', '_offline.tsx']
 
 export function scan(root: string, output: 'static' | 'server'): Manifest {
   if (output === 'static') refuseServerFolders(root)
@@ -74,9 +79,9 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
   refuseConflicts(actions)
   refuseUselessHooks(hooks, [...views, ...actions])
 
-  const notFound = known.has('_404.tsx') ? { file: `${VIEWS}/_404.tsx`, layouts: layoutsOf('_404.tsx', known) } : null
+  const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, hooks, deps: depsIn(root), notFound }
+  return { views, actions, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
 function actionsIn(root: string, hooks: HookEntry[]): ActionEntry[] {
@@ -187,17 +192,17 @@ function refuseUselessHooks(hooks: HookEntry[], routes: Array<{ hooks: string[] 
   }
 }
 
-/** A _404.tsx in a subfolder would be ignored without a message, so the build stops. */
+/** A page such as _404.tsx in a subfolder would be ignored without a message, so the build stops. */
 function refuseUnknownSpecials(files: string[]) {
   for (const file of files) {
     const name = file.split('/').at(-1)!
 
-    if (name === '_404.tsx' && file !== name) {
-      throw new TsugoError(`${VIEWS}/${file}: _404.tsx can only be in ${VIEWS}`)
+    if (PAGES.includes(name) && file !== name) {
+      throw new TsugoError(`${VIEWS}/${file}: ${name} can only be in ${VIEWS}`)
     }
 
-    if (name.startsWith('_') && !SPECIAL.has(name)) {
-      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx and _404.tsx can start with "_". Put other files outside ${VIEWS}.`)
+    if (name.startsWith('_') && name !== '_layout.tsx' && !PAGES.includes(name)) {
+      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx, _404.tsx and _offline.tsx can start with "_". Put other files outside ${VIEWS}.`)
     }
   }
 }

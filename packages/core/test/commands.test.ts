@@ -275,7 +275,7 @@ test('signals: a child receives them, and a program that does not close is stopp
 
   expect([time, exits]).toEqual([10_000, [1]])
 
-  clearTimeout(timer.mock.results.at(-1)!.value)
+  clearTimeout(timer.mock.results.at(-1)!.value as Timer)
   timer.mockRestore()
 })
 

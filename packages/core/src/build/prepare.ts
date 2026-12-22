@@ -8,6 +8,7 @@ import { type LoadedConfig, loadConfig } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
+import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
 import type { Routes } from '@tsugo/core/runtime/types'
 
@@ -29,7 +30,12 @@ export async function prepare(root: string): Promise<Project> {
   const config = await loadConfig(root)
   const manifest = scan(root, config.output)
 
-  const [{ modules, assets, files, entry }, built] = await Promise.all([bundle(root, manifest, config.plugins), buildGo(root, manifest)])
+  const [bundled, built] = await Promise.all([bundle(root, manifest, config.plugins), buildGo(root, manifest)])
+  const { modules, entry } = bundled
+  const pwa = await buildPwa(root, config, bundled)
+
+  if (manifest.offline && !pwa.head) throw new TsugoError(`${manifest.offline.file} is for a PWA, and this app is not one. Add app/icon.png.`)
+
   const go = built ? { ...built, bridge: createBridge(built.binary, process.env) } : undefined
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go.routes, send: go.bridge.send })
 
@@ -38,12 +44,15 @@ export async function prepare(root: string): Promise<Project> {
   const site = { name: config.name, url: config.url, content: routes.content }
   const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
 
-  Object.assign(extras, ...config.plugins.map(plugin => plugin.files?.(site)))
+  Object.assign(extras, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
 
   await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
   await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
   await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, routes.actions, go?.routes))
   await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, routes.actions, go?.routes))
+
+  const assets = { ...bundled.assets, pwa: pwa.head }
+  const files = [...bundled.files, ...pwa.files]
 
   return { root, config, manifest, routes, assets, files, entry, extras, go }
 }

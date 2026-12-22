@@ -1,12 +1,27 @@
 {
   "name": "@tsugo/core",
   "version": "0.0.0",
-  "private": true,
+  "description": "The engine of Tsugo. Install \"tsugo\", and not this package.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "packages/core"
+  },
   "type": "module",
+  "files": [
+    "src",
+    "types.d.ts"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
   "exports": {
     ".": "./src/index.ts",
     "./types": "./types.d.ts",
     "./content/page": "./src/content/page.tsx",
+    "./pwa/offline_page": "./src/pwa/offline_page.tsx",
+    "./pwa/tags": "./src/pwa/tags.tsx",
     "./runtime/document": "./src/runtime/document.tsx",
     "./runtime/island": "./src/runtime/island.tsx",
     "./runtime/not_found": "./src/runtime/not_found.tsx",

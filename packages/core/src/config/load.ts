@@ -6,12 +6,23 @@ import { z } from 'zod'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Plugin } from '@tsugo/core/plugin'
 
+const pwa = z.strictObject({
+  shortName: z.string().min(1).optional(),
+  description: z.string().optional(),
+  color: z.union([z.string(), z.strictObject({ light: z.string(), dark: z.string() })]).optional(),
+  background: z.string().default('#ffffff'),
+  display: z.enum(['standalone', 'fullscreen', 'minimal-ui', 'browser']).default('standalone'),
+  start: z.string().startsWith('/').default('/'),
+  statusBar: z.enum(['default', 'black', 'black-translucent']).default('default'),
+})
+
 const schema = z.strictObject({
   name: z.string().min(1),
   url: z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'),
   output: z.enum(['static', 'server']).default('static'),
   lang: z.string().min(2).default('en'),
   settings: z.record(z.string(), z.union([z.string(), z.strictObject({ env: z.string().min(1) })])).default({}),
+  pwa: z.union([z.literal(false), pwa]).optional(),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 

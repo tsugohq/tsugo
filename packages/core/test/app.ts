@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { build } from '@tsugo/core/build/build'
+
 const folder = join(import.meta.dir, '.tmp')
 
 export const CONFIG = `
@@ -35,6 +37,15 @@ export async function makeApp(files: Files): Promise<string> {
 
 export async function writeFiles(root: string, files: Files) {
   await Promise.all(Object.entries(files).map(([name, text]) => Bun.write(join(root, name), text)))
+}
+
+/** Builds a static app, and gives its pages. */
+export async function buildStatic(root: string) {
+  const result = await build(root)
+
+  if (result.output !== 'static') throw new Error('The output is not static')
+
+  return result
 }
 
 export const read = (root: string, name: string) => Bun.file(join(root, name)).text()

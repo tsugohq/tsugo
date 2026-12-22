@@ -7,6 +7,8 @@ import { pathsOf } from '@tsugo/core/build/paths'
 import { prepare, type Project } from '@tsugo/core/build/prepare'
 import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
+import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
+import { REMOVE_WORKER } from '@tsugo/core/pwa/worker'
 import { type App, createApp } from '@tsugo/core/runtime/app'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { createSessions } from '@tsugo/core/runtime/session'
@@ -129,9 +131,20 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   return { fetch, close }
 }
 
+/** A worker would stay in the browser, and then answer for another app on the same port. */
+function withoutWorker({ assets, extras, ...project }: Project): Project {
+  const { pwa } = assets
+
+  return {
+    ...project,
+    assets: { ...assets, pwa: pwa && { ...pwa, script: undefined } },
+    extras: { ...extras, [WORKER]: REMOVE_WORKER },
+  }
+}
+
 async function load(root: string): Promise<State> {
   try {
-    const project = await prepare(root)
+    const project = withoutWorker(await prepare(root))
 
     const { config, routes, assets, go } = project
     const settings = readSettings(config, process.env)
@@ -206,6 +219,8 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
 }
 
 async function isListed({ manifest, routes }: Project, pathname: string): Promise<boolean> {
+  if (pathname === OFFLINE) return true
+
   const name = safeDecode(pathname)
 
   for (const [i, entry] of manifest.views.entries()) {
