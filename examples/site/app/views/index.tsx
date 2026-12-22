@@ -1,3 +1,5 @@
+import Counter from '@/components/counter.client'
+
 export default function Home() {
   return (
     <>
@@ -6,7 +8,9 @@ export default function Home() {
 
       <h1>A file is a route</h1>
 
-      <p>This page has no JavaScript.</p>
+      <p>Only this button sends JavaScript to the browser.</p>
+
+      <Counter start={3} />
     </>
   )
 }

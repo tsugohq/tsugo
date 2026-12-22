@@ -1,5 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 
+import type { Assets } from '#tsugo/runtime/assets'
+
 /** What `load` receives. */
 export type Load = {
   request: Request
@@ -42,4 +44,5 @@ export type AppParts = {
   notFound: Omit<ViewRoute, 'path'>
   settings: Record<string, string>
   lang: string
+  assets: Assets
 }

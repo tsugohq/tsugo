@@ -1,21 +1,33 @@
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
+import { type Bundle, PUBLIC_PATH } from '#tsugo/build/bundle'
 import type { LoadedConfig } from '#tsugo/config/load'
 import { TsugoError } from '#tsugo/errors'
 import type { Manifest, ViewEntry } from '#tsugo/manifest/scan'
 import { createApp } from '#tsugo/runtime/app'
 import type { AppParts, ViewRoute } from '#tsugo/runtime/types'
 
+type StaticInput = {
+  root: string
+  config: LoadedConfig
+  manifest: Manifest
+  parts: AppParts
+  files: Bundle['files']
+}
+
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
 
 const HEADERS = `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+
+${PUBLIC_PATH}*
+  Cache-Control: public, max-age=31536000, immutable
 `
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
-export async function writeStatic(root: string, config: LoadedConfig, manifest: Manifest, parts: AppParts): Promise<StaticResult> {
+export async function writeStatic({ root, config, manifest, parts, files: assets }: StaticInput): Promise<StaticResult> {
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
 
@@ -28,6 +40,8 @@ export async function writeStatic(root: string, config: LoadedConfig, manifest: 
   const app = createApp(parts)
   const pages: string[] = []
   const redirects: string[] = []
+
+  for (const { name, content } of assets) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
   for (const [i, entry] of manifest.views.entries()) {
     for (const path of await pathsOf(entry, parts.views[i]!)) {
@@ -120,7 +134,7 @@ class OutputFiles {
     return this.write(`${name}.html`, html)
   }
 
-  async write(name: string, content: string) {
+  async write(name: string, content: string | Blob) {
     if (existsSync(join(this.folder, name))) {
       throw new TsugoError(`Two things write out/${name}: look in public/ and in the list of pages`)
     }

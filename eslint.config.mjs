@@ -27,6 +27,7 @@ export default tseslint.config(
         { blankLine: 'any', prev: 'singleline-export', next: 'singleline-export' },
       ],
 
+      '@typescript-eslint/triple-slash-reference': ['error', { path: 'always' }],
       'no-restricted-imports': ['error', { patterns: [{ regex: '^\\.\\.?/', message: 'Use an alias: @/ in an app, #tsugo/ in the framework.' }] }],
 
       'curly': ['warn', 'multi-line'],

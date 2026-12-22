@@ -1,0 +1,8 @@
+.counter {
+  padding: 0.5rem 1rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.5rem;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}

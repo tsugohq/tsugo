@@ -1,10 +1,14 @@
 import type { ComponentType, ReactNode } from 'react'
 import { renderToReadableStream } from 'react-dom/server'
 
+import { type Assets, AssetsContext } from '#tsugo/runtime/assets'
 import type { Load, ViewRoute } from '#tsugo/runtime/types'
 
+type Options = { lang: string; assets: Assets; status?: number }
+
 /** Loads the data of the layouts and of the page in parallel, then renders the HTML. */
-export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, lang: string, status = 200): Promise<Response> {
+export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, options: Options): Promise<Response> {
+  const { lang, assets, status = 200 } = options
   const parts = [...route.layouts, route.view]
   const data = await Promise.all(parts.map(part => part.load?.(ctx)))
   const stop = data.find(value => value instanceof Response)
@@ -22,10 +26,21 @@ export async function render(route: Omit<ViewRoute, 'path'>, ctx: Load, lang: st
 
   const document = route.layouts.length ? tree : <Document lang={lang}>{tree}</Document>
 
-  return new Response(await toHtml(document), {
+  return new Response(await toHtml(<WithAssets assets={assets}>{document}</WithAssets>), {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })
+}
+
+/** React moves these links to the <head>. */
+function WithAssets({ assets, children }: { assets: Assets; children: ReactNode }) {
+  return (
+    <AssetsContext value={assets}>
+      {assets.css.map(href => <link key={href} rel="stylesheet" href={href} precedence="app" />)}
+
+      {children}
+    </AssetsContext>
+  )
 }
 
 /** The document of an app that has no layout. */

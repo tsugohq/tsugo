@@ -7,7 +7,9 @@
     "tsugo": "./src/cli/main.ts"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./client": "./src/client/hydrate.ts",
+    "./island": "./src/runtime/island.tsx"
   },
   "imports": {
     "#test/*": "./test/*.ts",

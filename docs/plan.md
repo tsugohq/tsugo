@@ -90,6 +90,9 @@ export default defineConfig({
   them to the `<head>`.
 - The server renders the HTML. Only `*.client.tsx` files send JavaScript to the browser.
 - The props of an island are plain data. Islands do not share a React context.
+- A `.client.tsx` file has only a default component, and cannot read environment variables. The
+  build stops in the two cases.
+- `import '@/site.css'` in any file adds it to the one CSS file of the app.
 - A layout never protects a page. Hooks do that.
 
 ### Data of a page
@@ -358,8 +361,8 @@ Config, manifest, views, layouts, islands, `load`, content, `docs()`, and the co
 | Config, settings, manifest, views, layouts, `load`, `paths` | Done |
 | Static output, sitemap, robots, 404, redirects | Done |
 | `build`, `start`, `routes` | Done |
-| CSS and islands, with file names that have a hash | Next |
-| `dev` with reload | |
+| CSS, CSS Modules, images and islands, with file names that have a hash | Done |
+| `dev` with reload | Next |
 | Content, `docs()`, search, `llms.txt` | |
 
 Done when `examples/site`, a landing page and documentation with about 40 pages, runs on Tsugo with:
