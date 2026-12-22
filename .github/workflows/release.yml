@@ -23,6 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    # npm uses this identity to prove that a package comes from this repository.
+    permissions:
+      contents: read
+      id-token: write
+
     steps:
       - uses: actions/checkout@v4
 
@@ -44,7 +49,6 @@ jobs:
       - name: Pack
         run: bun scripts/pack.ts "${GITHUB_REF_NAME#v}" "$RUNNER_TEMP/packages"
 
-      # There is no --provenance: npm accepts it only from a public repository.
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -67,5 +71,5 @@ jobs:
 
             file="${name#@}"
 
-            npm publish "$PACKAGES/${file//\//-}-$version.tgz" --access public --tag "$tag"
+            npm publish "$PACKAGES/${file//\//-}-$version.tgz" --access public --provenance --tag "$tag"
           done

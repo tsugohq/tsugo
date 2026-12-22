@@ -494,7 +494,9 @@ Actions in a Worker for static sites, WebSocket, slices, i18n, HTTP cache.
 
 | Decision | Recommendation | Before |
 |---|---|---|
-| Public repository | Private until one real app uses it | First real app |
+| Go import | `github.com/tsugohq/tsugo/go`, because it needs no domain and has no product name | First release |
+
+The repository is public since 2026-12-22.
 
 ## 11. Live pages (design, not approved)
 
