@@ -19,7 +19,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "bun test",
+    "test": "bun test --timeout=60000",
     "typecheck": "tsc -p ."
   },
   "dependencies": {

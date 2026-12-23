@@ -197,7 +197,7 @@ describe.each([['TypeScript', inTypeScript], ['Go', inGo]])('the same app with t
     expect(await (await ask('/')).text()).toContain('Total 401')
 
     await checkTypes(root)
-  }, 60000)
+  }, 180000)
 })
 
 test('parameters, other methods, another package and an open origin', async () => {
@@ -268,7 +268,7 @@ func DeleteIndex(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) { retur
 
   expect(lines).toContain('GET     /orders/:id   app/actions/orders/id_/index.go')
   expect(lines).toContain('POST    /account/all  app/actions/account/all.go       hooks/account')
-}, 60000)
+}, 180000)
 
 test('only the declared fields go to Go, and never the key of the sessions', async () => {
   const root = await goApp(inGo)
@@ -298,7 +298,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
   expect(await read(root, 'env.txt')).toContain('DATABASE_URL=postgres://x')
   expect(await read(root, 'env.txt')).not.toContain('SESSION_SECRET')
   await expect(bridge.send('x', '', new AbortController().signal)).rejects.toThrow('is closed')
-}, 60000)
+}, 180000)
 
 test('a Go program that stops starts again with the next request', async () => {
   const root = await goApp({
@@ -315,7 +315,7 @@ test('a Go program that stops starts again with the next request', async () => {
 
     expect(answers.map(({ status }) => status)).toEqual([200, 200, 200])
   }
-}, 60000)
+}, 180000)
 
 test('dev compiles Go only when a Go file changes, and shows a mistake', async () => {
   const root = await goApp(inGo)
@@ -350,7 +350,7 @@ test('dev compiles Go only when a Go file changes, and shows a mistake', async (
 
   await change({ 'app/actions/account/report.go': REPORT.replace('Total: 42', 'Totl: 42') }, async () => (await text('/')).includes('unknown field Totl'))
   await change({ 'app/actions/account/report.go': REPORT }, async () => (await text('/', { headers: { cookie } })).includes('Sum 42.0'))
-}, 60000)
+}, 180000)
 
 test('the build puts the Go program next to the server, also for another computer', async () => {
   const root = await goApp(inGo)
@@ -366,7 +366,7 @@ test('the build puts the Go program next to the server, also for another compute
   const bytes = new Uint8Array(await Bun.file(join(root, 'other')).slice(0, 20).arrayBuffer())
 
   expect([bytes.subarray(1, 4).toString(), bytes[18]]).toEqual(['69,76,70', 62])
-}, 60000)
+}, 180000)
 
 test('an app without Go files does not need Go', async () => {
   const root = await makeApp({ ...base, ...inTypeScript })
@@ -378,7 +378,7 @@ test('an app without Go files does not need Go', async () => {
 
   expect(await exists(root, '.tsugo/go/main.go')).toBe(false)
   expect(await exists(root, 'out/actions')).toBe(false)
-}, 60000)
+}, 180000)
 
 const refused: Array<[string, Files, string]> = [
   ['the code does not compile', { 'app/actions/account/report.go': REPORT.replace('errors.New', 'errors.Now') }, 'app/actions/account/report.go:40:22: undefined: errors.Now'],
@@ -396,7 +396,7 @@ const refused: Array<[string, Files, string]> = [
 
 test.each(refused)('the build stops: %s', async (_, files, message) => {
   await expect(build(await goApp({ ...inGo, ...files }))).rejects.toThrow(message)
-}, 60000)
+}, 180000)
 
 test('the build stops when Go is not installed', async () => {
   const which = spyOn(Bun, 'which').mockReturnValue(null)

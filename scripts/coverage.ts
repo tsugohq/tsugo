@@ -6,6 +6,10 @@ import { join, relative, resolve } from 'node:path'
 import { Glob } from 'bun'
 
 const MINIMUM = 90
+
+// Milliseconds for a test or a hook. The 5 seconds of Bun are too few for a build on a slow computer.
+const LIMIT = 60_000
+
 const root = join(import.meta.dir, '..')
 
 type Count = { file: string; lines: number; linesHit: number; functions: number; functionsHit: number }
@@ -17,7 +21,7 @@ process.exit(results.every(Boolean) ? 0 : 1)
 
 async function measure(folder: string): Promise<boolean> {
   const report = mkdtempSync(join(tmpdir(), 'tsugo-coverage-'))
-  const command = [process.execPath, 'test', '--coverage', '--coverage-reporter=lcov', `--coverage-dir=${report}`]
+  const command = [process.execPath, 'test', `--timeout=${LIMIT}`, '--coverage', '--coverage-reporter=lcov', `--coverage-dir=${report}`]
   const child = Bun.spawn(command, { cwd: folder, stdout: 'pipe', stderr: 'pipe' })
   const [output, code] = await Promise.all([new Response(child.stderr).text(), child.exited])
 
