@@ -3,6 +3,7 @@ import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
+import { build } from '@tsugo/core/build/build'
 
 import { CONFIG, exists, type Files, makeApp, page, removeApps, SERVER, writeFiles } from '@test/app'
 
@@ -61,6 +62,25 @@ test('a page, its CSS and a public file', async () => {
   expect((await get('/b.txt')).text).toBe('public')
   expect((await get('/%2e%2e%2ftsugo.config.ts')).status).toBe(404)
   expect(await exists(root, 'out/index.html')).toBe(false)
+})
+
+test('a build does not break the pages of dev', async () => {
+  const { root, get } = await start({ 'app/views/index.tsx': 'import "../a.css"\nexport default () => <p>one</p>', 'app/a.css': 'p { color: red }' })
+  const css = /href="([^"]+\.css)"/.exec((await get('/')).text)![1]!
+
+  await build(root)
+
+  expect(await get(css)).toEqual({ status: 200, text: expect.stringContaining('red') })
+})
+
+test('a slash at the end goes to the page', async () => {
+  const { dev } = await start({ 'app/views/index.tsx': page('home'), 'app/views/docs.tsx': page('docs') })
+  const ask = (path: string) => dev.fetch(new Request(`http://localhost:3000${path}`))
+  const answer = await ask('/docs/?a=1')
+
+  expect([answer.status, answer.headers.get('location')]).toEqual([307, '/docs?a=1'])
+  expect((await ask('/nothing/')).status).toBe(404)
+  expect((await ask('//docs/')).status).toBe(404)
 })
 
 test('changes in a page, a component, a new page and the config', async () => {

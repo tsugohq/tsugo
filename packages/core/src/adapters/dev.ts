@@ -13,6 +13,7 @@ import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 import { REMOVE_WORKER } from '@tsugo/core/pwa/worker'
 import { type App, createApp } from '@tsugo/core/runtime/app'
 import { startDeps } from '@tsugo/core/runtime/deps'
+import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
 
 const FOLDERS = ['app', 'content', 'public']
@@ -206,8 +207,13 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
 
   if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
 
+  const isServer = project.config.output === 'server'
+  const correct = isServer ? null : withoutSlash(request.url)
+
+  if (correct && (await isListed(project, pathname.slice(0, -1)))) return new Response(null, { status: 307, headers: { location: correct } })
+
   // A static build makes only the pages that paths() lists, so dev shows only those too.
-  const target = project.config.output === 'server' || (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
+  const target = isServer || (await isListed(project, pathname)) ? request : new Request(new URL('/_tsugo/404', request.url))
   const response = await app.fetch(target)
 
   if (!response.headers.get('content-type')?.startsWith('text/html')) return response

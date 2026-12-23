@@ -216,6 +216,16 @@ test('a form without JavaScript goes back with the errors, one time', async () =
   expect((await app.ask('/contact', { form: { email: 'x' }, headers: { ...headers, referer: 'https://evil.com/' } })).status).toBe(422)
 })
 
+test('a slash at the end goes to the correct address', async () => {
+  const known = await app.ask('/form/?a=1')
+
+  expect([known.status, known.headers.get('location')]).toEqual([307, '/form?a=1'])
+  expect((await app.ask('/account/7/')).headers.get('location')).toBe('/account/7')
+  expect((await app.ask('/nothing/')).status).toBe(404)
+  expect((await app.ask('//form/')).status).toBe(404)
+  expect((await app.ask('/form/', { method: 'POST' })).status).toBe(404)
+})
+
 test('404, 405 and errors', async () => {
   const missing = await app.ask('/nothing')
   const wrongMethod = await app.ask('/api/items/1', { method: 'PUT' })

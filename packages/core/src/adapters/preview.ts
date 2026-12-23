@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { findFile, safeDecode } from '@tsugo/core/adapters/files'
 import { TsugoError } from '@tsugo/core/errors'
+import { withoutSlash } from '@tsugo/core/runtime/responses'
 
 /** Serves out/ with the same addresses as Cloudflare: /about is about.html. */
 export async function createPreview(root: string) {
@@ -22,6 +23,10 @@ export async function createPreview(root: string) {
     const file = isRule ? null : await findFile(out, pathname === '/' ? '/index.html' : pathname, ['', '.html'])
 
     if (file) return new Response(file)
+
+    const correct = withoutSlash(request.url)
+
+    if (correct && (await findFile(out, pathname.slice(0, -1), ['.html']))) return new Response(null, { status: 307, headers: { location: correct } })
 
     return new Response(Bun.file(join(out, '404.html')), { status: 404 })
   }

@@ -8,6 +8,7 @@ import { createCall } from '@tsugo/core/runtime/call'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
+import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import type { ActionRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
 
@@ -109,6 +110,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
   app.notFound(c => {
     const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
+    const correct = isPage ? withoutSlash(c.req.url) : null
+
+    if (correct && app.router.match('GET', new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
 
     return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
   })

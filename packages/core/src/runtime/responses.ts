@@ -1,3 +1,11 @@
+/** A page has one address: "/docs/" is "/docs". Cloudflare does the same with the files of a static site. */
+export function withoutSlash(address: string): string | null {
+  const { pathname, search } = new URL(address)
+
+  // With two slashes at the start, the browser would go to another site.
+  return /^\/[^/]+.*\/$/.test(pathname) ? pathname.slice(0, -1) + search : null
+}
+
 /** Stops `load` and shows the 404 page. */
 export function notFound(): Response {
   return new Response(null, { status: 404 })

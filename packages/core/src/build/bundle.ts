@@ -30,7 +30,8 @@ type Island = { name: string; file: string }
 
 /** Makes one bundle for the server, then one script for each island that the server bundle found. */
 export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = [], isDev = false): Promise<Bundle> {
-  const work = join(root, '.tsugo/bundle')
+  // A build can run while dev works. Each one has its folder, because the first step deletes it.
+  const work = join(root, isDev ? '.tsugo/dev' : '.tsugo/bundle')
 
   rmSync(work, { recursive: true, force: true })
 

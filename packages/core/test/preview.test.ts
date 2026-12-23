@@ -41,6 +41,17 @@ test.each([
   expect(await response.text()).toContain(text)
 })
 
+test.each([
+  ['/docs/', 307, '/docs'],
+  ['/docs/a/?b=1', 307, '/docs/a?b=1'],
+  ['/nothing/', 404, null],
+  ['//docs/', 404, null],
+])('%s, with a slash at the end, answers %d', async (path, status, location) => {
+  const response = await serve(new Request(`http://localhost${path}`))
+
+  expect([response.status, response.headers.get('location')]).toEqual([status, location])
+})
+
 test('a redirect', async () => {
   const response = await serve(new Request('http://localhost/old'))
 
