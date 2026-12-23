@@ -66,6 +66,8 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
   return {
     views,
     actions,
+    redirects: manifest.redirects,
+    subdomains: manifest.subdomains,
     deps: Object.fromEntries(manifest.deps.map(({ name, file }) => [name, depOf(modules, file)])),
     content: [...pages.values()].sort(compareContent),
     notFound: special(manifest.notFound, defaultNotFound),
@@ -136,8 +138,8 @@ function depOf(modules: Modules, file: string): Dep {
 }
 
 function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[], own?: object) => HookSet, go?: Go): ActionRoute {
-  const { name, method, path, file, isDefault, isOpen } = entry
-  const route = { name, method, path, isDefault, isOpen }
+  const { name, method, path, file, isDefault, isOpen, formats } = entry
+  const route = { name, method, path, isDefault, isOpen, formats }
 
   if (entry.go) return { ...route, run: goAction(go!.routes.find(({ name }) => name === `${method} ${path}`)!, go!.send), hooks: hooksOf(entry.hooks) }
 

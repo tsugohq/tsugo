@@ -2,6 +2,7 @@ import { TsugoError } from '@tsugo/core/errors'
 
 const PARAM = /^\[([A-Za-z]\w*)\]$/
 const NAMED = /^:[A-Za-z]\w*$/
+const REST = /^\*[A-Za-z]\w*$/
 const PLAIN = /^[\w.~-]+$/
 
 /** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug. */
@@ -31,14 +32,14 @@ export function pathOf(file: string, folder = 'app/views'): string {
   return `/${segments.join('/')}`
 }
 
-/** An address that a developer writes, for example /orders/:id. The names with "_" are for tsugo. */
+/** An address that a developer writes, for example /orders/:id, or /files/*path for all that comes after /files/. The names with "_" are for tsugo. */
 export function isAddress(path: string): boolean {
   const [first, ...parts] = path.split('/')
   const names = paramsOf(path)
 
   if (path === '/') return true
 
-  return first === '' && parts.length > 0 && new Set(names).size === names.length && parts.every(part => NAMED.test(part) || (PLAIN.test(part) && !part.startsWith('_')))
+  return first === '' && parts.length > 0 && new Set(names).size === names.length && parts.every((part, i) => NAMED.test(part) || (REST.test(part) && i === parts.length - 1) || (PLAIN.test(part) && !part.startsWith('_')))
 }
 
 export function paramsOf(path: string): string[] {
@@ -47,10 +48,10 @@ export function paramsOf(path: string): string[] {
 
 /** The path without the names of its parameters. Two routes with the same shape are in conflict. */
 export function shapeOf(path: string): string {
-  return path.split('/').map(part => (isParam(part) ? ':' : part)).join('/')
+  return path.split('/').map(part => (isParam(part) ? part[0] : part)).join('/')
 }
 
-/** Puts fixed names before parameters, so that /blog/new comes before /blog/:slug. */
+/** Puts fixed names before parameters, so that /blog/new comes before /blog/:slug, and /blog/*path is the last. */
 export function comparePaths(a: string, b: string): number {
   const left = a.split('/')
   const right = b.split('/')
@@ -59,7 +60,7 @@ export function comparePaths(a: string, b: string): number {
     const x = left[i]!
     const y = right[i]!
 
-    if (isParam(x) !== isParam(y)) return isParam(x) ? 1 : -1
+    if (rankOf(x) !== rankOf(y)) return rankOf(x) - rankOf(y)
 
     if (x !== y) return x < y ? -1 : 1
   }
@@ -68,5 +69,21 @@ export function comparePaths(a: string, b: string): number {
 }
 
 function isParam(part: string) {
-  return part.startsWith(':')
+  return rankOf(part) > 0
+}
+
+const rankOf = (part: string) => [':', '*'].indexOf(part[0] ?? '') + 1
+
+/** Puts the values in the address. A value never adds a "/", but the rest of an address keeps its own. */
+export function fillPath(path: string, params: Record<string, string>): string {
+  return path.replaceAll(/([:*])([A-Za-z]\w*)/g, (_, kind: string, name: string) => {
+    const value = params[name]!
+
+    return kind === '*' ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value)
+  })
+}
+
+/** The subdomain that has this address: /admin/users is of "admin". */
+export function areaOf(path: string, subdomains: string[]): string {
+  return subdomains.find(name => path === `/${name}` || path.startsWith(`/${name}/`)) ?? ''
 }

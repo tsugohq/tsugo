@@ -8,6 +8,7 @@ import { compileGo } from '@tsugo/core/build/go'
 import { plainConfig, type Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
+import { areaOf } from '@tsugo/core/manifest/path'
 
 /** Makes out/server, one executable, and out/public with the files for the browser. */
 export async function writeServer(project: Project, target?: string) {
@@ -25,8 +26,8 @@ export async function writeServer(project: Project, target?: string) {
 
   const output = new OutputFiles(folder)
 
-  // A page with a "before" hook is not for a search engine.
-  const open = routes.views.filter(({ path, hooks }) => !path.includes(':') && !hooks.before.length).map(({ path }) => path)
+  // A page with a "before" hook is not for a search engine, and a sitemap has only one host.
+  const open = routes.views.filter(({ path, hooks }) => !path.includes(':') && !areaOf(path, manifest.subdomains) && !hooks.before.length).map(({ path }) => path)
 
   for (const { name, content } of files) await output.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 

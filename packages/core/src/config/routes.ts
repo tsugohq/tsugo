@@ -1,4 +1,5 @@
 import { TsugoError } from '@tsugo/core/errors'
+import { paramsOf } from '@tsugo/core/manifest/path'
 
 /** In a namespace the name is shorter: admin/users/block is also users/block. The build checks the complete name. */
 type Ends<Name> = Name | (Name extends `${string}/${infer End}` ? Ends<End> : never)
@@ -6,9 +7,21 @@ type Ends<Name> = Name | (Name extends `${string}/${infer End}` ? Ends<End> : ne
 /** The names of the files in app/actions, for the editor. Before the first build, each text is accepted. */
 export type ActionName = [keyof Tsugo.ActionFiles] extends [never] ? string : Ends<keyof Tsugo.ActionFiles>
 
+/** The parameters must have this format, or the answer is 404: { id: 'uuid' } or { month: /\d{4}-\d{2}/ }. */
+export type Constraints = Record<string, RegExp | 'uuid' | 'number'>
+
 export type RouteOptions = {
+  constraints?: Constraints
+
   /** Other sites can call the action from a browser, for example with a form. */
   origin?: 'any'
+}
+
+export type RedirectOptions = {
+  constraints?: Constraints
+
+  /** The default is 301: the browser keeps the new address. */
+  status?: 301 | 302 | 307 | 308
 }
 
 /** The address, the name of the file in app/actions, and the options. */
@@ -20,7 +33,7 @@ export type Verbs = Record<'get' | 'post' | 'put' | 'patch' | 'del', Verb>
 type Standard = 'index' | 'show' | 'create' | 'update' | 'destroy'
 
 /** Without "only", there are create, update and destroy, because index and show are usually pages. */
-export type Choice<Name extends Standard> = { only?: Name[]; except?: Name[] }
+export type Choice<Name extends Standard> = { only?: Name[]; except?: Name[]; constraints?: Constraints }
 
 export type Groups = {
   /** resources('orders') has POST /orders, PATCH /orders/:id and DELETE /orders/:id, in app/actions/orders/. */
@@ -33,10 +46,29 @@ export type Groups = {
   namespace: (name: string, draw: () => void) => void
 
   /** Puts a text only before the addresses: scope('/v1', () => { ... }). */
-  scope: (path: string, draw: () => void) => void
+  scope: ((path: string, draw: () => void) => void) & ((path: string, options: { constraints: Constraints }, draw: () => void) => void)
+
+  /** Sends the browser to a different address, with the same query: redirect('/posts/:id', '/blog/:id'). */
+  redirect: (path: string, to: string, options?: RedirectOptions) => void
+
+  /** admin.example.com shows app/views/admin/ and app/actions/admin/, and example.com/admin is a 404. */
+  subdomain: (name: string, draw?: () => void) => void
 }
 
-export type RouteLine = { method: string; path: string; action: string; anyOrigin: boolean }
+/** The source and the flags of a RegExp for each parameter, because the build writes them as JSON. */
+export type Formats = Record<string, [source: string, flags: string]>
+
+export type RouteLine = { method: string; path: string; action: string; anyOrigin: boolean; formats: Formats }
+
+export type RedirectLine = { path: string; to: string; status: number; formats: Formats }
+
+/** All that config/routes.ts says. */
+export type Drawn = { actions: RouteLine[]; redirects: RedirectLine[]; subdomains: string[] }
+
+const READY: Record<string, [source: string, flags: string]> = {
+  uuid: ['[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'i'],
+  number: ['\\d+', ''],
+}
 
 export const ROUTES = 'config/routes.ts'
 
@@ -70,40 +102,62 @@ export const METHODS = Object.keys(VERBS)
  *   })
  * })
  */
-export function routes(draw: (verbs: Verbs & Groups) => void): RouteLine[] {
-  const lines: RouteLine[] = []
+export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
+  const actions: RouteLine[] = []
+  const redirects: RedirectLine[] = []
+  const subdomains: string[] = []
 
   // What the groups around a line put before it.
-  let before = { path: '', action: '' }
+  let before = { path: '', action: '', formats: {} as Formats }
 
-  const verb = (method: string): Verb => (path, action, { origin } = {}) => {
-    if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
+  const addressOf = (path: string) => (path === '/' && before.path ? before.path : before.path + path)
 
-    const address = path === '/' && before.path ? before.path : before.path + path
+  /** A group can have a format for a parameter that only some of its lines have. */
+  const formatsFor = (address: string, own: Constraints = {}): Formats => {
+    const names = paramsOf(address)
+    const wrong = Object.keys(own).find(name => !names.includes(name))
 
-    lines.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any' })
+    if (wrong) throw new TsugoError(`${ROUTES}: "constraints" has "${wrong}", but ${address} has no :${wrong}`)
+
+    return Object.fromEntries(Object.entries({ ...before.formats, ...formatsOf(own) }).filter(([name]) => names.includes(name)))
   }
 
-  const inside = (path: string, action: string, draw: () => void) => {
-    const outside = before
+  const verb = (method: string): Verb => (path, action, { origin, constraints } = {}) => {
+    const address = addressOf(path)
 
-    before = { path: before.path + path, action: before.action + action }
+    if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
+
+    actions.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints) })
+  }
+
+  const inside = (path: string, action: string, constraints: Constraints, draw: () => void) => {
+    const outside = before
+    const counts = [actions.length, redirects.length]
+
+    before = { path: before.path + path, action: before.action + action, formats: { ...before.formats, ...formatsOf(constraints) } }
 
     draw()
 
     before = outside
+
+    const added = [...actions.slice(counts[0]), ...redirects.slice(counts[1])]
+    const wrong = Object.keys(constraints).find(name => !added.some(({ formats }) => name in formats))
+
+    if (wrong) throw new TsugoError(`${ROUTES}: "constraints" has "${wrong}", but no line in the group has :${wrong}`)
   }
 
-  const standard = (name: string, all: Standard[], id: string, { only = USUAL, except = [] }: Choice<Standard> = {}) => {
+  const standard = (name: string, all: Standard[], id: string, { only = USUAL, except = [], constraints = {} }: Choice<Standard> = {}) => {
     const wrong = [...only, ...except].find(action => !all.includes(action))
 
     if (wrong) throw new TsugoError(`${ROUTES}: "${name}" cannot have "${wrong}". It can have: ${all.join(', ')}`)
 
-    for (const action of only.filter(action => !except.includes(action))) {
-      const [method, hasId] = STANDARD[action]
+    inside('', '', constraints, () => {
+      for (const action of only.filter(action => !except.includes(action))) {
+        const [method, hasId] = STANDARD[action]
 
-      verb(method)(`/${name}${hasId ? id : ''}`, `${name}/${action}` as ActionName)
-    }
+        verb(method)(`/${name}${hasId ? id : ''}`, `${name}/${action}` as ActionName)
+      }
+    })
   }
 
   draw({
@@ -115,11 +169,43 @@ export function routes(draw: (verbs: Verbs & Groups) => void): RouteLine[] {
 
     resources: (name, choice) => standard(name, ['index', 'show', 'create', 'update', 'destroy'], '/:id', choice),
     resource: (name, choice) => standard(name, ['show', 'create', 'update', 'destroy'], '', choice),
-    namespace: (name, draw) => inside(`/${name}`, `${name}/`, draw),
-    scope: (path, draw) => inside(path, '', draw),
+    namespace: (name, draw) => inside(`/${name}`, `${name}/`, {}, draw),
+
+    scope: (path: string, options: { constraints: Constraints } | (() => void), draw?: () => void) => {
+      if (typeof options === 'function') return inside(path, '', {}, options)
+
+      inside(path, '', options.constraints, draw!)
+    },
+
+    redirect: (path, to, { status = 301, constraints } = {}) => {
+      const address = addressOf(path)
+
+      redirects.push({ path: address, to, status, formats: formatsFor(address, constraints) })
+    },
+
+    subdomain: (name, draw = () => {}) => {
+      if (before.path || before.action) throw new TsugoError(`${ROUTES}: subdomain("${name}") cannot be in a different group`)
+
+      if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name) || name === 'www') throw new TsugoError(`${ROUTES}: "${name}" is not a valid name for a subdomain`)
+
+      if (!subdomains.includes(name)) subdomains.push(name)
+
+      inside(`/${name}`, `${name}/`, {}, draw)
+    },
   })
 
-  return lines
+  return { actions, redirects, subdomains }
+}
+
+function formatsOf(constraints: Constraints): Formats {
+  return Object.fromEntries(Object.entries(constraints).map(([name, value]) => {
+    // With "g" or "y" a RegExp remembers its last place, and with "m" one correct line is enough.
+    const format = value instanceof RegExp ? [value.source, value.flags.replaceAll(/[gym]/g, '')] as [string, string] : READY[value]
+
+    if (!format) throw new TsugoError(`${ROUTES}: the constraint of "${name}" must be a RegExp, 'uuid' or 'number'`)
+
+    return [name, format]
+  }))
 }
 
 /** The line that a developer must write, for a message. */

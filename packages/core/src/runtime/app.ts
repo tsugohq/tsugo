@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
-import { fileFor, METHODS } from '@tsugo/core/config/routes'
-import { comparePaths, shapeOf } from '@tsugo/core/manifest/path'
+import { fileFor, type Formats, METHODS } from '@tsugo/core/config/routes'
+import { areaOf, comparePaths, fillPath, paramsOf, shapeOf } from '@tsugo/core/manifest/path'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
@@ -40,9 +40,25 @@ type Handler = (ctx: Record<string, unknown> & { request: Request; params: Recor
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
-  const { views, actions, notFound, offline, content } = routes
-  const app = new Hono()
-  const urlOf = (request: Request) => url ?? new URL(request.url).origin
+  const { views, actions, redirects, subdomains, notFound, offline, content } = routes
+  const base = url && new URL(url)
+  const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
+
+  /** The subdomain of a request, or an empty text for the main site. */
+  const hostArea = (request: Request) => {
+    const address = `http://${request.headers.get('host') ?? new URL(request.url).host}`
+    const { hostname } = new URL(URL.canParse(address) ? address : request.url)
+
+    return subdomains.find(name => hosts.some(host => hostname === `${name}.${host}`)) ?? ''
+  }
+
+  const urlOf = (request: Request) => {
+    const area = hostArea(request)
+
+    if (!base) return new URL(request.url).origin
+
+    return area ? `${base.protocol}//${area}.${base.host.replace(/^www\./, '')}` : base.origin
+  }
 
   /** The action receives the cookie and the token of the user, and nothing more of the first request. */
   const callFor = (request: Request) =>
@@ -55,7 +71,8 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
         if (value) headers.set(name, value)
       }
 
-      return app.fetch(new Request(new URL(path, request.url), { ...init, headers }))
+      // An action on the server can call each action, so the address decides, and not the host.
+      return apps[areaOf(path, subdomains)]!.fetch(new Request(new URL(path, request.url), { ...init, headers }))
     })
 
   /** Makes the context, and saves the session after the answer. */
@@ -96,40 +113,91 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     })
   }
 
-  // The worker of the browser asks for it one time, and keeps it.
-  if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
+  type Run = (request: Request, params: Record<string, string>) => Response | Promise<Response>
 
-  const all = [
+  type Item = { path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute }
+
+  const items: Item[] = [
     ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, params, ctx => page(route, ctx)) })),
-    ...actions.map(route => ({ path: route.path, method: route.method, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
-  ].sort((a, b) => comparePaths(a.path, b.path))
+    ...actions.map(route => ({ path: route.path, method: route.method, formats: route.formats, action: route, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
+    ...redirects.map(({ path, to, status, formats }) => ({ path, method: 'GET', formats, run: (request: Request, params: Record<string, string>) => moved(fillPath(to, params), status, request) })),
+  ]
 
-  for (const { path, method, run } of all) app.on(method, path, c => run(c.req.raw, c.req.param()))
+  const apps = Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area)]))
 
-  // The address exists, but not with this method.
-  for (const shape of new Set(all.map(({ path }) => shapeOf(path)))) {
-    const same = all.filter(({ path }) => shapeOf(path) === shape)
-    const allow = [...new Set(same.map(({ method }) => method))].join(', ')
+  /** The main site and each subdomain have their own routes, so that /:page of one never answers for the other. */
+  function routerOf(area: string): Hono {
+    const app = new Hono()
 
-    const action = actions.find(({ path, isDefault }) => isDefault && shapeOf(path) === shape)
+    // The worker of the browser asks for it one time, and keeps it.
+    if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
-    app.all(same[0]!.path, ({ req }) => {
-      if (action && METHODS.includes(req.method)) onHint?.(`${req.method} ${action.path} does not exist. The action is GET, because no line in config/routes.ts names it. For ${req.method}, write:\n\n${fileFor(req.method, action.path, action.name)}\n`)
+    const own = items.filter(({ path }) => areaOf(path, subdomains) === area)
+    const all = (area ? own.flatMap(item => inArea(item, area)) : own).sort((a, b) => comparePaths(a.path, b.path))
 
-      return Response.json({ ok: false, errors: {} }, { status: 405, headers: { allow } })
+    for (const { path, method, formats, run } of all) {
+      app.on(method, patternOf(path), (c, next) => (fits(formats, c.req.param()) ? run(c.req.raw, c.req.param()) : next()))
+    }
+
+    // The address exists, but not with this method.
+    for (const shape of new Set(all.map(({ path }) => shapeOf(path)))) {
+      const same = all.filter(({ path }) => shapeOf(path) === shape)
+      const [{ path }] = same as [Item]
+
+      app.all(patternOf(path), ({ req }, next) => {
+        const values = paramsOf(path).map(name => req.param(name)!)
+
+        // Two routes can have a different name for the same parameter.
+        const correct = same.filter(item => fits(item.formats, Object.fromEntries(paramsOf(item.path).map((name, i) => [name, values[i]!]))))
+
+        if (!correct.length) return next()
+
+        const action = correct.find(({ action }) => action?.isDefault)?.action
+
+        if (action && METHODS.includes(req.method)) onHint?.(`${req.method} ${action.path} does not exist. The action is GET, because no line in config/routes.ts names it. For ${req.method}, write:\n\n${fileFor(req.method, action.path, action.name)}\n`)
+
+        const allow = [...new Set(correct.map(({ method }) => method))].join(', ')
+
+        return Promise.resolve(Response.json({ ok: false, errors: {} }, { status: 405, headers: { allow } }))
+      })
+    }
+
+    app.notFound(c => {
+      const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
+      const correct = isPage ? withoutSlash(c.req.url) : null
+
+      if (correct && app.router.match('GET', new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
+
+      return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
     })
+
+    app.onError((error, c) => onError(error, c.req.raw))
+
+    return app
   }
 
-  app.notFound(c => {
-    const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
-    const correct = isPage ? withoutSlash(c.req.url) : null
-
-    if (correct && app.router.match('GET', new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
-
-    return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
-  })
-
-  app.onError((error, c) => onError(error, c.req.raw))
-
-  return { fetch: async request => app.fetch(request) }
+  return { fetch: async request => apps[hostArea(request)]!.fetch(request) }
 }
+
+/** The address without the name of the subdomain. The complete one works too: call() uses it, and a page goes to the short one. */
+function inArea<T extends { path: string; action?: ActionRoute; run: (request: Request, params: Record<string, string>) => unknown }>(item: T, area: string): T[] {
+  const short = item.path.slice(area.length + 1) || '/'
+  const goShort = (request: Request, params: Record<string, string>) => moved(fillPath(short, params), 307, request)
+
+  return [{ ...item, path: short }, item.action ? item : { ...item, run: goShort }]
+}
+
+/** Keeps the query, for example the source of a visit. */
+function moved(to: string, status: number, request: Request): Response {
+  const { search } = new URL(request.url)
+
+  // With two slashes at the start, the browser would go to another site.
+  const address = to.replace(/^\/{2,}/, '/')
+
+  return new Response(null, { status, headers: { location: address.includes('?') ? address : address + search } })
+}
+
+/** In Hono, a parameter for the rest of the address has a pattern. */
+const patternOf = (path: string) => path.replace(/\*(\w+)$/, ':$1{.+}')
+
+const fits = (formats: Formats = {}, params: Record<string, string>) => Object.entries(formats).every(([name, [source, flags]]) => new RegExp(`^(?:${source})$`, flags).test(params[name]!))

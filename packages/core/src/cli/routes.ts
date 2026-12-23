@@ -1,10 +1,11 @@
 import { loadConfig, loadRoutes } from '@tsugo/core/config/load'
+import { areaOf } from '@tsugo/core/manifest/path'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
 
 export async function runRoutes(root: string) {
   const { output } = await loadConfig(root)
   const manifest = scan(root, output, await loadRoutes(root, output))
-  const rows = [...pagesOf(manifest), ...actionsOf(manifest)]
+  const rows = [...pagesOf(manifest), ...actionsOf(manifest), ...redirectsOf(manifest)]
 
   if (manifest.notFound) rows.push(['GET', '404', manifest.notFound.file, ''])
 
@@ -15,8 +16,17 @@ export async function runRoutes(root: string) {
   for (const row of rows) console.log(row.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join('  ').trimEnd())
 }
 
-const pagesOf = ({ views }: Manifest) => views.map(({ path, file, hooks }) => ['GET', path, file, shortNames(hooks)])
+const pagesOf = ({ views, subdomains }: Manifest) => views.map(({ path, file, hooks }) => ['GET', shown(path, subdomains), file, shortNames(hooks)])
 
-const actionsOf = ({ actions }: Manifest) => actions.map(({ method, path, file, hooks }) => [method, path, file, shortNames(hooks)])
+const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, hooks }) => [method, shown(path, subdomains), file, shortNames(hooks)])
+
+const redirectsOf = ({ redirects, subdomains }: Manifest) => redirects.map(({ path, to, status }) => ['GET', shown(path, subdomains), `${status} to ${to}`, ''])
+
+/** The address of a subdomain starts with its name: admin./users. */
+function shown(path: string, subdomains: string[]) {
+  const area = areaOf(path, subdomains)
+
+  return area ? `${area}.${path.slice(area.length + 1) || '/'}` : path
+}
 
 const shortNames = (hooks: string[]) => hooks.map(file => file.replace('app/', '').replace('.ts', '')).join(', ')

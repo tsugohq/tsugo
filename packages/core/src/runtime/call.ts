@@ -1,3 +1,4 @@
+import { fillPath } from '@tsugo/core/manifest/path'
 import type { Errors } from '@tsugo/core/runtime/input'
 
 type Actions = Tsugo.Actions
@@ -6,7 +7,9 @@ type InputOf<K extends keyof Actions> = Actions[K] extends { input: infer I } ? 
 
 type OutputOf<K extends keyof Actions> = Actions[K] extends { output: infer O } ? O : never
 
-type Names<Path> = Path extends `${string}:${infer Name}/${infer Rest}` ? Name | Names<`/${Rest}`> : Path extends `${string}:${infer Name}` ? Name : never
+type NameOf<Part> = Part extends `:${infer Name}` | `*${infer Name}` ? Name : never
+
+type Names<Path> = Path extends `${infer Part}/${infer Rest}` ? NameOf<Part> | Names<Rest> : NameOf<Path>
 
 type Data<K extends keyof Actions> = InputOf<K> | FormData
 
@@ -24,7 +27,7 @@ type Send = (path: string, init: RequestInit) => Promise<Response>
 export function createCall(send: Send): Call {
   return async (route, ...[input, params]) => {
     const [method, pattern] = splitName(String(route))
-    const path = pattern.replaceAll(/:(\w+)/g, (_, name: string) => encodeURIComponent((params as Record<string, string>)[name]!))
+    const path = fillPath(pattern, (params ?? {}) as Record<string, string>)
     const response = await send(path + queryOf(method, input), { method, ...bodyOf(method, input) })
 
     const isJson = response.headers.get('content-type')?.includes('json')

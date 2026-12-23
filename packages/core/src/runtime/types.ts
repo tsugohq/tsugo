@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 
 import type { ContentPage } from '@tsugo/core/content/types'
-import type { ActionEntry } from '@tsugo/core/manifest/scan'
+import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Call } from '@tsugo/core/runtime/call'
 import type { Dep } from '@tsugo/core/runtime/deps'
@@ -92,13 +92,13 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefault' | 'isOpen'> & {
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefault' | 'isOpen' | 'formats'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet
 }
 
-export type Routes = {
+export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   views: ViewRoute[]
   actions: ActionRoute[]
   notFound: Pick<ViewRoute, 'view' | 'layouts'>

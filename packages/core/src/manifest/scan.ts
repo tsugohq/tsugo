@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { lineFor, type RouteLine, ROUTES } from '@tsugo/core/config/routes'
+import { type Drawn, type Formats, lineFor, type RedirectLine, type RouteLine, ROUTES } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
-import { comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
+import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 
 export type ViewEntry = {
   path: string
@@ -30,6 +30,9 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
   /** A page of another site can call it. */
   isOpen: boolean
 
+  /** The formats of its parameters. With a different value, the answer is 404. */
+  formats: Formats
+
   /** The function of a .go file. */
   go?: string
 }
@@ -45,6 +48,10 @@ export type SpecialEntry = Pick<ViewEntry, 'file' | 'layouts'>
 export type Manifest = {
   views: ViewEntry[]
   actions: ActionEntry[]
+  redirects: RedirectLine[]
+
+  /** The first folders that are a subdomain, and not an address of the main site. */
+  subdomains: string[]
   hooks: HookEntry[]
   deps: DepEntry[]
   notFound: SpecialEntry | null
@@ -63,7 +70,7 @@ const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', '
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', lines: RouteLine[] = []): Manifest {
+export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }): Manifest {
   if (output === 'static') refuseServerFolders(root)
 
   const hooks = hooksIn(root)
@@ -87,13 +94,15 @@ export function scan(root: string, output: 'static' | 'server', lines: RouteLine
   if (!views.length && !actions.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
 
   refuseConflicts(views)
-  refuseConflicts(actions.map(({ method, path, file }) => ({ path: `${method} ${path}`, file })))
+  refuseConflicts([...actions, ...redirects.map(line => ({ ...line, method: 'GET', file: `${ROUTES} (redirect)` }))].map(({ method, path, file }) => ({ path: `${method} ${path}`, file })))
+  checkRedirects(redirects, views)
+  refuseEmptySubdomains(subdomains, [...views, ...actions, ...redirects])
   refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions])
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, redirects, subdomains, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -101,8 +110,8 @@ function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): Action
   const files = actionFiles(root)
   const named = new Set(lines.map(({ action }) => action))
 
-  const entryOf = (name: string, file: string, { method, path, anyOrigin }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
-    const entry = { name, method, path, file, params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault) }
+  const entryOf = (name: string, file: string, { method, path, anyOrigin, formats }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
+    const entry = { name, method, path, file, params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats }
 
     return file.endsWith('.go') ? { ...entry, go: readGo(file, readFileSync(join(root, file), 'utf8')) } : entry
   }
@@ -110,7 +119,7 @@ function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): Action
   const written = lines.map(({ action, ...line }) => {
     const file = files.get(action)
 
-    if (!isAddress(line.path)) throw new TsugoError(`${ROUTES}: "${line.path}" is not a valid address. Write it as in this example: /orders/:id`)
+    checkAddress(line.path)
 
     if (!file) throw new TsugoError(`${ROUTES}: there is no ${ACTIONS}/${action}.ts and no ${ACTIONS}/${action}.go. The actions are: ${[...files.keys()].join(', ') || 'none'}`)
 
@@ -121,10 +130,37 @@ function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): Action
     const short = file.slice(ACTIONS.length + 1)
     const path = pathOf(file.endsWith('.go') ? goPath(short) : short, ACTIONS)
 
-    return entryOf(name, file, { method: 'GET', path, anyOrigin: false }, true)
+    return entryOf(name, file, { method: 'GET', path, anyOrigin: false, formats: {} }, true)
   })
 
   return [...written, ...others].sort((a, b) => comparePaths(a.path, b.path))
+}
+
+function checkAddress(path: string) {
+  if (!isAddress(path)) throw new TsugoError(`${ROUTES}: "${path}" is not a valid address. Write it as in this example: /orders/:id`)
+}
+
+function checkRedirects(redirects: RedirectLine[], views: ViewEntry[]) {
+  for (const { path, to } of redirects) {
+    checkAddress(path)
+
+    if (!/^\/(?!\/)/.test(to) && !/^https?:\/\/[^/]/.test(to)) throw new TsugoError(`${ROUTES}: the redirect of ${path} goes to "${to}". It must start with "/" or "https://".`)
+
+    const missing = [...to.matchAll(/[:*]([A-Za-z]\w*)/g)].find(([, name]) => !paramsOf(path).includes(name!))
+
+    if (missing) throw new TsugoError(`${ROUTES}: the redirect of ${path} goes to "${to}", but ${path} has no "${missing[1]}"`)
+
+    const view = views.find(view => shapeOf(view.path) === shapeOf(path))
+
+    if (view) throw new TsugoError(`${view.file} and a redirect in ${ROUTES} both answer GET ${path}`)
+  }
+}
+
+/** A name with an error would leave the folder open on the main site. */
+function refuseEmptySubdomains(subdomains: string[], routes: Array<{ path: string }>) {
+  const empty = subdomains.find(name => !routes.some(({ path }) => areaOf(path, [name])))
+
+  if (empty) throw new TsugoError(`${ROUTES} has the subdomain "${empty}", but there is nothing in ${VIEWS}/${empty} or ${ACTIONS}/${empty}`)
 }
 
 /** The files by their name, which has no .ts or .go. */

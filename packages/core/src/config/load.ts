@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
-import { type RouteLine, ROUTES } from '@tsugo/core/config/routes'
+import { type Drawn, ROUTES } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Plugin } from '@tsugo/core/plugin'
 
@@ -40,19 +40,19 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
   return parseConfig(module.default)
 }
 
-/** The lines of config/routes.ts. An app without the file has none. */
-export async function loadRoutes(root: string, output: LoadedConfig['output']): Promise<RouteLine[]> {
+/** What config/routes.ts says. An app without the file has nothing. */
+export async function loadRoutes(root: string, output: LoadedConfig['output']): Promise<Drawn | undefined> {
   const file = join(root, ROUTES)
 
-  if (!existsSync(file)) return []
+  if (!existsSync(file)) return undefined
 
   if (output === 'static') throw new TsugoError(`${ROUTES} needs a server, but the output is "static"`)
 
-  const { default: lines } = await import(`${file}?v=${Bun.hash(await Bun.file(file).text())}`)
+  const { default: drawn } = await import(`${file}?v=${Bun.hash(await Bun.file(file).text())}`)
 
-  if (!Array.isArray(lines)) throw new TsugoError(`${ROUTES} must have: export default routes(({ post }) => { ... })`)
+  if (!Array.isArray(drawn?.actions)) throw new TsugoError(`${ROUTES} must have: export default routes(({ post }) => { ... })`)
 
-  return lines
+  return drawn
 }
 
 export function parseConfig(value: unknown): LoadedConfig {

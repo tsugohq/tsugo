@@ -174,7 +174,13 @@ export default routes(({ post, patch }) => {
 - `resources('orders')` has `create`, `update` (PATCH) and `destroy`, because `index` and `show` are
   usually pages: ask for them with `only`. `resource('profile')` is the same without `:id`.
 - `namespace('admin', () => { ... })` is before the address and the file, and `scope('/v1', ...)` only
-  before the address. The user closed the list here: no subdomain, constraints, redirect or `*path`.
+  before the address.
+- `constraints: { id: 'uuid' }` (or `'number'`, or a RegExp) gives a 404 for another format, before the
+  hooks. A line, `resources` and `scope` accept it. Two routes with one address are still an error.
+- `redirect('/old', '/new')` is a 301 and keeps the query. `/files/*path` has the rest of the address.
+- `subdomain('admin')` shows `app/views/admin` and `app/actions/admin` at `admin.example.com`, and
+  `example.com/admin` is a 404. The hooks follow the folder: `app/hooks/admin.ts`. Each host has its own
+  session. Decided by the user on 2026-12-23.
 - The verbs are `get`, `post`, `put`, `patch` and `del`. JavaScript does not accept `delete` as a name.
 - Pages stay in folders, and they are always `GET`.
 
