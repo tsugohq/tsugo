@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0
-	tsugo.clowk.dev/go v0.0.0
+	go.tsugo.dev/sdk v0.0.0
 )
 
 require (
@@ -22,4 +22,4 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 )
 
-replace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go
+replace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go

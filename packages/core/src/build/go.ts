@@ -7,7 +7,7 @@ import type { GoRoute } from '@tsugo/core/bridge/types'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
 
-const MODULE = 'tsugo.clowk.dev/go'
+const MODULE = 'go.tsugo.dev/sdk'
 const FOLDER = 'node_modules/@tsugo/core/go'
 
 /** All the code of the app can be Go, but not its packages or what the build makes. */

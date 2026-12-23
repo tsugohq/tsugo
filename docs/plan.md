@@ -35,12 +35,13 @@ does not give features for one use case.
 |---|---|
 | Repository | `github.com/tsugohq/tsugo` |
 | npm | `@tsugo/core` (what an app imports), `@tsugo/cli` (the command `tsugo`), and the plugins |
-| Site | `tsugo.clowk.dev`, from the repository `tsugo-lp` |
-| Go module | `tsugo.clowk.dev/go` |
+| Site | `tsugo.dev`, from the repository `tsugo-lp` |
+| Go module | `go.tsugo.dev/sdk` |
 | Config | `tsugo.config.ts` |
 | Build folder | `.tsugo/` |
 
-The page `/go` of the site (`app/views/go.tsx` in the repository `tsugo-lp`) tells the Go tool where the module is. The
+The page `/sdk` of the site (`app/views/sdk.tsx` in the repository `tsugo-lp`) tells the Go tool where the module is.
+The host `go.tsugo.dev` is the same site. Until version 0.3.2 the module was `tsugo.clowk.dev/go`. The
 module is in a folder, so a release needs two tags: `v0.3.0` for npm, and `packages/core/go/v0.3.0` for
 Go. An app does not need them, because the npm package has the module.
 

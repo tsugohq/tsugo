@@ -67,7 +67,7 @@ const REPORT = `package account
 import (
 	"errors"
 
-	"tsugo.clowk.dev/go"
+	"go.tsugo.dev/sdk"
 )
 
 type ReportContext struct {
@@ -115,7 +115,7 @@ async function goApp(files: Files) {
 
   const root = await makeApp({
     ...base,
-    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire tsugo.clowk.dev/go v0.0.0\n\nreplace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go\n${required}`,
+    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire go.tsugo.dev/sdk v0.0.0\n\nreplace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go\n${required}`,
     'go.sum': await Bun.file(join(library, 'go/go.sum')).text(),
     'node_modules/@tsugo/.keep': '',
     ...files,
@@ -210,7 +210,7 @@ test('parameters, other methods, another package and an open origin', async () =
 
 import (
 	"example.com/app/app/lib/names"
-	"tsugo.clowk.dev/go"
+	"go.tsugo.dev/sdk"
 )
 
 type Params struct {
@@ -238,7 +238,7 @@ func GetIndex(c *tsugo.Ctx[Params], in Filter) (Order, error) {
 
 func DeleteIndex(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) { return tsugo.None{}, nil }
 `,
-    'app/actions/account/all.go': 'package account\n\nimport "tsugo.clowk.dev/go"\n\nfunc All(*tsugo.Ctx[tsugo.None], tsugo.None) (map[string]*int, error) { return nil, nil }\n',
+    'app/actions/account/all.go': 'package account\n\nimport "go.tsugo.dev/sdk"\n\nfunc All(*tsugo.Ctx[tsugo.None], tsugo.None) (map[string]*int, error) { return nil, nil }\n',
   })
 
   const { ask, cookie } = await serve(root)
@@ -303,7 +303,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
 test('a Go program that stops starts again with the next request', async () => {
   const root = await goApp({
     ...inGo,
-    'app/actions/stop.go': 'package actions\n\nimport (\n\t"os"\n\n\t"tsugo.clowk.dev/go"\n)\n\nfunc Stop(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) {\n\tos.Exit(3)\n\n\treturn tsugo.None{}, nil\n}\n',
+    'app/actions/stop.go': 'package actions\n\nimport (\n\t"os"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Stop(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) {\n\tos.Exit(3)\n\n\treturn tsugo.None{}, nil\n}\n',
   })
 
   const { ask, post } = await serve(root)
@@ -388,7 +388,7 @@ const refused: Array<[string, Files, string]> = [
   ['a setting does not exist', { 'app/actions/account/report.go': REPORT.replaceAll('json:"key"', 'json:"keey"') }, 'keey'],
   ['the page uses a value that Go does not send', { 'app/actions/account/report.go': REPORT.replace('json:"total"', 'json:"sum"') }, "Property 'total' does not exist"],
   ['a wrong rule', { 'app/actions/account/report.go': REPORT.replace('len=7', 'length=7') }, "The types of a Go action are not correct:\n  POST /account/report: Undefined validation function 'length'"],
-  ['no go.mod', { 'go.mod': 'module example.com/x\n' }, 'replace tsugo.clowk.dev/go => ./node_modules/@tsugo/core/go'],
+  ['no go.mod', { 'go.mod': 'module example.com/x\n' }, 'replace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go'],
   ['an empty go.mod', { 'go.mod': '' }, 'module app'],
   ['two files for one address', { ...inTypeScript }, 'Two files have the address /account/report'],
   ['a static site', { 'tsugo.config.ts': SERVER.replace('server', 'static') }, 'app/actions/account/report.go needs'],

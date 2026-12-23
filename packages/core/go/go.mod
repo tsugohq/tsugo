@@ -1,4 +1,4 @@
-module tsugo.clowk.dev/go
+module go.tsugo.dev/sdk
 
 go 1.27
 

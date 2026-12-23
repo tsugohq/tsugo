@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"tsugo.clowk.dev/go"
+	"go.tsugo.dev/sdk"
 )
 
 type StatsContext struct {
