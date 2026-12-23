@@ -283,3 +283,23 @@ test.each([
 
   await expect(prepare(root)).rejects.toThrow(message)
 })
+
+test('the constraints of the Rails guide', async () => {
+  const { ask, stop } = await serve({
+    'config/routes.ts': fileOf(
+      "get('/users/:id', 'show', { constraints: { id: /\\d+/ } })",
+      "resources('photos', { only: ['show'], constraints: { id: /[A-Z]{2}\\d+/ } })",
+      "get('/domains/:name', 'show', { constraints: { name: /[^/]+/ } })",
+    ),
+    'app/actions/show.ts': echo,
+    'app/actions/photos/show.ts': echo,
+  })
+
+  const status = async (path: string) => (await ask(`example.com${path}`)).status
+
+  expect([await status('/users/42'), await status('/users/ana')]).toEqual([200, 404])
+  expect([await status('/photos/AB12'), await status('/photos/ab12'), await status('/photos/12')]).toEqual([200, 404, 404])
+  expect(await (await ask('example.com/domains/www.tsugo.dev')).json()).toEqual({ name: 'www.tsugo.dev' })
+
+  await stop()
+})

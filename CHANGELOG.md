@@ -1,0 +1,68 @@
+# Changelog
+
+All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
+
+## 0.5.0 (not released yet)
+
+### Breaking changes
+
+- **The method of an action is in `config/routes.ts`.** An action without a line is `GET`, at the address of its folder. Before, it was `POST`.
+- **One file is one action, with a default function.** `export function GET` in TypeScript and `GetReport` in Go stop the build.
+- **`schema` is one schema.** An object with one schema for each method is not accepted.
+- **`call('/orders')` is `GET`.** Before, it was `POST`. The other methods are in the name: `call('POST /orders')`.
+- **The origin is in the line of the action:** `post('/subscribe', 'subscribe', { origin: 'any' })`. It replaces `export const origin = 'any'` and `//tsugo:origin any`.
+- **Browser code in a server file stops `dev` and `build`.** Examples are `useState`, `useEffect` and `onClick` with a function, in a file that is not `.client.tsx`. Before, that code never ran, and there was no message.
+- `query` is a value of the context, so it cannot be the name of a dep.
+
+The steps to update an app are at https://tsugo.dev/docs/reference/changes.
+
+### Added
+
+- `config/routes.ts` with `get`, `post`, `put`, `patch` and `del`, for TypeScript and Go.
+- `resources`, `resource`, `namespace` and `scope`, for many routes in one line.
+- `constraints`: a parameter with a different format is a 404, and no hook or action runs.
+- `redirect`, with a 301 that keeps the query.
+- `*path`, for the rest of an address.
+- `subdomain('admin')`: `admin.example.com` shows `app/views/admin` and `app/actions/admin`. In `dev` it is `admin.localhost`.
+- `useLocation`, `useParams` and `useSearchParams` for islands, from `@tsugo/core/location`.
+- `query` in the context of `load`, hooks and actions.
+- `tsugo dev` makes `go.mod` and `go.sum`, or adds tsugo to the `go.mod` of the app.
+- `tsugo dev` shows a hint when an action reads data that is in `input`, when it does not read the data that it received, and when it needs a line in `config/routes.ts`.
+- The build shows a correct example when an action reads the data of the browser from the wrong place.
+
+### Security
+
+- A page of another site cannot call, or link to, an action without a line in `config/routes.ts`.
+
+## 0.4.1 (2026-12-23)
+
+### Added
+
+- `tsugo new my-app` makes an app, with pnpm, npm, Yarn or Bun. The options are `--server`, `--go`, `--tailwind`, `--docs` and `--skip-install`.
+- `@tsugo/core` brings the types of Bun, so an app does not install `@types/bun`.
+
+### Fixed
+
+- `/docs/` goes to `/docs`. Before, an address with a slash at the end was a 404.
+- `tsugo build` can run while `tsugo dev` works in the same folder.
+
+## 0.4.0 (2026-12-23)
+
+### Breaking changes
+
+- The Go module is `go.tsugo.dev/sdk`. Before, it was `tsugo.clowk.dev/go`. The name of the package is still `tsugo`.
+
+The version 0.3.3 has the same code.
+
+## 0.3.2 (2026-12-22)
+
+The first version on npm.
+
+- Static sites and apps with a server, from the same folders.
+- Pages and layouts with React, `load`, and islands in `.client.tsx` files.
+- Actions in TypeScript and Go, hooks, encrypted sessions, deps and a console.
+- One executable for the server, in a small Docker image.
+- Content in Markdown and MDX.
+- Installed apps (PWA), from one icon.
+- Hot reload that keeps the state of the islands.
+- The plugins `@tsugo/docs`, `@tsugo/tailwind` and `@tsugo/postcss`.

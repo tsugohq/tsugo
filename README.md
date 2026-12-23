@@ -3,6 +3,7 @@
 A web framework where a file is a route. It makes static sites, and apps with a server.
 
 - TypeScript is the default language. An action can also be a Go file.
+- `config/routes.ts` has the methods and addresses of the actions, as in Rails.
 - A page sends JavaScript to the browser only when it has an island.
 - The output is a folder of files, or one executable.
 - `dev` shows each change at once, and keeps the state of the page.
@@ -44,9 +45,11 @@ You need Bun 1.4.5, Go 1.27, Node 24 and pnpm.
 | `pnpm check` | Runs lint, types and tests. The tests must cover 90% or more |
 | `pnpm e2e` | Uses `examples/app` in Docker, with Postgres and a browser |
 
-The documentation is at https://tsugo.dev/docs, and its source is in `tsugohq/tsugo-lp`. The plan is in `docs/plan.md`.
+The documentation is at https://tsugo.dev/docs, and its source is in `tsugohq/tsugo-lp`. The plan is in `docs/plan.md`, and the changes of each version are in `CHANGELOG.md`.
 
 ## Release
+
+Before the tag, write the version and the date in `CHANGELOG.md`.
 
 ```sh
 make tag patch         # or minor, or major. It asks before the push
