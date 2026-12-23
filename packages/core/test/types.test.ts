@@ -51,12 +51,19 @@ const base: Files = {
   'config/routes.ts': routesFile("post('/account/save', 'account/save')", "del('/items/:id', 'items/remove')"),
   'app/save.client.tsx': `
     import { http } from '@tsugo/core/http'
+    import { z } from 'zod'
     export default function Save() {
       const run = async () => {
         const result = await http.post('/account/save', { body: { size: '1' }, query: { from: 'menu' }, headers: { 'x-a': '1' } })
         if (result.ok) result.data.at.slice(0, 4)
         await http.del('/items/:id', { params: { id: '1' } })
         const { get } = http
+        const price = await http.get('https://api.example.com/price', { schema: z.object({ total: z.number() }), retry: 2, timeout: 1000 })
+        if (price.ok) price.data.total.toFixed()
+        const events = await http.post(new URL('https://api.example.com/ai'), { as: 'sse', body: { a: 1 }, compress: 'gzip' })
+        if (events.ok) for await (const event of events.data) event.data.trim()
+        const bytes = await get('/items/list', { query: { page: '2' }, as: 'streaming' })
+        if (bytes.ok) for await (const part of bytes.data) part.byteLength.toFixed()
         const list = await get('/items/list', { query: { page: '2' } })
         if (list.ok) list.data.page.toFixed()
       }

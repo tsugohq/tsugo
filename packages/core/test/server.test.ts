@@ -352,13 +352,56 @@ test('fullUrl has the public address, and an action can send its own headers to 
   await stop()
 })
 
+test('an action sends events, and another action reads them, stops them, or passes them on', async () => {
+  const { ask, stop } = await start({
+    'app/actions/progress.ts': `
+      export default ({ request }) => new Response(new ReadableStream({
+        async start(events) {
+          request.signal.addEventListener('abort', () => { globalThis.progressStopped = true })
+          events.enqueue(new TextEncoder().encode('data: 10\\n\\nevent: end\\ndata: 100\\n\\n'))
+          if (!new URL(request.url).searchParams.has('open')) events.close()
+        },
+      }), { headers: { 'content-type': 'text/event-stream' } })
+    `,
+    'app/actions/all.ts': 'export default async ({ http }) => { const { data } = await http.get("/progress", { as: "sse" }); return await Array.fromAsync(data) }',
+    'app/actions/pass.ts': 'export default async ({ http }) => (await http.get("/progress", { as: "response" })).data',
+    'app/actions/open.ts': `
+      export default async ({ http }) => {
+        const stop = new AbortController()
+        const { data } = await http.get('/progress', { as: 'sse', query: { open: 1 }, signal: stop.signal })
+        const seen = []
+        try { for await (const event of data) { seen.push(event.data); if (event.event === 'end') stop.abort() } } catch (error) { seen.push(error.name) }
+        return seen
+      }
+    `,
+    'app/actions/slow.ts': 'export default () => new Promise(() => {})',
+    'app/actions/late.ts': 'export default async ({ http }) => (await http.get("/slow", { timeout: 20 })).reason',
+  })
+
+  const json = async (path: string) => (await ask(path)).json()
+
+  expect(await json('/all')).toEqual([{ event: 'message', data: '10', id: '' }, { event: 'end', data: '100', id: '' }])
+  expect(await json('/open')).toEqual(['10', '100', 'AbortError'])
+  expect(globalThis).toHaveProperty('progressStopped', true)
+  expect(await json('/late')).toBe('timeout')
+
+  const passed = await ask('/pass')
+
+  expect(passed.headers.get('content-type')).toBe('text/event-stream')
+  expect(await passed.text()).toStartWith('data: 10')
+
+  Reflect.deleteProperty(globalThis, 'progressStopped')
+
+  await stop()
+})
+
 test('a page calls an action as the same user, and its hooks run too', async () => {
   const { ask, stop } = await start({
     'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/total', 'account/total')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana") }',
     'app/actions/account/total.ts': 'import { z } from "zod"\nexport const schema = z.object({ month: z.string().length(7) })\nexport default ({ user, input }) => ({ of: user.id, month: input.month })',
-    'app/views/index.tsx': 'export const load = async ({ http, url, query }) => ({ result: await http.post("/account/total", { body: { month: query.get("m") } }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
+    'app/views/index.tsx': 'export const load = async ({ http, url, query }) => { const { ok, status, data, errors } = await http.post("/account/total", { body: { month: query.get("m") } }); return { result: ok ? { ok, data } : { ok, status, errors }, url } }\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
   })
 
   const user = cookieOf(await ask('/in', { method: 'POST' }))

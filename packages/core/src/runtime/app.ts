@@ -7,6 +7,7 @@ import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp } from '@tsugo/core/runtime/http'
+import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
@@ -72,7 +73,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       }
 
       // An action on the server can call each action, so the address decides, and not the host.
-      return apps[areaOf(path, subdomains)]!.fetch(new Request(new URL(path, request.url), { ...init, headers }))
+      const next = new Request(new URL(path, request.url), { ...init, headers })
+
+      return stoppable(() => apps[areaOf(path, subdomains)]!.fetch(next), next.signal)
     })
 
   /** Makes the context, and saves the session after the answer. */

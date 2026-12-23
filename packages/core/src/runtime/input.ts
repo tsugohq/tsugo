@@ -43,15 +43,20 @@ export async function readInput(schema: Schema, request: Request): Promise<{ val
 
   if (!result.issues) return { value: result.value }
 
+  return new Invalid(errorsOf(result.issues))
+}
+
+/** The messages of a schema, by field. */
+export function errorsOf(issues: ReadonlyArray<Issue>): Errors {
   const errors = new Map<string, string[]>()
 
-  for (const { message, path = [] } of result.issues) {
+  for (const { message, path = [] } of issues) {
     const field = path.map(part => String(typeof part === 'object' ? part.key : part)).join('.') || 'input'
 
     errors.set(field, [...(errors.get(field) ?? []), message])
   }
 
-  return new Invalid(Object.fromEntries(errors))
+  return Object.fromEntries(errors)
 }
 
 /** "isText" is true for a form or a query, where a number is text. */

@@ -14,6 +14,8 @@ type Options = { params?: object; query?: unknown; body?: unknown; headers?: obj
 
 const { get, post, put, patch, del } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'del', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
 
+const headersOf = (index: number) => Object.fromEntries(new Headers(sent[index]!.init.headers))
+
 beforeEach(() => {
   sent = []
   answer = Response.json({ id: 1 })
@@ -32,9 +34,10 @@ afterEach(() => {
 })
 
 test('sends JSON, and gives the data', async () => {
-  expect(await post('/contact', { body: { email: 'a@b.com' } })).toEqual({ ok: true, data: { id: 1 } })
+  expect(await post('/contact', { body: { email: 'a@b.com' } })).toMatchObject({ ok: true, data: { id: 1 } })
   expect(sent[0]!.path).toBe('/contact')
-  expect(sent[0]!.init).toMatchObject({ method: 'POST', body: '{"email":"a@b.com"}', headers: { 'content-type': 'application/json' } })
+  expect(sent[0]!.init).toMatchObject({ method: 'POST', body: '{"email":"a@b.com"}' })
+  expect(headersOf(0)).toEqual({ 'accept': 'application/json', 'content-type': 'application/json' })
 })
 
 test('puts the parameters in the path, and the input of a GET in the query', async () => {
@@ -61,7 +64,7 @@ test('each function has its method, and accepts a query and headers', async () =
   await del('/a')
 
   expect(sent.map(({ init }) => init.method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
-  expect(sent[0]!.init.headers).toEqual({ 'x-a': '1', 'accept': 'application/json' })
+  expect(headersOf(0)).toEqual({ 'x-a': '1', 'accept': 'text/html' })
   expect(sent[1]).toMatchObject({ path: '/a?cache=1', init: { body: '{"b":2}' } })
 })
 
@@ -71,21 +74,21 @@ test('sends a form as it is, so that files work', async () => {
   await post('/upload', { body: form })
 
   expect(sent[0]!.init.body).toBe(form)
-  expect(sent[0]!.init.headers).toEqual({ accept: 'application/json' })
+  expect(headersOf(0)).toEqual({ accept: 'application/json' })
 })
 
 test('gives the errors, also without JSON or a connection', async () => {
   answer = Response.json({ ok: false, errors: { email: ['is in use'] } }, { status: 422 })
 
-  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 422, errors: { email: ['is in use'] } })
+  expect(await post('/contact', { body: {} })).toMatchObject({ ok: false, status: 422, errors: { email: ['is in use'] } })
 
   answer = new Response('<h1>Bad gateway</h1>', { status: 502 })
 
-  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 502, errors: {} })
+  expect(await post('/contact', { body: {} })).toMatchObject({ ok: false, status: 502, errors: {} })
 
   answer = new Error('no connection')
 
-  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 0, errors: {} })
+  expect(await post('/contact', { body: {} })).toMatchObject({ ok: false, status: 0, errors: {} })
 })
 
 test('follows a redirect of the action', async () => {
@@ -97,7 +100,7 @@ test('follows a redirect of the action', async () => {
 
   Object.defineProperties(answer, { redirected: { value: true }, url: { value: 'https://a.com/thanks' } })
 
-  expect(await post('/contact', { body: {} })).toEqual({ ok: true, data: undefined })
+  expect(await post('/contact', { body: {} })).toMatchObject({ ok: true, data: undefined })
   expect(assign).toHaveBeenCalledWith('https://a.com/thanks')
 
   Reflect.deleteProperty(globalThis, 'location')

@@ -1,19 +1,15 @@
 import { createHttp } from '@tsugo/core/runtime/http'
 
 export type { Result } from '@tsugo/core/runtime/http'
+export type { SseEvent } from '@tsugo/core/runtime/sse'
 
-/** Sends a request to an action of the app from an island: http.post('/contact', { body: { email } }). */
+/** Sends a request from an island, to an action of the app or to another server: http.post('/contact', { body: { email } }). */
 export const http = createHttp(async (path, init) => {
-  try {
-    const response = await fetch(path, init)
+  const response = await fetch(path, init)
 
-    if (!response.redirected) return response
+  if (!response.redirected || init.redirect) return response
 
-    location.assign(response.url)
+  location.assign(response.url)
 
-    return new Response(null, { status: 204 })
-  } catch {
-    // There is no connection. A Response cannot have the status 0, but this one can.
-    return Response.error()
-  }
+  return new Response(null, { status: 204 })
 })

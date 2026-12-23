@@ -12,7 +12,11 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
-- A request to another action can have its own `headers`, and a request that is not GET can have a `query`.
+- `http` also sends requests to other servers: `http.get('https://…', { schema })`. The cookie and the token of the user do not go there.
+- `as` reads the answer as `json`, `text`, `blob`, `response`, `streaming` or `sse`.
+- `headers`, `timeout`, `signal`, `retry`, `compress` and the other options of `fetch` (`init`).
+- The result also has `status` and `headers`, and a failure has `reason` and `data`.
+- A server keeps an SSE open. Another answer can wait 60 seconds without data, and not 10.
 - `fullUrl` in the context: the public address of the request, with its path and its query. A Go action can ask for it too.
 
 ## 0.6.0 (2026-12-23)

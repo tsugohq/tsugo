@@ -27,6 +27,9 @@ export type ServerInput = {
 const MAX_BODY = 10 * 1024 * 1024
 const PUBLIC_PATH = '/_tsugo/'
 
+/** Seconds without data. The 10 of Bun would stop an action that waits for another server. */
+const IDLE = 60
+
 const SAFE_HEADERS = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -85,10 +88,14 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
     port: Number(env.PORT ?? 3000),
     hostname: env.HOST ?? '0.0.0.0',
     maxRequestBodySize: MAX_BODY,
+    idleTimeout: IDLE,
 
-    async fetch(request) {
+    async fetch(request, server) {
       const start = performance.now()
       const response = await fetch(request)
+
+      // The events of an SSE can come hours apart.
+      if (response.headers.get('content-type')?.startsWith('text/event-stream')) server.timeout(request, 0)
 
       // Only the path: the rest of an address can have a token.
       console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)
