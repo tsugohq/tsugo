@@ -2,7 +2,7 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
-## 0.7.0 (not released yet)
+## 0.7.0 (2026-12-23)
 
 ### Breaking changes
 
