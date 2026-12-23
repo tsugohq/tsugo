@@ -102,7 +102,7 @@ test.concurrent.each(refused)('the types stop: %s', async (_, files, message) =>
 
 test('the executable answers, hides its folder, and stops when it is asked', async () => {
   const root = await makeApp({ ...base, 'public/a.txt': 'public', 'app/views/index.tsx': 'import Save from "@/save.client"\nexport default () => <Save />' })
-  const tsugo = join(import.meta.dir, '../../cli/src/main.ts')
+  const tsugo = join(import.meta.dir, '../../cli/bin/tsugo.mjs')
   const build = Bun.spawn([process.execPath, tsugo, 'build'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
 
   expect([await build.exited, await new Response(build.stderr).text()]).toEqual([0, ''])

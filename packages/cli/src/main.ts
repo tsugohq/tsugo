@@ -1,11 +1,28 @@
-#!/usr/bin/env bun
-import { main } from '@tsugo/core/cli/main'
-import { TsugoError } from '@tsugo/core/errors'
+import { isMistake, Mistake } from '@tsugo/cli/mistake'
+import { runNew } from '@tsugo/cli/new'
 
-try {
-  await main(process.argv.slice(2), process.cwd(), import.meta.path)
-} catch (error) {
-  console.error(error instanceof TsugoError ? `\n✗ ${error.message}\n` : error)
+/** Runs one command. "script" is the file that starts it, for a second process. */
+export async function run(args: string[], cwd: string, script: string): Promise<void> {
+  try {
+    if (args[0] === 'new') return await runNew(args.slice(1), cwd)
 
-  process.exit(1)
+    const { main } = await loadCore()
+
+    await main(args, cwd, script)
+  } catch (error) {
+    console.error(isMistake(error) ? `\n✗ ${error.message}\n` : error)
+
+    process.exit(1)
+  }
+}
+
+/** Only "new" works outside an app. The other commands use the @tsugo/core of the app. */
+async function loadCore() {
+  try {
+    Bun.resolveSync('@tsugo/core/cli/main', import.meta.dir)
+  } catch {
+    throw new Mistake('This folder has no @tsugo/core. To make an app: tsugo new my-app')
+  }
+
+  return import('@tsugo/core/cli/main')
 }

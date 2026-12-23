@@ -1,0 +1,84 @@
+/* part: all the pages */
+:root {
+  color-scheme: light dark;
+  --text: light-dark(#16130f, #f7f5f2);
+  --quiet: light-dark(#635c54, #a8a19a);
+  --line: light-dark(#d8d3cc, #3a3632);
+  --page: light-dark(#ffffff, #0e0d0c);
+}
+
+body {
+  margin: 0;
+  font: 1.0625rem/1.6 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--page);
+}
+
+/* part: the first page. Delete it with the page */
+.hello {
+  display: grid;
+  gap: 1.25rem;
+  place-content: center;
+  justify-items: center;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.hello h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 10vw, 4.5rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+
+.hello p {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--quiet);
+  text-wrap: balance;
+}
+
+.hello code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.92em;
+  color: var(--text);
+}
+
+.hello a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+
+.hello form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.hello input,
+.hello button {
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+}
+
+.hello input {
+  color: inherit;
+  background: transparent;
+}
+
+.hello button {
+  font-weight: 600;
+  color: var(--page);
+  background: var(--text);
+  border-color: transparent;
+  cursor: pointer;
+}

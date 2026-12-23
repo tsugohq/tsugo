@@ -11,7 +11,7 @@ test('the console has the deps, reads the app again, and stops the deps', async 
     'app/deps/store.ts': 'export default { start: async () => ({ size: 41 }), stop: () => console.log("stopped") }',
   })
 
-  const child = Bun.spawn([process.execPath, join(import.meta.dir, '../../cli/src/main.ts'), 'console'], { cwd: root, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
+  const child = Bun.spawn([process.execPath, join(import.meta.dir, '../../cli/bin/tsugo.mjs'), 'console'], { cwd: root, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
 
   child.stdin.write('store.size + 1\nawait Promise.resolve(store.size + 2)\n.reload\nstore.size + 3\n.exit\n')
   child.stdin.end()

@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/cli",
   "version": "0.0.0",
-  "description": "The command of tsugo: tsugo dev, build, start, routes and console.",
+  "description": "The command of tsugo: tsugo new, dev, build, start, routes and console.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,23 +10,40 @@
   },
   "type": "module",
   "files": [
-    "src"
+    "bin",
+    "src",
+    "template"
   ],
   "engines": {
     "bun": ">=1.4.5"
   },
   "bin": {
-    "tsugo": "./src/main.ts"
+    "tsugo": "./bin/tsugo.mjs"
   },
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "preferUnplugged": true,
   "scripts": {
+    "test": "bun test --timeout=60000",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
     "@tsugo/core": "workspace:*",
+    "@tsugo/docs": "workspace:*",
+    "@tsugo/tailwind": "workspace:*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "7.1.2",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@tsugo/core": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@tsugo/core": {
+      "optional": true
+    }
   }
 }

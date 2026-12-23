@@ -16,6 +16,14 @@ export default function HomePage() {
 
 This file is `app/views/index.tsx`, and it answers `/`.
 
+## Start
+
+```sh
+pnpm dlx @tsugo/cli new my-app
+```
+
+`npx`, `yarn dlx` and `bunx` work too. You need [Bun](https://bun.sh) 1.4.5 or later.
+
 ## Plugins
 
 An app installs only the plugins that it uses, and imports them in `tsugo.config.ts`.

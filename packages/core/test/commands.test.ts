@@ -16,7 +16,7 @@ import { defineConfig, env } from '@tsugo/core/index'
 import { type Files, makeApp, page, removeApps, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 
 /** The commands run in this process, so that the coverage tool sees them. cli.test.ts uses real processes. */
-const script = join(import.meta.dir, '../../cli/src/main.ts')
+const script = join(import.meta.dir, '../../cli/bin/tsugo.mjs')
 const environment = { ...process.env }
 const signals = ['SIGTERM', 'SIGINT', 'SIGHUP'] as const
 

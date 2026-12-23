@@ -3,19 +3,10 @@
 A web framework where a file is a route. It makes static sites, and apps with a server.
 
 ```sh
-pnpm add @tsugo/core react react-dom
-pnpm add -D @tsugo/cli
+pnpm dlx @tsugo/cli new my-app
 ```
 
-`tsugo.config.ts`:
-
-```ts
-import { defineConfig } from '@tsugo/core'
-
-export default defineConfig({ name: 'My site', url: 'https://example.com' })
-```
-
-`app/views/index.tsx`:
+`npx`, `yarn dlx` and `bunx` work too. The first page is `app/views/index.tsx`:
 
 ```tsx
 export default function HomePage() {
@@ -23,6 +14,6 @@ export default function HomePage() {
 }
 ```
 
-Then run `pnpm tsugo dev`. You need [Bun](https://bun.sh) 1.4.5 or later.
+You need [Bun](https://bun.sh) 1.4.5 or later. The documentation is at https://tsugo.dev/docs.
 
 This is an early version. The names can change before 1.0.

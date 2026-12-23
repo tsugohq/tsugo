@@ -5,7 +5,7 @@ import { makeApp, page, read, removeApps } from '@test/app'
 
 afterAll(removeApps)
 
-const main = join(import.meta.dir, '../../cli/src/main.ts')
+const main = join(import.meta.dir, '../../cli/bin/tsugo.mjs')
 
 const tsugo = (cwd: string, ...args: string[]) => run(cwd, args)
 

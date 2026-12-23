@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["bun", "@tsugo/core/types"] },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

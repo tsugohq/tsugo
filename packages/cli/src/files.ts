@@ -1,0 +1,131 @@
+import { join } from 'node:path'
+
+import { Glob } from 'bun'
+
+import type { Manager } from '@tsugo/cli/manager'
+import { pick } from '@tsugo/cli/versions'
+
+export type Options = { server: boolean; go: boolean; tailwind: boolean; docs: boolean; manager: Manager }
+
+const TEMPLATE = join(import.meta.dir, '../template')
+const PLACEHOLDER = 'my-app'
+
+/** npm does not put a .gitignore in a package, so these files have no dot in the template. */
+const HIDDEN = ['gitignore', 'dockerignore']
+
+/** All the files of a new app: name and text. */
+export async function filesOf(name: string, options: Options): Promise<Record<string, string>> {
+  const { server, go, tailwind, docs, manager } = options
+  const example = go ? ['go'] : server ? ['server'] : []
+
+  // A later folder replaces the files of an earlier one.
+  const files = Object.assign({}, ...(await Promise.all(['base', ...example, ...(docs ? ['docs'] : [])].map(readFolder)))) as Record<string, string>
+
+  if (tailwind) files['app/site.css'] = `@import 'tailwindcss';\n\n${files['app/site.css']}`
+
+  if (docs) files['app/views/index.tsx'] = files['app/views/index.tsx']!.replace('https://tsugo.dev/docs', '/docs')
+
+  if (server) Object.assign(files, { 'Dockerfile': dockerfile(options), '.dockerignore': 'node_modules\n.tsugo\nout\n.env*\n.git\n' })
+
+  // Yarn 2 and later make no node_modules without .yarnrc.yml, and Bun finds the packages there.
+  // The empty lockfile tells Yarn that the app is not a part of a project above it.
+  if (isNewYarn(manager)) {
+    Object.assign(files, { '.yarnrc.yml': 'nodeLinker: node-modules\n', 'yarn.lock': '' })
+
+    for (const path of ['.gitignore', '.dockerignore']) if (files[path]) files[path] += '.yarn/\n'
+  }
+
+  for (const [path, text] of Object.entries(files)) {
+    files[path] = text.replaceAll(PLACEHOLDER, name).replaceAll('RUN_DEV', manager.run('dev')).replaceAll('RUN_BUILD', manager.run('build')).replaceAll('RUN_START', manager.run('start'))
+  }
+
+  return { ...files, 'package.json': `${JSON.stringify(await packageOf(name, options), null, 2)}\n`, 'tsugo.config.ts': configOf(name, options) }
+}
+
+/** Yarn 1 works as npm does. */
+const isNewYarn = ({ name, version }: Manager) => name === 'yarn' && !version.startsWith('1.')
+
+async function readFolder(folder: string) {
+  const names = [...new Glob('**/*').scanSync({ cwd: join(TEMPLATE, folder), dot: true })].filter(name => !name.endsWith('.DS_Store'))
+  const files = await Promise.all(names.map(async name => [HIDDEN.includes(name) ? `.${name}` : name, await Bun.file(join(TEMPLATE, folder, name)).text()] as const))
+
+  return Object.fromEntries(files)
+}
+
+/** All the packages of tsugo have the same version. */
+async function packageOf(name: string, { server, go, tailwind, docs, manager }: Options) {
+  const { version } = await Bun.file(join(import.meta.dir, '../package.json')).json()
+
+  return {
+    name,
+    private: true,
+    type: 'module',
+
+    // Yarn 1 and Yarn 4 are very different, so the app says which one it uses.
+    ...(manager.name === 'yarn' ? { packageManager: `yarn@${manager.version}` } : {}),
+
+    scripts: { dev: 'tsugo dev', build: 'tsugo build', start: 'tsugo start', ...(server ? { console: 'tsugo console' } : {}) },
+
+    dependencies: {
+      '@tsugo/core': version,
+      ...(docs ? { '@tsugo/docs': version } : {}),
+      ...pick('react', 'react-dom', ...(server && !go ? (['zod'] as const) : [])),
+    },
+
+    devDependencies: {
+      '@tsugo/cli': version,
+      ...(tailwind ? { '@tsugo/tailwind': version } : {}),
+      ...pick('@types/react', '@types/react-dom', ...(tailwind ? (['tailwindcss'] as const) : []), 'typescript'),
+    },
+  }
+}
+
+function configOf(name: string, { server, tailwind, docs }: Options): string {
+  const plugins = [tailwind && 'tailwind()', docs && `docs({ brand: { name: '${name}' } })`].filter(Boolean)
+
+  return [
+    `import { defineConfig } from '@tsugo/core'`,
+    docs && `import { docs } from '@tsugo/docs'`,
+    tailwind && `import { tailwind } from '@tsugo/tailwind'`,
+    '',
+    'export default defineConfig({',
+    `  name: '${name}',`,
+    server ? `  url: process.env.APP_URL ?? 'http://localhost:3000',` : `  url: 'https://example.com',`,
+    `  output: '${server ? 'server' : 'static'}',`,
+    plugins.length > 0 && `  plugins: [${plugins.join(', ')}],`,
+    '})',
+    '',
+  ]
+    .filter(line => line !== false)
+    .join('\n')
+}
+
+function dockerfile({ go, manager }: Options): string {
+  const install = {
+    pnpm: `RUN npm install --global pnpm@${manager.version}\n\nWORKDIR /app\nCOPY . .\nRUN pnpm install --frozen-lockfile`,
+    npm: 'WORKDIR /app\nCOPY . .\nRUN npm ci',
+    yarn: `RUN npm install --global --force corepack && corepack enable\n\nWORKDIR /app\nCOPY . .\nRUN yarn install ${isNewYarn(manager) ? '--immutable' : '--frozen-lockfile'}`,
+    bun: 'WORKDIR /app\nCOPY . .\nRUN bun install --frozen-lockfile',
+  }
+
+  const blocks = [
+    go && 'FROM golang:1.27 AS go',
+    `FROM oven/bun:${Bun.version}-slim AS bun`,
+    'FROM node:24-slim AS build',
+    'COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun',
+    go &&
+      [
+        '# Go downloads its modules over HTTPS, and this image has no certificates.',
+        'COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/',
+        'COPY --from=go /usr/local/go /usr/local/go',
+        'ENV PATH=$PATH:/usr/local/go/bin',
+      ].join('\n'),
+    install[manager.name],
+    `# The public address: docker build --build-arg APP_URL=https://example.com .\nARG APP_URL\nRUN ${manager.run('build')}`,
+    'FROM gcr.io/distroless/cc-debian12:nonroot',
+    'WORKDIR /app\nCOPY --from=build /app/out ./',
+    '# It needs SESSION_SECRET, with 32 characters or more.\nEXPOSE 3000\nCMD ["./server"]',
+  ]
+
+  return `${blocks.filter(Boolean).join('\n\n')}\n`
+}

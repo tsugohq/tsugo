@@ -6,6 +6,7 @@ import { TsugoError } from '@tsugo/core/errors'
 
 const HELP = `Usage: tsugo <command>
 
+  new       Make an app: tsugo new my-app
   dev       Work on the site, with reload (--port 3000)
   build     Make out/: files for a static site, or one executable (--target linux-x64)
   start     Run what the build made (--port 3000)

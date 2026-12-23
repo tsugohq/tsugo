@@ -23,7 +23,7 @@ does not give features for one use case.
 
 - tsugo has no code, package or documentation for one product. A product makes its own package, in its
   own repository, with the public names of `tsugo`.
-- No code generators.
+- No code generators for the parts of an app, such as models or pages. `tsugo new` makes only the first files.
 - No UI design system.
 - No React Server Components and no incremental static regeneration.
 - No Go in a static project.
@@ -263,7 +263,9 @@ Rules:
 9. The tests cover 90% or more of the lines and functions of each package. `pnpm check` stops below
    that, and a file that no test loads counts as 0%.
 
-The CLI is in TypeScript and runs on Bun. Each project installs its own version.
+The CLI is in TypeScript and runs on Bun. Each project installs its own version. `tsugo new` also works
+outside a project: `pnpm dlx @tsugo/cli new my-app`. Its files are in `packages/cli/template`, and Yarn 2 and
+later need `bin/tsugo.mjs`, because they start each command with Node.
 
 ## 6. Libraries
 
