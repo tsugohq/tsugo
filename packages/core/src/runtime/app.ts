@@ -28,14 +28,17 @@ export type AppParts = {
 
   /** Makes the answer for an error that nobody expected. */
   onError: (error: unknown, request: Request) => Response | Promise<Response>
+
+  /** Dev shows this text to the developer. */
+  onHint?: (text: string) => void
 }
 
 export type App = { fetch: (request: Request) => Promise<Response> }
 
-type Handler = (ctx: Record<string, unknown> & { request: Request; session: Session }) => Promise<Response>
+type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session }) => Promise<Response>
 
 /** Connects the routes to a function that changes a Request into a Response. */
-export function createApp({ routes, settings, assets, deps, url, sessions, onError }: AppParts): App {
+export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
   const { views, actions, notFound, offline, content } = routes
   const app = new Hono()
   const urlOf = (request: Request) => url ?? new URL(request.url).origin
@@ -57,7 +60,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
-    const response = await handler({ ...deps, request, params, settings, session, url: urlOf(request), call: callFor(request) })
+    const response = await handler({ ...deps, request, params, query: new URL(request.url).searchParams, settings, session, url: urlOf(request), call: callFor(request) })
 
     return sessions ? sessions.save(session, response) : response
   }
@@ -84,7 +87,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
-      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx))
+      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx, onHint))
 
       return backToForm(request, response, ctx.session)
     })

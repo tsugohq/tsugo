@@ -3,12 +3,15 @@ import { renderToReadableStream } from 'react-dom/server'
 
 import { PwaTags } from '@tsugo/core/pwa/tags'
 import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
+import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
 
 type Options = { assets: Assets; status?: number }
 
+type Ctx = { request: Request; params: Record<string, string> }
+
 /** Loads the data of the layouts and of the page in parallel, then renders the HTML. */
-export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: object, options: Options): Promise<Response> {
+export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ctx, options: Options): Promise<Response> {
   const { assets, status = 200 } = options
   const parts = [...route.layouts, route.view]
   const data = await Promise.all(parts.map(part => part.load?.(ctx)))
@@ -25,7 +28,10 @@ export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: ob
     return <Layout {...props(data[i])}>{children}</Layout>
   }, page)
 
-  return new Response(await toHtml(<WithAssets assets={assets}>{tree}</WithAssets>), {
+  const { pathname, search } = new URL(ctx.request.url)
+  const place: Place = { params: ctx.params, address: pathname + search }
+
+  return new Response(await toHtml(<PlaceContext value={place}><WithAssets assets={assets}>{tree}</WithAssets></PlaceContext>), {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })

@@ -1,13 +1,15 @@
-import { type ComponentType, createElement } from 'react'
+import type { ComponentType } from 'react'
 import { hydrateRoot } from 'react-dom/client'
+
+import { elementOf } from '@tsugo/core/client/element'
 
 /** Starts all the islands with this name that are on the page. */
 export function hydrate(name: string, Component: ComponentType<object>) {
   const start = () => {
     for (const element of document.querySelectorAll<HTMLElement>('tsugo-island')) {
-      const { name: found, id, props } = element.dataset
+      const { name: found, id } = element.dataset
 
-      if (found === name) hydrateRoot(element, createElement(Component, JSON.parse(props!)), { identifierPrefix: id })
+      if (found === name) hydrateRoot(element, elementOf(element, Component), { identifierPrefix: id })
     }
   }
 

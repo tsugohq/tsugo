@@ -127,3 +127,26 @@ const refused: Array<[string, Files, string]> = [
 test.each(refused)('the build stops: %s', async (_, wrong, message) => {
   await expect(build(await makeApp(wrong))).rejects.toThrow(message)
 })
+
+test('the server gives the parameters to the islands, and the address only to an island that reads it', async () => {
+  const root = await makeApp({
+    'app/views/orders/[id].tsx': `
+      import { useParams } from '@tsugo/core/location'
+      import Plain from '../../plain.client'
+      import Where from '../../where.client'
+      export const paths = () => [{ id: '42' }]
+      export default () => <><h1>{useParams().id}</h1><Plain /><Where /></>
+    `,
+    'app/plain.client.tsx': 'export default () => <i>plain</i>',
+    'app/where.client.tsx': 'import { useLocation, useParams } from "@tsugo/core/location"\nexport default () => <b>{useLocation().pathname + " " + useParams().id}</b>',
+  })
+
+  await build(root)
+
+  const html = await read(root, 'out/orders/42.html')
+
+  expect(html).toContain('<h1>42</h1>')
+  expect(html).toContain('<b>/orders/42 42</b>')
+  expect(html.match(/data-params="{&quot;id&quot;:&quot;42&quot;}"/g)).toHaveLength(2)
+  expect(html.match(/data-address="\/orders\/42"/g)).toHaveLength(1)
+})

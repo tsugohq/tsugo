@@ -436,9 +436,27 @@ test('finds the functions of a Go file', () => {
 
   expect(names('app/actions/sign-in.go', 'func SignIn(c')).toEqual(['SignIn'])
   expect(names('app/actions/id_.go', 'func GetId(c\nfunc Id(c\nfunc (x X) PutId(c\n/*\nfunc PatchId(c\n*/\nvar a = `\nfunc DeleteId(`')).toEqual(['GetId', 'Id'])
-  expect(() => readGo('app/actions/a.go', 'func B()')).toThrow('must have the function A, for POST, or a function such as GetA')
+  expect(() => readGo('app/actions/a.go', 'func B()')).toThrow('must have the function A')
   expect(() => readGo('app/actions/a.go', `${sdk}//tsugo:origin some\nfunc A()`)).toThrow('can only be "any"')
   expect(goPath('orders/id_/item_.go')).toBe('orders/[id]/[item].go')
   expect(() => goPath('orders/[id].go')).toThrow('Write id_')
   expect(typeText({ kind: 'unknown', nullable: true })).toBe('(unknown | null)')
+})
+
+test('a comment above the function sets its method', () => {
+  const sdk = 'import "go.tsugo.dev/sdk"\n'
+  const methods = (source: string) => readGo('app/actions/report.go', sdk + source).functions.map(({ method, name }) => `${method} ${name}`)
+
+  expect(methods('func Report(c')).toEqual(['POST Report'])
+  expect(methods('//tsugo:method GET\nfunc Report(c')).toEqual(['GET Report'])
+  expect(methods('// Report counts.\n//\n//tsugo:method PUT, PATCH\n//nolint\nfunc Report(c')).toEqual(['PUT Report', 'PATCH Report'])
+  expect(methods('//tsugo:method GET\nfunc Report(c\nfunc DeleteReport(c')).toEqual(['GET Report', 'DELETE DeleteReport'])
+  expect(methods('/*\n//tsugo:method GET\n*/\nfunc Report(c')).toEqual(['POST Report'])
+
+  expect(() => methods('//tsugo:method get\nfunc Report(c')).toThrow('for example: //tsugo:method GET')
+  expect(() => methods('//tsugo:method\nfunc Report(c')).toThrow('for example: //tsugo:method GET')
+  expect(() => methods('//tsugo:method GET\n\nfunc Report(c')).toThrow('directly above func Report')
+  expect(() => methods('//tsugo:method GET\nfunc GetReport(c\nfunc Report(c')).toThrow('directly above func Report')
+  expect(() => methods('//tsugo:method GET\n//tsugo:method PUT\nfunc Report(c')).toThrow('one time in the file')
+  expect(() => methods('//tsugo:method GET\nfunc Report(c\nfunc GetReport(c')).toThrow('two functions for GET')
 })

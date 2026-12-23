@@ -18,8 +18,10 @@ export async function runDev(root: string, value: string): Promise<() => Promise
   }
 }
 
-export function print({ file, ms, error }: DevEvent) {
+export function print({ file, ms, error, hint }: DevEvent) {
   if (error) return console.error(error instanceof TsugoError ? `\n✗ ${error.message}\n` : error)
+
+  if (hint) return console.warn(`! ${hint}`)
 
   if (file) console.log(`↻ ${file} (${Math.round(ms)} ms)`)
 }

@@ -236,3 +236,29 @@ test('an app with a server: actions, session, deps, and a new version after a ch
   expect(log.length).toBeGreaterThanOrEqual(6)
   expect(log).toEqual(log.map((_, i) => (i % 2 ? 'stop' : 'start')))
 })
+
+test('gives each hint one time, until the next change', async () => {
+  const raw = 'export default ({ month }) => ({ month })'
+  const { dev, events, change } = await start({ 'tsugo.config.ts': SERVER, 'app/views/index.tsx': page('one'), 'app/actions/raw.ts': raw, 'app/actions/good.ts': 'export default ({ request }) => request.json()' })
+
+  const post = (path: string, body?: string) => dev.fetch(new Request(`http://localhost:3000${path}`, { method: 'POST', body, headers: { 'content-type': 'application/json' } }))
+  const hints = () => events.flatMap(({ hint }) => hint ?? [])
+
+  expect(await (await post('/good', '{"month":1}')).json()).toEqual({ month: 1 })
+  expect(hints()).toEqual([])
+
+  await post('/raw')
+
+  expect(hints()).toEqual(['POST /raw asks for "month", and no hook gave it. If the browser sends it, it is in the input: input.month'])
+
+  await post('/raw', '{"month":1}')
+  await post('/raw', '{"month":1}')
+
+  expect(hints()).toHaveLength(2)
+  expect(hints()[1]).toContain('received data, and did not read it')
+
+  await change({ 'app/views/index.tsx': page('two') }, '/', 'two')
+  await post('/raw')
+
+  expect(hints()).toHaveLength(3)
+})

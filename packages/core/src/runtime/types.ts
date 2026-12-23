@@ -12,6 +12,9 @@ import type { Session } from '@tsugo/core/runtime/session'
 export type Context = {
   request: Request
   params: Record<string, string>
+
+  /** The part of the address after "?": query.get('month'). It is empty when a static site is built. */
+  query: URLSearchParams
   settings: Tsugo.Settings & Record<string, string>
   session: Session
 
@@ -38,7 +41,21 @@ export type Load<A extends Area = never> = Context & {
   errors: Errors
 } & FromArea<A>
 
-/** What an action receives: Action<typeof schema>, or Action<typeof schema, '/account'>. */
+/**
+ * What the function of an action receives. It is not the type of its answer.
+ * The data of the browser is in `input`, after the check of `schema`.
+ *
+ * @example
+ * export const schema = z.object({ month: z.string() })
+ *
+ * export default function send({ input }: Action<typeof schema>) {
+ *   return { total: 30, month: input.month }
+ * }
+ *
+ * @example
+ * // With what the hooks of /account return, for example `user`:
+ * export default function report({ input, user }: Action<typeof schema, '/account'>) {}
+ */
 export type Action<S extends Schema | undefined = undefined, A extends Area = never> = Context & { input: Input<S> } & FromArea<A>
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the build checks the real type, in .tsugo/check.ts

@@ -22,6 +22,7 @@
     ".": "./src/index.ts",
     "./types": "./types.d.ts",
     "./call": "./src/client/call.ts",
+    "./location": "./src/client/location.ts",
     "./content/page": "./src/content/page.tsx",
     "./pwa/offline_page": "./src/pwa/offline_page.tsx",
     "./pwa/tags": "./src/pwa/tags.tsx",

@@ -22,7 +22,7 @@ const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
 
 type State = { project: Project; app: App; stop: () => Promise<void> } | { error: unknown }
 
-export type DevEvent = { file?: string; ms: number; error?: unknown }
+export type DevEvent = { file?: string; ms: number; error?: unknown; hint?: string }
 
 /** A file of public/ keeps its address, so only a new page gets it. The config can change everything. */
 const isHot = (file: string) => /^(app|content)\b/.test(file)
@@ -32,7 +32,18 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   const browsers = new Set<ReadableStreamDefaultController<string>>()
   const hotClient = buildHotClient()
 
-  let current = load(root)
+  /** Each version of the app shows a hint one time. */
+  const open = () => {
+    const shown = new Set<string>()
+
+    return load(root, hint => {
+      if (!shown.has(hint)) report({ ms: 0, hint })
+
+      shown.add(hint)
+    })
+  }
+
+  let current = open()
   let changed: string | undefined
   let needsReload = false
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -69,7 +80,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
 
     if ('stop' in state) await state.stop().catch(error => report({ ms: 0, error }))
 
-    return load(root)
+    return open()
   }
 
   const stopWatching = watchFiles(root, file => {
@@ -145,7 +156,7 @@ function withoutWorker({ assets, extras, ...project }: Project): Project {
   }
 }
 
-async function load(root: string): Promise<State> {
+async function load(root: string, onHint: (text: string) => void): Promise<State> {
   try {
     const project = withoutWorker(await prepare(root, true))
 
@@ -154,7 +165,7 @@ async function load(root: string): Promise<State> {
     const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
-    const app = createApp({ routes, settings, assets, sessions, deps: values, onError: rethrow })
+    const app = createApp({ routes, settings, assets, sessions, deps: values, onError: rethrow, onHint })
 
     const close = async () => {
       await go?.bridge.close()

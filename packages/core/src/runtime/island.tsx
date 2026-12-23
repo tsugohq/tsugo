@@ -2,6 +2,7 @@ import { type ComponentType, createContext, createElement, useContext, useId } f
 import { renderToString } from 'react-dom/server'
 
 import { AssetsContext } from '@tsugo/core/runtime/assets'
+import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
 import { assertPlain } from '@tsugo/core/runtime/plain'
 
 const InsideIsland = createContext(false)
@@ -12,6 +13,7 @@ export function island(name: string, Component: ComponentType<object>) {
     const id = useId()
     const assets = useContext(AssetsContext)
     const nested = useContext(InsideIsland)
+    const { params, address } = useContext(PlaceContext)
 
     // The browser starts the outer island, and that one already contains this component.
     if (nested) return <Component {...props} />
@@ -22,8 +24,15 @@ export function island(name: string, Component: ComponentType<object>) {
 
     assertPlain(props, `<${name}>`)
 
+    const place: Place = { params, address }
+
+    const content = (
+      <InsideIsland value={true}>
+        <PlaceContext value={place}><Component {...props} /></PlaceContext>
+      </InsideIsland>
+    )
+
     // A separate render gives the same useId values that the browser makes.
-    const content = <InsideIsland value={true}><Component {...props} /></InsideIsland>
     const html = renderToString(content, { identifierPrefix: id })
 
     return (
@@ -36,6 +45,8 @@ export function island(name: string, Component: ComponentType<object>) {
           'data-name': name,
           'data-id': id,
           'data-props': JSON.stringify(props),
+          'data-params': Object.keys(params).length ? JSON.stringify(params) : undefined,
+          'data-address': place.isRead ? address : undefined,
           'dangerouslySetInnerHTML': { __html: html },
         })}
       </>

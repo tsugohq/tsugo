@@ -33,6 +33,7 @@ beforeEach(() => {
   restore = [
     spyOn(console, 'log').mockImplementation(keep),
     spyOn(console, 'error').mockImplementation(keep),
+    spyOn(console, 'warn').mockImplementation(keep),
     spyOn(process, 'exit').mockImplementation(((code?: number) => void exits.push(code)) as never),
   ]
 })
@@ -130,8 +131,9 @@ test('dev prints a mistake without a stack, and an unknown error with it', async
   print({ ms: 1, error: new TsugoError('a mistake') })
   print({ ms: 1, error: new Error('unknown') })
   print({ ms: 1 })
+  print({ ms: 0, hint: 'a hint' })
 
-  expect(lines).toEqual(['\n✗ a mistake\n', 'Error: unknown'])
+  expect(lines).toEqual(['\n✗ a mistake\n', 'Error: unknown', '! a hint'])
   await expect(runDev('/', 'x')).rejects.toThrow('not a valid port')
 })
 

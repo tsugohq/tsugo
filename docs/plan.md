@@ -425,7 +425,7 @@ end-to-end test uses a Go action with Postgres, and checks that the image has no
 
 - The Go module is in the npm package (`node_modules/@tsugo/core/go`), so the two sides have one version.
 - The Go program describes its own types, and the build changes them to TypeScript.
-- `GetReport` in `report.go` answers `GET`. `//tsugo:origin any` opens the action to other sites.
+- `//tsugo:method GET` above `func Report` in `report.go` sets the method. Without it, the method is `POST`. A file with different code for two methods can also have `GetReport`, `PutReport`, `PatchReport` and `DeleteReport`. `//tsugo:origin any` opens the action to other sites.
 - Not in Go: hooks, deps and files.
 
 Done when the five criteria of section 7 pass in the automatic tests.

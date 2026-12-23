@@ -1,6 +1,6 @@
-import { createElement } from 'react'
 import { hydrateRoot, type Root } from 'react-dom/client'
 
+import { elementOf } from '@tsugo/core/client/element'
 import type { Island } from '@tsugo/core/client/hot/state'
 
 type Started = { root: Root; props: string; Component: Island }
@@ -43,7 +43,7 @@ function mount() {
     // The same values in a new object would start the effects of the component again.
     if (old?.props === props && old?.Component === Component) continue
 
-    const view = createElement(Component, JSON.parse(props!))
+    const view = elementOf(element, Component)
     const root = old?.root ?? hydrateRoot(element, view, { identifierPrefix: id })
 
     if (old) root.render(view)

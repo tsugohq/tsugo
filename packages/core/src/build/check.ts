@@ -54,5 +54,17 @@ function explain(lines: string[], err: string, check: string): string {
   // In the check file, the line before each check is a comment with the file of the app.
   const named = lines.map(line => line.replace(/^\.tsugo\/check\.ts\((\d+),\d+\)/, (_, at: string) => comments[Number(at) - 2]!.slice(3)))
 
-  return `${title}\n  ${named.join('\n  ') || err}`
+  return `${title}\n  ${named.join('\n  ') || err}${hintOf(named)}`
+}
+
+/** The most frequent mistake: the function of an action reads the data of the browser from the context. */
+function hintOf(lines: string[]): string {
+  const text = lines.join('\n')
+  const [, missing] = /^app\/actions\/\S+\.tsx?: error TS2322[^]*?Property '(\w+)' is missing/m.exec(text) ?? []
+  const [, unknown] = /^app\/actions\/\S+: error TS2339: Property '(\w+)' does not exist on type 'Action[<']/m.exec(text) ?? []
+  const name = missing ?? unknown
+
+  if (!name || name === 'input') return ''
+
+  return `\n\nIf "${name}" comes from the browser, it is in "input", after a check with a schema:\n\n  export const schema = z.object({ ${name}: z.string() })\n\n  export default function name({ input }: Action<typeof schema>) {\n    return input.${name}\n  }`
 }

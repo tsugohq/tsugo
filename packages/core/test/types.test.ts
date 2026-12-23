@@ -93,6 +93,8 @@ const refused: Array<[string, Files, string]> = [
   ['the input is not the schema of the file', { 'app/actions/x.ts': 'import { z } from "zod"\nexport const schema = z.object({ a: z.string() })\nexport default ({ input }: { input: { a: number } }) => input' }, 'not assignable'],
   ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/account/save", { size: true })} />' }, 'save.client.tsx'],
   ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/acount/save", { size: "1" })} />' }, 'save.client.tsx'],
+  ['an action reads the input from the context', { 'app/actions/x.ts': 'export default ({ month }: { month: string }) => month' }, 'If "month" comes from the browser, it is in "input"'],
+  ['an action reads the input next to "input"', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ month }: Action) => month' }, 'return input.month'],
   ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],
 ]
 

@@ -1,9 +1,11 @@
 import { rmSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 
-import type { BuildArtifact, BuildConfig, BunPlugin } from 'bun'
+import type { BuildArtifact, BuildConfig, BuildOutput, BunPlugin } from 'bun'
 
+import { refuseBrowserCode } from '@tsugo/core/build/boundary'
 import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
+import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
 import type { Plugin } from '@tsugo/core/plugin'
@@ -23,20 +25,26 @@ export type Bundle = {
 
 export const PUBLIC_PATH = '/_tsugo/'
 
+/** The real code of an island. Its normal name gives only the element that the server renders. */
+const ORIGINAL = '?original'
+
 /** These stay outside the server bundle, so that there is only one copy of each. */
 const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', '@tsugo/core', '@tsugo/core/*']
 
 type Island = { name: string; file: string }
 
 /** Makes one bundle for the server, then one script for each island that the server bundle found. */
-export async function bundle(root: string, manifest: Manifest, plugins: Plugin[] = [], isDev = false): Promise<Bundle> {
+export async function bundle(root: string, manifest: Manifest, { plugins, output }: Pick<LoadedConfig, 'plugins' | 'output'>, isDev = false): Promise<Bundle> {
   // A build can run while dev works. Each one has its folder, because the first step deletes it.
   const work = join(root, isDev ? '.tsugo/dev' : '.tsugo/bundle')
 
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
-  const server = await buildServer(root, work, manifest, plugins, islands)
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands)
+
+  await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, isStatic: output === 'static' })
+
   // The bundler finds the islands in any order, and the names of the shared files depend on it.
   const sorted = [...islands.values()].sort((a, b) => a.name.localeCompare(b.name))
   const client = await buildClient(root, work, plugins, sorted, isDev)
@@ -70,7 +78,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
   ]
   const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(resolve(root, file))}`)
   const names = files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`)
-  const entry = join(work, 'server.ts')
+  const entry = entryIn(work)
 
   await Bun.write(entry, `${imports.join('\n')}\n\nexport const modules = {\n${names.join('\n')}\n}\n`)
 
@@ -80,6 +88,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     target: 'bun',
     external: EXTERNAL,
     sourcemap: 'inline',
+    metafile: true,
     plugins: [islandPlugin(root, islands), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
   })
 }
@@ -108,7 +117,7 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
     }),
   ])
 
-  const outputs = await run(root, {
+  const { outputs } = await run(root, {
     entrypoints: entries,
     outdir: join(work, 'client'),
     target: 'browser',
@@ -137,7 +146,6 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
 
 /** On the server, the default component of a .client.tsx file becomes an island. */
 function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
-  const ORIGINAL = '?original'
   const transpiler = new Bun.Transpiler({ loader: 'tsx' })
 
   return {
@@ -195,7 +203,7 @@ function contentPlugin(root: string): BunPlugin {
   }
 }
 
-async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> {
+async function run(root: string, config: BuildConfig): Promise<BuildOutput> {
   const result = await Bun.build({
     ...config,
     root,
@@ -205,7 +213,7 @@ async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> 
     throw: false,
   })
 
-  if (result.success) return result.outputs
+  if (result.success) return result
 
   const lines = result.logs.map(({ message, position }) => {
     // An error of a plugin has no position, and its message already names the file.
@@ -216,6 +224,8 @@ async function run(root: string, config: BuildConfig): Promise<BuildArtifact[]> 
 
   throw new TsugoError(`The app does not compile:\n${lines.join('\n')}`)
 }
+
+const entryIn = (work: string) => join(work, 'server.ts')
 
 const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...layouts, file]
 
