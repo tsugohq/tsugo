@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { statSync, symlinkSync } from 'node:fs'
+import { rmSync, statSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
@@ -382,20 +382,44 @@ test('an app without Go files does not need Go', async () => {
 
 const refused: Array<[string, Files, string]> = [
   ['the code does not compile', { 'app/actions/account/report.go': REPORT.replace('errors.New', 'errors.Now') }, 'app/actions/account/report.go:40:22: undefined: errors.Now'],
-  ['the function has another shape', { 'app/actions/x.go': 'package actions\n\nfunc X() {}\n' }, 'The Go code does not compile'],
+  ['the function has another shape', { 'app/actions/x.go': 'package actions\n\nimport _ "go.tsugo.dev/sdk"\n\nfunc X() {}\n' }, 'The Go code does not compile'],
   ['the hooks do not give a value', { 'app/actions/account/report.go': REPORT.replace('json:"user"', 'json:"person"') }, 'app/actions/account/report.go: error TS2322'],
   ['the hooks give another type', { 'app/actions/account/report.go': REPORT.replace('ID string', 'ID int') }, 'app/actions'],
   ['a setting does not exist', { 'app/actions/account/report.go': REPORT.replaceAll('json:"key"', 'json:"keey"') }, 'keey'],
   ['the page uses a value that Go does not send', { 'app/actions/account/report.go': REPORT.replace('json:"total"', 'json:"sum"') }, "Property 'total' does not exist"],
   ['a wrong rule', { 'app/actions/account/report.go': REPORT.replace('len=7', 'length=7') }, "The types of a Go action are not correct:\n  POST /account/report: Undefined validation function 'length'"],
-  ['no go.mod', { 'go.mod': 'module example.com/x\n' }, 'replace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go'],
-  ['an empty go.mod', { 'go.mod': '' }, 'module app'],
+  ['a go.mod without tsugo', { 'go.mod': 'module example.com/x\n' }, 'Run "tsugo dev" one time'],
+  ['a file without the import', { 'app/actions/x.go': 'package actions\n\nfunc X() {}\n' }, 'app/actions/x.go must have this import: import "go.tsugo.dev/sdk"'],
   ['two files for one address', { ...inTypeScript }, 'Two files have the address /account/report'],
   ['a static site', { 'tsugo.config.ts': SERVER.replace('server', 'static') }, 'app/actions/account/report.go needs'],
 ]
 
 test.each(refused)('the build stops: %s', async (_, files, message) => {
   await expect(build(await goApp({ ...inGo, ...files }))).rejects.toThrow(message)
+}, 180000)
+
+test.each([
+  ['makes go.mod', undefined, 'module example.com/app-'],
+  ['adds tsugo to go.mod', 'module example.com/mine\n\ngo 1.27\n', 'module example.com/mine\n'],
+])('dev %s, and the build then uses it', async (_, mod, name) => {
+  const root = await goApp(inGo)
+
+  rmSync(join(root, 'go.mod'))
+  rmSync(join(root, 'go.sum'))
+
+  if (mod) await writeFiles(root, { 'go.mod': mod })
+
+  const dev = await createDev(root, () => {})
+  const { status } = await dev.fetch(new Request('http://localhost/'))
+
+  await dev.close()
+  await build(root)
+
+  expect(status).toBe(200)
+  expect(await read(root, 'go.mod')).toStartWith(name)
+  expect(await read(root, 'go.mod')).toContain('\ngo 1.27\n')
+  expect(await exists(root, 'go.sum')).toBe(true)
+  expect(await exists(root, 'out/actions')).toBe(true)
 }, 180000)
 
 test('the build stops when Go is not installed', async () => {
@@ -407,12 +431,13 @@ test('the build stops when Go is not installed', async () => {
 })
 
 test('finds the functions of a Go file', () => {
-  const names = (file: string, source: string) => readGo(file, source).functions.map(({ name }) => name)
+  const sdk = 'import "go.tsugo.dev/sdk"\n'
+  const names = (file: string, source: string) => readGo(file, sdk + source).functions.map(({ name }) => name)
 
   expect(names('app/actions/sign-in.go', 'func SignIn(c')).toEqual(['SignIn'])
   expect(names('app/actions/id_.go', 'func GetId(c\nfunc Id(c\nfunc (x X) PutId(c\n/*\nfunc PatchId(c\n*/\nvar a = `\nfunc DeleteId(`')).toEqual(['GetId', 'Id'])
   expect(() => readGo('app/actions/a.go', 'func B()')).toThrow('must have the function A, for POST, or a function such as GetA')
-  expect(() => readGo('app/actions/a.go', '//tsugo:origin some\nfunc A()')).toThrow('can only be "any"')
+  expect(() => readGo('app/actions/a.go', `${sdk}//tsugo:origin some\nfunc A()`)).toThrow('can only be "any"')
   expect(goPath('orders/id_/item_.go')).toBe('orders/[id]/[item].go')
   expect(() => goPath('orders/[id].go')).toThrow('Write id_')
   expect(typeText({ kind: 'unknown', nullable: true })).toBe('(unknown | null)')

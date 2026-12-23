@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 
 import { Glob } from 'bun'
 
@@ -17,11 +17,17 @@ export type GoBuild = { binary: string; routes: GoRoute[] }
 
 type Kept = { hash: string; routes: GoRoute[] }
 
+/** The line of go.mod with a version. The line "replace" has the same name, but no version after it. */
+const REQUIRED = /^\s*(require\s+)?go\.tsugo\.dev\/sdk\s+v/m
+
 /** Compiles the Go actions, if there are some. Without a change in Go, it uses the last result. */
-export async function buildGo(root: string, { actions }: Manifest): Promise<GoBuild | null> {
+export async function buildGo(root: string, { actions }: Manifest, isDev = false): Promise<GoBuild | null> {
   const entries = actions.filter(({ go }) => go)
 
   if (!entries.length) return null
+
+  // A build only reads the files of the app, because it can run in CI.
+  if (isDev && !REQUIRED.test(await readMod(root))) await addModule(root)
 
   const folder = join(root, '.tsugo/go')
   const binary = join(folder, 'actions')
@@ -56,7 +62,7 @@ export function compileGo(root: string, binary: string, target?: string): Promis
 }
 
 async function compile(root: string, binary: string, flags: string[] = [], env: Record<string, string> = {}) {
-  if (!Bun.which('go')) throw new TsugoError('This app has Go actions, and Go is not installed: https://go.dev/dl')
+  needGo()
 
   // Without cgo, the program works in an image without a C library.
   const { err, code } = await run(['go', 'build', ...flags, '-o', binary, '.tsugo/go/main.go'], root, { CGO_ENABLED: '0', ...process.env, ...env })
@@ -71,22 +77,43 @@ async function run(command: string[], cwd: string, env: Record<string, string | 
   return { err, code }
 }
 
-async function moduleOf(root: string): Promise<string> {
+function needGo() {
+  if (!Bun.which('go')) throw new TsugoError('This app has Go actions, and Go is not installed: https://go.dev/dl')
+}
+
+async function readMod(root: string): Promise<string> {
   const file = Bun.file(join(root, 'go.mod'))
-  const text = (await file.exists()) ? await file.text() : ''
+
+  return (await file.exists()) ? file.text() : ''
+}
+
+/** Makes go.mod, or adds the Go module of tsugo to the one that the app has. The app keeps it in Git. */
+async function addModule(root: string) {
+  needGo()
+
+  const isNew = !existsSync(join(root, 'go.mod'))
+
+  const steps = [
+    // Without the second step, Go writes its exact version, and an image with an earlier one refuses the app.
+    ...(isNew ? [['mod', 'init', `example.com/${basename(root).replaceAll(/[^\w.-]/g, '-')}`], ['mod', 'edit', '-go=1.27']] : []),
+    ['mod', 'edit', `-require=${MODULE}@v0.0.0`, `-replace=${MODULE}=./${FOLDER}`],
+    ['mod', 'tidy'],
+  ]
+
+  for (const step of steps) {
+    const { err, code } = await run(['go', ...step], root)
+
+    if (code) throw new TsugoError(`"go ${step.join(' ')}" failed:\n  ${err.trim().replaceAll('\n', '\n  ')}`)
+  }
+}
+
+async function moduleOf(root: string): Promise<string> {
+  const text = await readMod(root)
   const name = /^module\s+"?([^\s"]+)/m.exec(text)?.[1]
 
-  if (name && text.includes(MODULE)) return name
+  if (name && REQUIRED.test(text)) return name
 
-  throw new TsugoError(`This app has Go actions. go.mod must have these lines, and then run "go mod tidy":
-
-  module ${name ?? 'app'}
-
-  go 1.27
-
-  require ${MODULE} v0.0.0
-
-  replace ${MODULE} => ./${FOLDER}`)
+  throw new TsugoError(`This app has Go actions, and its go.mod does not have ${MODULE}. Run "tsugo dev" one time: it writes go.mod and go.sum. Then put the two files in Git.`)
 }
 
 /** Each folder of actions is one normal Go package. */

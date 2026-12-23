@@ -30,7 +30,7 @@ export async function prepare(root: string, isDev = false): Promise<Project> {
   const config = await loadConfig(root)
   const manifest = scan(root, config.output)
 
-  const [bundled, built] = await Promise.all([bundle(root, manifest, config.plugins, isDev), buildGo(root, manifest)])
+  const [bundled, built] = await Promise.all([bundle(root, manifest, config.plugins, isDev), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
   const pwa = await buildPwa(root, config, bundled)
 

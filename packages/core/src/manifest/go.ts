@@ -16,6 +16,8 @@ export function readGo(file: string, source: string): GoSource {
 
   if (!functions.length) throw new TsugoError(`${file} must have the function ${own}, for POST, or a function such as Get${own}`)
 
+  if (!code.includes('"go.tsugo.dev/sdk"')) throw new TsugoError(`${file} must have this import: import "go.tsugo.dev/sdk"`)
+
   const origin = /^\/\/tsugo:origin (.*)$/m.exec(code)?.[1]
 
   if (origin !== undefined && origin !== 'any') throw new TsugoError(`${file}: "//tsugo:origin" can only be "any"`)
