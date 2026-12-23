@@ -171,6 +171,10 @@ export default routes(({ post, patch }) => {
 - A line replaces the address of the folder. One action can have more than one line.
 - `{ origin: 'any' }` lets a browser on another site call an action that is not `GET`.
 - `call('/report')` is `GET`, and the other methods are in the name: `call('POST /orders')`.
+- `resources('orders')` has `create`, `update` (PATCH) and `destroy`, because `index` and `show` are
+  usually pages: ask for them with `only`. `resource('profile')` is the same without `:id`.
+- `namespace('admin', () => { ... })` is before the address and the file, and `scope('/v1', ...)` only
+  before the address. The user closed the list here: no subdomain, constraints, redirect or `*path`.
 - The verbs are `get`, `post`, `put`, `patch` and `del`. JavaScript does not accept `delete` as a name.
 - Pages stay in folders, and they are always `GET`.
 
