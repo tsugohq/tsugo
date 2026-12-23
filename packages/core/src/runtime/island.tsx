@@ -7,7 +7,7 @@ import { assertPlain } from '@tsugo/core/runtime/plain'
 
 const InsideIsland = createContext(false)
 
-/** The build puts this around the component of each .client.tsx file, only on the server. */
+/** The build puts this around the component of each .client.tsx or .web.tsx file, only on the server. */
 export function island(name: string, Component: ComponentType<object>) {
   return function Island(props: object) {
     const id = useId()

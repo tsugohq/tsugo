@@ -8,6 +8,7 @@ import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
+import { ISLAND, SERVER } from '@tsugo/core/manifest/suffix'
 import type { Plugin } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
 
@@ -122,7 +123,7 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
     outdir: join(work, 'client'),
     target: 'browser',
     splitting: true,
-    plugins: plugins.flatMap(bundlerOf),
+    plugins: [serverOnlyPlugin(root), ...plugins.flatMap(bundlerOf)],
     minify: !isDev && process.env.NODE_ENV === 'production',
     reactFastRefresh: isDev,
     define: {
@@ -144,7 +145,7 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
   return { outputs, scripts }
 }
 
-/** On the server, the default component of a .client.tsx file becomes an island. */
+/** On the server, the default component of a .client.tsx or .web.tsx file becomes an island. */
 function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
   const transpiler = new Bun.Transpiler({ loader: 'tsx' })
 
@@ -159,7 +160,7 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
         contents: await Bun.file(path.slice(0, -ORIGINAL.length)).text(),
       }))
 
-      builder.onLoad({ filter: /\.client\.tsx$/ }, async ({ path }) => {
+      builder.onLoad({ filter: ISLAND }, async ({ path }) => {
         const file = relative(root, path)
         const source = await Bun.file(path).text()
         const { exports } = transpiler.scan(source)
@@ -175,7 +176,7 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
           throw new TsugoError(`${file} uses ${variable[0]}, but a browser has no environment variables. Send the value as a prop.`)
         }
 
-        const name = `${basename(path, '.client.tsx').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
+        const name = `${basename(path).replace(ISLAND, '').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
 
         islands.set(path, { name, file: path })
 
@@ -183,6 +184,30 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
           loader: 'js',
           contents: `import { island } from '@tsugo/core/runtime/island'\nimport Component from ${JSON.stringify(path + ORIGINAL)}\n\nexport default island(${JSON.stringify(name)}, Component)\n`,
         }
+      })
+    },
+  }
+}
+
+/** A .server.tsx file stops the bundle for the browser, also when another file brings it. */
+function serverOnlyPlugin(root: string): BunPlugin {
+  const importers = new Map<string, string>()
+  const nameOf = (path: string) => basename(path).replace(/\.tsx$/, '')
+
+  return {
+    name: 'tsugo-server-only',
+
+    setup(builder) {
+      builder.onResolve({ filter: /\.server(\.tsx)?$/ }, ({ path, importer }) => {
+        importers.set(nameOf(path), relative(root, importer))
+
+        return undefined
+      })
+
+      builder.onLoad({ filter: SERVER }, ({ path }) => {
+        if (path.includes('/node_modules/')) return undefined
+
+        throw new TsugoError(`${importers.get(nameOf(path))} imports ${relative(root, path)}, and its code goes to the browser. A .server.tsx file is only for the server. Use it in a page, or remove ".server" from its name.`)
       })
     },
   }

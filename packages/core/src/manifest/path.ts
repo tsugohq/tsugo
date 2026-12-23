@@ -1,13 +1,14 @@
 import { TsugoError } from '@tsugo/core/errors'
+import { withoutServer } from '@tsugo/core/manifest/suffix'
 
 const PARAM = /^\[([A-Za-z]\w*)\]$/
 const NAMED = /^:[A-Za-z]\w*$/
 const REST = /^\*[A-Za-z]\w*$/
 const PLAIN = /^[\w.~-]+$/
 
-/** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug. */
+/** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug, and so is index.server.tsx. */
 export function pathOf(file: string, folder = 'app/views'): string {
-  const parts = file.replace(/\.(tsx?|mdx?|go)$/, '').split('/')
+  const parts = withoutServer(file).replace(/\.(tsx?|mdx?|go)$/, '').split('/')
 
   if (parts.at(-1) === 'index') parts.pop()
 

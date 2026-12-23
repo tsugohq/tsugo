@@ -5,6 +5,7 @@ import { type Drawn, type Formats, lineFor, type RedirectLine, type RouteLine, R
 import { TsugoError } from '@tsugo/core/errors'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
+import { ISLAND, withoutServer } from '@tsugo/core/manifest/suffix'
 
 export type ViewEntry = {
   path: string
@@ -74,8 +75,8 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
   if (output === 'static') refuseServerFolders(root)
 
   const hooks = hooksIn(root)
-  const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !file.endsWith('.client.tsx'))
-  const known = new Set(files)
+  const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !ISLAND.test(file))
+  const known = knownOf(files)
 
   refuseUnknownSpecials(files)
 
@@ -100,7 +101,7 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
   refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions])
 
-  const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known) } : null)
+  const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
   return { views, actions, redirects, subdomains, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
@@ -224,7 +225,7 @@ function codeIn(root: string, folder: string): string[] {
 }
 
 /** A content page uses the layouts of app/views that have the same address. */
-function contentIn(root: string, known: Set<string>, hooks: HookEntry[]): ViewEntry[] {
+function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[]): ViewEntry[] {
   return filesIn(join(root, CONTENT))
     .filter(file => /\.mdx?$/.test(file))
     .map(file => {
@@ -236,12 +237,28 @@ function contentIn(root: string, known: Set<string>, hooks: HookEntry[]): ViewEn
     })
 }
 
+/** The views by their name without ".server". */
+function knownOf(files: string[]): Map<string, string> {
+  const known = new Map<string, string>()
+
+  for (const file of files) {
+    const name = withoutServer(file)
+    const other = known.get(name)
+
+    if (other) throw new TsugoError(`Two files are the same view. Keep one of them:\n  ${VIEWS}/${other}\n  ${VIEWS}/${file}`)
+
+    known.set(name, file)
+  }
+
+  return known
+}
+
 /** The layouts of a file, from the root folder to its own folder. */
-function layoutsOf(file: string, known: Set<string>): string[] {
+function layoutsOf(file: string, known: Map<string, string>): string[] {
   const folders = file.split('/').slice(0, -1)
   const candidates = ['_layout.tsx', ...folders.map((_, i) => `${folders.slice(0, i + 1).join('/')}/_layout.tsx`)]
 
-  return candidates.filter(name => known.has(name)).map(name => `${VIEWS}/${name}`)
+  return candidates.filter(name => known.has(name)).map(name => `${VIEWS}/${known.get(name)}`)
 }
 
 function filesIn(folder: string): string[] {
@@ -287,9 +304,9 @@ function refuseUselessHooks(hooks: HookEntry[], routes: Array<{ hooks: string[] 
 /** A page such as _404.tsx in a subfolder would be ignored without a message, so the build stops. */
 function refuseUnknownSpecials(files: string[]) {
   for (const file of files) {
-    const name = file.split('/').at(-1)!
+    const name = withoutServer(file.split('/').at(-1)!)
 
-    if (PAGES.includes(name) && file !== name) {
+    if (PAGES.includes(name) && file.includes('/')) {
       throw new TsugoError(`${VIEWS}/${file}: ${name} can only be in ${VIEWS}`)
     }
 

@@ -4,6 +4,7 @@ import { relative, resolve } from 'node:path'
 import type { BuildOutput } from 'bun'
 
 import { TsugoError } from '@tsugo/core/errors'
+import { ISLAND } from '@tsugo/core/manifest/suffix'
 
 type Metafile = NonNullable<BuildOutput['metafile']>
 
@@ -31,7 +32,7 @@ const FIXED = /^app\/views\//
 export async function refuseBrowserCode({ root, entry, original, metafile, isStatic }: Parts) {
   // Bun writes the paths from the folder where the process started, and without symbolic links.
   const folder = realpathSync(root)
-  const isOfServer = (path: string) => /\.[jt]sx$/.test(path) && !path.endsWith('.client.tsx') && path.startsWith(`${folder}/`) && !path.includes('/node_modules/')
+  const isOfServer = (path: string) => /\.[jt]sx$/.test(path) && !ISLAND.test(path) && path.startsWith(`${folder}/`) && !path.includes('/node_modules/')
   const files = [...serverFiles(realpathSync(entry), original, metafile)].filter(isOfServer)
 
   const found = await Promise.all(
@@ -60,7 +61,7 @@ function realOf(path: string): string {
 function adviceFor(file: string) {
   if (FIXED.test(file)) return 'Move this part to its own file, for example app/components/name.client.tsx, and use it in the page.'
 
-  return `Change the name of the file to ${file.replace(/\.[jt]sx$/, '.client.tsx')}, and change the imports.`
+  return `Change the name of the file to ${file.replace(/(\.server)?\.[jt]sx$/, '.client.tsx')}, and change the imports.`
 }
 
 /** Follows the imports from the first file. An island stops it, because its code also runs in the browser. */

@@ -2,6 +2,18 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.6.0 (not released yet)
+
+### Added
+
+- `.server.tsx`, an optional suffix for a view that is only for the server. `index.server.tsx` is the same page as `index.tsx`. It also works for `_layout`, `_404` and `_offline`.
+- `.web.tsx`, a second name for `.client.tsx`.
+- `dev` and `build` stop when the code of a `.server.tsx` file goes to the browser.
+
+### Breaking changes
+
+- `app/views/report.web.tsx` was a page at `/report.web`, and `report.server.tsx` at `/report.server`. Now the first is an island, and the second is the page `/report`.
+
 ## 0.5.0 (2026-12-23)
 
 ### Breaking changes
