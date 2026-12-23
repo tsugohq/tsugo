@@ -470,3 +470,129 @@ func Where(c *tsugo.Ctx[WhereContext], _ tsugo.None) (WhereOutput, error) {
 
   expect(await (await ask('/where?a=1')).json()).toEqual({ url: 'https://example.com', fullUrl: 'https://example.com/where?a=1' })
 }, 60000)
+
+/** One file of the package "account". */
+const goFile = (imports: string[], code: string) => `package account\n\nimport (\n${[...imports, 'go.tsugo.dev/sdk'].map(name => `\t"${name}"\n`).join('')})\n${code}`
+
+const askingInGo: Files = {
+  'app/actions/account/sum.go': goFile([], `
+type Total struct {
+	Total int \`json:"total"\`
+	User  string \`json:"user"\`
+}
+
+type SumInput struct {
+	Month string \`json:"month"\`
+}
+
+func Sum(c *tsugo.Ctx[tsugo.None], in SumInput) (out Total, err error) {
+	return c.HTTP.Post[Total]("/account/report", tsugo.Request{Body: in})
+}
+`),
+
+  'app/actions/account/watch.go': goFile(['io', 'net/http'], `
+func Watch(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (*http.Response, error) {
+	reader, writer := io.Pipe()
+
+	go func() {
+		defer writer.Close()
+
+		for _, month := range []string{"2026-01", "2026-02"} {
+			sum, err := c.HTTP.Post[Total]("/account/report", tsugo.Request{Body: SumInput{Month: month}})
+
+			if err != nil {
+				writer.CloseWithError(err)
+
+				return
+			}
+
+			io.WriteString(writer, "event: "+sum.User+"\\ndata: "+month+"\\n\\n")
+		}
+	}()
+
+	return &http.Response{Header: http.Header{"Content-Type": {"text/event-stream"}, "X-Mine": {"1"}}, Body: reader}, nil
+}
+`),
+
+  'app/actions/account/read.go': goFile([], `
+func Read(c *tsugo.Ctx[tsugo.None], _ tsugo.None) ([]string, error) {
+	events, err := c.HTTP.Get[tsugo.SSE]("/account/watch")
+
+	if err != nil {
+		return nil, err
+	}
+
+	names := []string{}
+
+	for event, err := range events {
+		if err != nil {
+			return nil, err
+		}
+
+		names = append(names, event.Name+" "+event.Data)
+	}
+
+	return names, nil
+}
+`),
+
+  'app/actions/account/look.go': goFile([], `
+type Seen struct {
+	Cookie string \`json:"cookie"\`
+	Agent  string \`json:"agent"\`
+	Host   string \`json:"host"\`
+	Mine   string \`json:"mine"\`
+}
+
+func Look(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (Seen, error) {
+	return c.HTTP.Get[Seen]("/seen", tsugo.Request{Headers: map[string]string{"x-mine": "a"}})
+}
+`),
+
+  'app/actions/account/wrong.go': goFile([], `
+func Wrong(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
+	return c.HTTP.Get[tsugo.None]("/nothing")
+}
+`),
+
+  'app/actions/account/empty.go': goFile(['net/http'], `
+func Empty(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (*http.Response, error) {
+	return &http.Response{StatusCode: 204}, nil
+}
+`),
+}
+
+test('c.HTTP asks another action as the same user, and *http.Response sends a stream', async () => {
+  const root = await goApp({
+    ...inGo,
+    ...askingInGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "post('/account/sum', 'account/sum')"),
+    'app/actions/seen.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ request }: Action) => ({ cookie: String(request.headers.has("cookie")), agent: request.headers.get("user-agent") ?? "none", host: request.headers.get("host") ?? "none", mine: request.headers.get("x-mine")! })',
+    'app/actions/relay.ts': 'import type { Action } from "@tsugo/core"\nexport default async ({ http }: Action) => { const r = await http.get("/account/watch", { as: "sse" }); return r.ok ? await Array.fromAsync(r.data) : null }',
+  })
+
+  const { ask, post, cookie } = await serve(root)
+  const json = async (path: string) => (await ask(path, { headers: { host: 'example.com' } }, cookie)).json()
+
+  expect(await (await post('/account/sum', { month: '2026-01' })).json()).toEqual({ total: 42, user: 'ana' })
+
+  // The mistake that the other action found goes to the user.
+  const wrong = await post('/account/sum', { month: 'closed!' })
+
+  expect([wrong.status, await wrong.json()]).toEqual([422, { ok: false, errors: { month: ['is closed'] } }])
+
+  const watch = await ask('/account/watch', {}, cookie)
+
+  expect([watch.status, watch.headers.get('content-type'), watch.headers.get('x-mine'), watch.headers.has('x-tsugo-response')]).toEqual([200, 'text/event-stream', '1', false])
+  expect(await watch.text()).toBe('event: ana\ndata: 2026-01\n\nevent: ana\ndata: 2026-02\n\n')
+
+  expect(await json('/account/read')).toEqual(['ana 2026-01', 'ana 2026-02'])
+  expect(await json('/relay')).toMatchObject([{ event: 'ana', data: '2026-01' }, { event: 'ana', data: '2026-02' }])
+  expect(await json('/account/look')).toEqual({ cookie: 'true', agent: 'none', host: 'example.com', mine: 'a' })
+  expect((await ask('/account/empty', {}, cookie)).status).toBe(204)
+
+  // Without the user, the hook of the other action stops it too.
+  expect((await ask('/account/watch')).status).toBe(401)
+
+  expect(await logOf(async () => expect((await ask('/account/wrong', {}, cookie)).status).toBe(500))).toContain('GET /nothing: status 404')
+}, 180000)

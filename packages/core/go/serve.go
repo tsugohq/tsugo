@@ -13,6 +13,9 @@ import (
 
 const closeTime = 10 * time.Second
 
+// responseHeader says that the answer is a *http.Response of the function, and goes to the browser as it is.
+const responseHeader = "X-Tsugo-Response"
+
 // Run is the main function of the generated program. The TypeScript server starts it and stops it.
 func Run(routes ...Route) {
 	if err := run(os.Args[1:], os.Getenv("TSUGO_SOCKET"), os.Stdin, routes); err != nil {
@@ -74,7 +77,7 @@ func serve(socket string, parent io.Reader, routes []Route) error {
 
 	defer os.Remove(socket)
 
-	server := &http.Server{Handler: handler(routes)}
+	server := &http.Server{Handler: handler(routes, newAppClient(os.Getenv("TSUGO_APP_SOCKET")))}
 	closed := make(chan error, 1)
 
 	go func() {
@@ -94,7 +97,7 @@ func serve(socket string, parent io.Reader, routes []Route) error {
 	return <-closed
 }
 
-func handler(routes []Route) http.Handler {
+func handler(routes []Route, app *http.Client) http.Handler {
 	byName := make(map[string]Route, len(routes))
 
 	for _, route := range routes {
@@ -112,7 +115,14 @@ func handler(routes []Route) http.Handler {
 		} else if err := json.UnmarshalRead(r.Body, &call); err != nil {
 			result = failure(err)
 		} else {
+			call.http = HTTP{ctx: r.Context(), app: app, call: r.Header.Get(callHeader)}
 			result = route.run(r.Context(), call)
+		}
+
+		if result.response != nil {
+			writeResponse(r.Context(), w, result.response)
+
+			return
 		}
 
 		if result.location != "" {

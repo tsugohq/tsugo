@@ -23,7 +23,10 @@ type None struct{}
 type Ctx[C any] struct {
 	context.Context
 
-	// Values has what the hooks give, and also "params", "settings" and "url".
+	// HTTP sends a request to an action of the app, or to another server.
+	HTTP HTTP
+
+	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
 }
@@ -58,12 +61,17 @@ type call struct {
 
 	// Text is true for a form or a query, where all the values are text.
 	Text bool `json:"text"`
+
+	http HTTP
 }
 
 type answer struct {
 	status   int
 	location string
 	body     any
+
+	// response is the answer that the function made itself.
+	response *http.Response
 }
 
 // Action makes a route from a function. The compiler checks that the function has the correct shape.
@@ -80,7 +88,7 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				}
 			}()
 
-			c := &Ctx[C]{Context: ctx}
+			c := &Ctx[C]{Context: ctx, HTTP: call.http}
 
 			if errs := decode(call.Context, &c.Values, false); errs != nil {
 				return failure(fmt.Errorf("the hooks do not give what the function asks for: %v", map[string][]string(errs)))
@@ -100,6 +108,10 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 
 			if reflect.TypeFor[O]() == reflect.TypeFor[None]() {
 				return answer{status: http.StatusNoContent}
+			}
+
+			if response, ok := any(out).(*http.Response); ok {
+				return fromResponse(response)
 			}
 
 			body, err := json.Marshal(out, json.Deterministic(true))
@@ -122,7 +134,24 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 	}
 }
 
+func fromResponse(response *http.Response) answer {
+	if response == nil {
+		return failure(errors.New("the function gave no *http.Response, and no error"))
+	}
+
+	if response.StatusCode != 0 && (response.StatusCode < 200 || response.StatusCode > 599) {
+		return failure(fmt.Errorf("%d is not a status for an answer", response.StatusCode))
+	}
+
+	return answer{response: response}
+}
+
 func fromError(err error) answer {
+	// Another action of the app found the mistake in the data of the user.
+	if failed, ok := errors.AsType[*Failure](err); ok && failed.isOwn && failed.Status == http.StatusUnprocessableEntity {
+		return invalid(failed.Errors)
+	}
+
 	if errs, ok := errors.AsType[Errors](err); ok {
 		return invalid(errs)
 	}

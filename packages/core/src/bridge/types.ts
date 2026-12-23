@@ -1,6 +1,6 @@
 /** The description that the Go program writes about its own types. */
 export type GoShape = {
-  kind: 'string' | 'number' | 'boolean' | 'unknown' | 'array' | 'record' | 'object'
+  kind: 'string' | 'number' | 'boolean' | 'unknown' | 'never' | 'array' | 'record' | 'object'
   nullable?: boolean
   items?: GoShape
   fields?: GoField[]
@@ -16,8 +16,11 @@ export type GoRoute = {
   output: GoShape
 }
 
+/** Brings a request of the Go function to an action of the app, as the same user. */
+export type ToApp = (path: string, init: RequestInit) => Promise<Response>
+
 /** Sends a request to the Go program. */
-export type GoSend = (name: string, body: string, signal: AbortSignal) => Promise<Response>
+export type GoSend = (name: string, body: string, signal: AbortSignal, toApp?: ToApp) => Promise<Response>
 
 /** The TypeScript type, as text. */
 export function typeText({ kind, nullable, items, fields = [] }: GoShape): string {

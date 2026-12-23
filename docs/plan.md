@@ -178,6 +178,9 @@ export default routes(({ post, patch }) => {
   in the context of the server. The options are `params`, `query`, `body` and `headers`. An address
   with `https://` is another server: the cookie of the user does not go there, and `schema` checks the answer.
   `as: 'sse'` and `as: 'streaming'` read an answer in parts. An action sends one with a normal `Response`.
+- Go has the same in `c.HTTP.Post[Report]("/report", tsugo.Request{Body: in})`: the type replaces `as` and `schema`. A
+  request to an action goes back to the TypeScript process through a private socket, with a key for that request, so
+  the cookie of the user never goes to Go. To send a stream, the action gives a `*http.Response`.
 - `url` is the public address of the app, and `fullUrl` is the address of the request.
 - `resources('orders')` has `create`, `update` (PATCH) and `destroy`, because `index` and `show` are
   usually pages: ask for them with `only`. `resource('profile')` is the same without `:id`.

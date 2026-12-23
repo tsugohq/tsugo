@@ -1,8 +1,12 @@
-import type { GoRoute, GoSend, GoShape } from '@tsugo/core/bridge/types'
+import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
+import { TO_APP } from '@tsugo/core/runtime/http'
 import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 
-type Ctx = Record<string, unknown> & { request: Request }
+type Ctx = Record<string, unknown> & { request: Request; [TO_APP]?: ToApp }
+
+/** These answers have no body, and Response refuses one. */
+const EMPTY = new Set([204, 205, 304])
 
 /** The Go function as an action. The hooks run before it, in TypeScript. */
 export function goAction({ name, context }: GoRoute, send: GoSend) {
@@ -16,7 +20,9 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
     if (file) return new Invalid({ [file[0]]: ['A Go action cannot receive a file'] })
 
     const call = JSON.stringify({ context: pick(context, ctx), input: body.value, text: body.isText })
-    const response = await send(name, call, ctx.request.signal)
+    const response = await send(name, call, ctx.request.signal, ctx[TO_APP])
+
+    if (response.headers.has('x-tsugo-response')) return ownResponse(response)
 
     switch (response.status) {
       case 200:
@@ -38,6 +44,16 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
         throw new Error(`${name} (Go): ${((await response.json()) as { error: string }).error}`)
     }
   }
+}
+
+/** The function made the complete answer itself: *http.Response. */
+function ownResponse({ body, status, headers: all }: Response): Response {
+  const headers = new Headers(all)
+
+  headers.delete('x-tsugo-response')
+  headers.delete('transfer-encoding')
+
+  return new Response(EMPTY.has(status) ? null : body, { status, headers })
 }
 
 /** Only what the Go struct declares leaves this process. A user can have a password hash, for example. */

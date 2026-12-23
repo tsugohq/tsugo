@@ -9,6 +9,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - **`http` is in place of `call`,** with one function for each method: `http.get`, `http.post`, `http.put`, `http.patch` and `http.del`. `call('POST /orders/:id', { size }, { id })` is now `http.post('/orders/:id', { params: { id }, body: { size } })`, and the input of a GET is in `query`. In an island, the import is `@tsugo/core/http`. The build shows the new form.
 - A live page that asks for a prop stops the build, because nobody gives it.
 - `http` and `fullUrl` are values of the context, so they cannot be the name of a dep.
+- A parameter that is `.` or `..` is an error, because it would change the address to another one.
 
 ### Added
 
@@ -16,6 +17,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - `as` reads the answer as `json`, `text`, `blob`, `response`, `streaming` or `sse`.
 - `headers`, `timeout`, `signal`, `retry`, `compress` and the other options of `fetch` (`init`).
 - The result also has `status` and `headers`, and a failure has `reason` and `data`.
+- Go actions have the same in `c.HTTP`: `c.HTTP.Post[Report]("/report", tsugo.Request{Body: in})`, for actions of the app and for other servers. The type says how to read the answer: a struct, `string`, `[]byte`, `*http.Response` or `tsugo.SSE`.
+- A Go action can give a `*http.Response`: a stream, SSE, a file, or its own status and headers.
 - A server keeps an SSE open. Another answer can wait 60 seconds without data, and not 10.
 - `fullUrl` in the context: the public address of the request, with its path and its query. A Go action can ask for it too.
 

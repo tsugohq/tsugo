@@ -2,6 +2,7 @@ package tsugo
 
 import (
 	"fmt"
+	"net/http"
 	"reflect"
 	"slices"
 )
@@ -60,6 +61,11 @@ func checkTags(t reflect.Type, seen []reflect.Type) {
 }
 
 func describe(t reflect.Type, seen []reflect.Type) shape {
+	// As in TypeScript, nobody knows what is in a complete answer.
+	if t == reflect.TypeFor[*http.Response]() {
+		return shape{Kind: "never"}
+	}
+
 	if t.Kind() == reflect.Pointer {
 		inner := describe(t.Elem(), seen)
 		inner.Nullable = true

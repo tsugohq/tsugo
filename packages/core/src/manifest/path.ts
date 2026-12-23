@@ -78,9 +78,12 @@ const rankOf = (part: string) => [':', '*'].indexOf(part[0] ?? '') + 1
 /** Puts the values in the address. A value never adds a "/", but the rest of an address keeps its own. */
 export function fillPath(path: string, params: Record<string, string>): string {
   return path.replaceAll(/([:*])([A-Za-z]\w*)/g, (_, kind: string, name: string) => {
-    const value = params[name]!
+    const parts = kind === '*' ? params[name]!.split('/') : [String(params[name])]
 
-    return kind === '*' ? value.split('/').map(encodeURIComponent).join('/') : encodeURIComponent(value)
+    // These two would change the address to another action.
+    if (parts.some(part => part === '.' || part === '..')) throw new TsugoError(`"${name}" cannot have "." or ".." as a part of an address`)
+
+    return parts.map(encodeURIComponent).join('/')
   })
 }
 

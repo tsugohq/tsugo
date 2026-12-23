@@ -181,7 +181,7 @@ func ask(t *testing.T, name, body string) (int, string, http.Header) {
 
 	request.Header.Set("X-Tsugo-Action", name)
 
-	handler(routes()).ServeHTTP(recorder, request)
+	handler(routes(), nil).ServeHTTP(recorder, request)
 
 	return recorder.Code, recorder.Body.String(), recorder.Header()
 }

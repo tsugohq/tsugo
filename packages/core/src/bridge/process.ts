@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import type { GoSend } from '@tsugo/core/bridge/types'
+import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
 
 const START_TIME = 10_000
 
@@ -23,6 +23,9 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   let current: Promise<Program> | undefined
   let closed = false
 
+  /** The Go function knows only the key of its request. The cookie of the user stays here. */
+  const calls = new Map<string, ToApp>()
+
   function open(): Promise<Program> {
     if (closed) return Promise.reject(new Error('The Go program is closed'))
 
@@ -33,7 +36,7 @@ export function createBridge(binary: string, env: Record<string, string | undefi
       if (current === program) current = undefined
     }
 
-    const program = startProgram(binary, env, forget).catch(error => {
+    const program = startProgram(binary, env, calls, forget).catch(error => {
       forget()
 
       throw error
@@ -47,19 +50,46 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   return {
     start: async () => void (await open()),
 
-    async send(name, body, signal) {
-      const post = ({ socket }: Program) => fetch('http://go/', { unix: socket, method: 'POST', body, signal, redirect: 'manual', headers: { 'x-tsugo-action': name } })
-      const program = await open()
+    async send(name, body, signal, toApp) {
+      const key = crypto.randomUUID()
+      const end = () => void calls.delete(key)
+
+      if (toApp) calls.set(key, toApp)
+
+      // The answer can be compressed already, and goes to the browser as it is.
+      const post = async ({ socket }: Program) => {
+        const response = await fetch('http://go/', { unix: socket, method: 'POST', body, signal, redirect: 'manual', decompress: false, headers: { 'x-tsugo-action': name, 'x-tsugo-call': key } })
+
+        if (response.headers.has('x-tsugo-response') && response.body) return new Response(withEnd(response.body, end), response)
+
+        end()
+
+        return response
+      }
+
+      const program = await open().catch(error => {
+        end()
+
+        throw error
+      })
 
       try {
         return await post(program)
       } catch (error) {
-        if (!NOT_SENT.has((error as { code?: string }).code ?? '')) throw error
+        if (!NOT_SENT.has((error as { code?: string }).code ?? '')) {
+          end()
+
+          throw error
+        }
 
         // The program died a moment ago. Its end removes it, and then a new one can start.
         await program.stopped
 
-        return post(await open())
+        return open().then(post).catch(error => {
+          end()
+
+          throw error
+        })
       }
     },
 
@@ -73,20 +103,76 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   }
 }
 
-async function startProgram(binary: string, env: Record<string, string | undefined>, onStop: () => void): Promise<Program> {
+/** The same stream, and "onEnd" when it is complete, or when the reader stops. */
+function withEnd(body: ReadableStream<Uint8Array>, onEnd: () => void): ReadableStream<Uint8Array> {
+  const reader = body.getReader()
+
+  return new ReadableStream({
+    async pull(stream) {
+      try {
+        const { done, value } = await reader.read()
+
+        if (!done) return stream.enqueue(value)
+
+        onEnd()
+        stream.close()
+      } catch (error) {
+        onEnd()
+        stream.error(error)
+      }
+    },
+
+    cancel(reason) {
+      onEnd()
+
+      return reader.cancel(reason)
+    },
+  })
+}
+
+/** Receives the requests of c.HTTP to the actions of the app. */
+function openApp(socket: string, calls: Map<string, ToApp>) {
+  return Bun.serve({
+    unix: socket,
+    idleTimeout: 0,
+
+    fetch(request) {
+      const toApp = calls.get(request.headers.get('x-tsugo-call') ?? '')
+
+      if (!toApp) return Response.json({ errors: { input: ['The request of this function already ended'] } }, { status: 410 })
+
+      const { pathname, search } = new URL(request.url)
+      const headers = new Headers(request.headers)
+
+      for (const name of ['x-tsugo-call', 'connection', 'transfer-encoding']) headers.delete(name)
+
+      // Without a name in the options of Go, the action receives the host of the user.
+      if (headers.get('host') === 'app') headers.delete('host')
+
+      return toApp(pathname + search, { method: request.method, headers, body: request.body, signal: request.signal })
+    },
+
+    error: () => Response.json({ errors: {} }, { status: 500 }),
+  })
+}
+
+async function startProgram(binary: string, env: Record<string, string | undefined>, calls: Map<string, ToApp>, onStop: () => void): Promise<Program> {
   // Only this user can open the folder, and so the socket.
   const folder = mkdtempSync(join(tmpdir(), 'tsugo-'))
   const socket = join(folder, 's')
+  const appSocket = join(folder, 'app')
+  const app = openApp(appSocket, calls)
 
   // The Go program does not need the key of the sessions.
   const child = Bun.spawn([binary], {
-    env: { ...env, SESSION_SECRET: undefined, TSUGO_SOCKET: socket },
+    env: { ...env, SESSION_SECRET: undefined, TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',
   })
 
   const stopped = child.exited.then(() => {
+    void app.stop(true)
     rmSync(folder, { recursive: true, force: true })
     onStop()
   })

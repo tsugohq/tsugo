@@ -8,6 +8,9 @@ export type { Http, Result } from '@tsugo/core/runtime/http_types'
 
 type Send = (path: string, init: RequestInit) => Promise<Response>
 
+/** The context also has the simple function below "http", for the Go program. */
+export const TO_APP = Symbol('tsugo.toApp')
+
 /** Another server can be slow or silent, and the person waits. */
 const TIMEOUT = 30_000
 const TRY_AGAIN = new Set([408, 429, 500, 502, 503, 504])
