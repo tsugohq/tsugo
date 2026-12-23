@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react'
-import { hydrateRoot, type Root } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
 
 import { islandsOf } from '@tsugo/core/client/children'
-import { elementOf } from '@tsugo/core/client/element'
+import { elementOf, startIsland } from '@tsugo/core/client/element'
 
 const components = new Map<string, ComponentType<object>>()
 const started = new Map<HTMLElement, Root>()
@@ -28,9 +28,8 @@ function start() {
   }
 
   for (const element of islandsOf(document)) {
-    const { name, id } = element.dataset
-    const Component = components.get(name!)
+    const Component = components.get(element.dataset.name!)
 
-    if (Component && !started.has(element)) started.set(element, hydrateRoot(element, elementOf(element, Component, start), { identifierPrefix: id }))
+    if (Component && !started.has(element)) started.set(element, startIsland(element, elementOf(element, Component, start)))
   }
 }

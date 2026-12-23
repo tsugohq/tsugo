@@ -1,4 +1,5 @@
-import { type ComponentType, createElement } from 'react'
+import { type ComponentType, createElement, type ReactNode } from 'react'
+import { hydrateRoot, type Root } from 'react-dom/client'
 
 import { childrenOf } from '@tsugo/core/client/children'
 import { PlaceContext } from '@tsugo/core/runtime/place'
@@ -13,4 +14,16 @@ export function elementOf(element: HTMLElement, Component: ComponentType<object>
   const view = children ? createElement(Component, values, createElement(Slot, { value: children, onChange })) : createElement(Component, values)
 
   return createElement(PlaceContext, { value: { params: JSON.parse(params), address } }, view)
+}
+
+/** Connects React to the HTML that the server made. */
+export function startIsland(element: HTMLElement, view: ReactNode): Root {
+  return hydrateRoot(element, view, {
+    identifierPrefix: element.dataset.id,
+
+    // An island can close its children before an island inside them starts. That is not an error.
+    onRecoverableError: error => {
+      if (element.isConnected) reportError(error)
+    },
+  })
 }

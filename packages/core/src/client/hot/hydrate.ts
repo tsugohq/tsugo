@@ -1,7 +1,7 @@
-import { hydrateRoot, type Root } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
 
 import { childrenOf, islandsOf } from '@tsugo/core/client/children'
-import { elementOf } from '@tsugo/core/client/element'
+import { elementOf, startIsland } from '@tsugo/core/client/element'
 import type { Island } from '@tsugo/core/client/hot/state'
 import type { Children } from '@tsugo/core/runtime/slot'
 
@@ -35,7 +35,7 @@ function mount() {
   }
 
   for (const element of islandsOf(document)) {
-    const { name, id, props } = element.dataset
+    const { name, props } = element.dataset
     const Component = window.__tsugo.islands.get(name!)
 
     if (!Component) continue
@@ -47,7 +47,7 @@ function mount() {
     if (old?.props === props && old?.children === children && old?.Component === Component) continue
 
     const view = elementOf(element, Component, mountLater)
-    const root = old?.root ?? hydrateRoot(element, view, { identifierPrefix: id })
+    const root = old?.root ?? startIsland(element, view)
 
     if (old) root.render(view)
 
