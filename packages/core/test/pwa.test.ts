@@ -245,7 +245,7 @@ describe('the worker', () => {
     return { ...worker, css }
   }
 
-  test('saves the offline page without cookies, and removes the old files of Tsugo only', async () => {
+  test('saves the offline page without cookies, and removes the old files of tsugo only', async () => {
     const { saved, asked, css } = await start()
 
     expect(asked).toEqual([{ path: '/_offline', credentials: 'omit' }, { path: css, credentials: undefined }])

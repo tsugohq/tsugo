@@ -20,7 +20,7 @@ try {
 
   for (const name of NAMES) await publish(name)
 
-  console.log(`✓ Tsugo ${version} is on npm`)
+  console.log(`✓ tsugo ${version} is on npm`)
 } catch (error) {
   console.error(`✗ ${error instanceof Error ? error.message : error}`)
 

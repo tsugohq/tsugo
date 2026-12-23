@@ -120,7 +120,7 @@ function depsIn(root: string): DepEntry[] {
 
     if (!/^[A-Za-z]\w*$/.test(name)) throw new TsugoError(`${DEPS}/${file}: the file name is the name of the dep, so it can have only letters, numbers and "_"`)
 
-    if (RESERVED.has(name)) throw new TsugoError(`${DEPS}/${file}: the name "${name}" is already in use by Tsugo`)
+    if (RESERVED.has(name)) throw new TsugoError(`${DEPS}/${file}: the name "${name}" is already in use by tsugo`)
 
     return { name, file: `${DEPS}/${file}` }
   })

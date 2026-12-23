@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/postcss",
   "version": "0.0.0",
-  "description": "PostCSS plugins for a Tsugo app.",
+  "description": "PostCSS plugins for a tsugo app.",
   "license": "MIT",
   "repository": {
     "type": "git",

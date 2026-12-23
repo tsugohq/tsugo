@@ -367,7 +367,7 @@ func TestServeStopsWithItsParent(t *testing.T) {
 }
 
 func TestRunAlone(t *testing.T) {
-	if err := run(nil, "", nil, nil); err == nil || !strings.Contains(err.Error(), "part of a Tsugo app") {
+	if err := run(nil, "", nil, nil); err == nil || !strings.Contains(err.Error(), "part of a tsugo app") {
 		t.Error(err)
 	}
 }

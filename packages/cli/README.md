@@ -1,6 +1,6 @@
 # @tsugo/cli
 
-The command of [Tsugo](https://www.npmjs.com/package/@tsugo/core). Install it next to the framework, with
+The command of [tsugo](https://www.npmjs.com/package/@tsugo/core). Install it next to the framework, with
 the same version:
 
 ```sh

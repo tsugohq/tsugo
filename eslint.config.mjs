@@ -39,7 +39,7 @@ export default tseslint.config(
     },
   },
 
-  // Only a namespace can add types to Tsugo from another package.
+  // Only a namespace can add types to tsugo from another package.
   { files: ['{packages,plugins}/*/src/**'], rules: { '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }] } },
 
   { files: ['**/types.d.ts'], rules: { '@typescript-eslint/no-empty-object-type': 'off' } },

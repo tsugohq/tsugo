@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/cli",
   "version": "0.0.0",
-  "description": "The command of Tsugo: tsugo dev, build, start, routes and console.",
+  "description": "The command of tsugo: tsugo dev, build, start, routes and console.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 # Board
 
-The page of the Tsugo board. The tasks are not in this folder: they are in the database of the page,
+The page of the tsugo board. The tasks are not in this folder: they are in the database of the page,
 in `steps/<id>` and `items/<step>-<number>`.
 
 - `items`: `title`, `note`, `step`, `owner` (`you` or `claude`), `status` (`todo`, `doing` or `done`),

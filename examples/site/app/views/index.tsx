@@ -7,8 +7,8 @@ export default function Home() {
       <SiteHeader />
 
       <main className="page">
-        <title>Tsugo</title>
-        <meta name="description" content="A small site made with Tsugo" />
+        <title>tsugo</title>
+        <meta name="description" content="A small site made with tsugo" />
 
         <h1>A file is a route</h1>
 

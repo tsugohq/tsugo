@@ -27,7 +27,7 @@ func run(args []string, socket string, parent io.Reader, routes []Route) error {
 	}
 
 	if socket == "" {
-		return fmt.Errorf("this program is a part of a Tsugo app: start the app, and not this file")
+		return fmt.Errorf("this program is a part of a tsugo app: start the app, and not this file")
 	}
 
 	return serve(socket, parent, routes)

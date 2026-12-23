@@ -1,4 +1,4 @@
-// Package tsugo connects Go actions to a Tsugo app.
+// Package tsugo connects Go actions to a tsugo app.
 //
 // An action is a function in a file of app/actions. The function has the name of the file:
 //

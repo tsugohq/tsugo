@@ -2,7 +2,7 @@ export default function HomePage() {
   return (
     <section className="hero">
       <title>Notes</title>
-      <meta name="description" content="A small app made with Tsugo." />
+      <meta name="description" content="A small app made with tsugo." />
 
       <h1>Write it down.</h1>
       <p>A small app with an account, a protected area, a database and a form.</p>

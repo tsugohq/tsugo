@@ -1,4 +1,4 @@
-# Tsugo
+# tsugo
 
 A web framework where a file is a route. It makes static sites, and apps with a server.
 

@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/docs",
   "version": "0.0.0",
-  "description": "Documentation pages for a Tsugo site: menu, search and components.",
+  "description": "Documentation pages for a tsugo site: menu, search and components.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,6 +1,6 @@
 # @tsugo/postcss
 
-[PostCSS](https://postcss.org) plugins for a [Tsugo](https://www.npmjs.com/package/@tsugo/core) app.
+[PostCSS](https://postcss.org) plugins for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app.
 
 ```ts
 import { postcss } from '@tsugo/postcss'

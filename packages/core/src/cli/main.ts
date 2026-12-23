@@ -13,7 +13,7 @@ const HELP = `Usage: tsugo <command>
   routes    Show the pages and actions, with their files and hooks
 
   --help, -h       Show this text
-  --version, -v    Show the version of Tsugo
+  --version, -v    Show the version of tsugo
 `
 
 const OPTIONS = {

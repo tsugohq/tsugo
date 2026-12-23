@@ -1,7 +1,7 @@
 export function SiteHeader() {
   return (
     <header>
-      <a href="/">Tsugo</a>
+      <a href="/">tsugo</a>
 
       <nav>
         <a href="/docs">Docs</a>

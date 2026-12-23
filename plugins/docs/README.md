@@ -1,6 +1,6 @@
 # @tsugo/docs
 
-Documentation pages for a [Tsugo](https://www.npmjs.com/package/@tsugo/core) site: two templates, four themes, search and components.
+Documentation pages for a [tsugo](https://www.npmjs.com/package/@tsugo/core) site: two templates, four themes, search and components.
 
 ```ts
 import { docs } from '@tsugo/docs'

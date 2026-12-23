@@ -1,4 +1,4 @@
-# Tsugo: plan
+# tsugo: plan
 
 Status: draft of 2026-12-22. The bridge test (M0) passed. M1, the static
 version, works. Nothing is on npm yet.
@@ -6,12 +6,12 @@ version, works. Nothing is on npm yet.
 > A file is a route, code appears only when you need it, and one config decides if the project
 > becomes static files or a server.
 
-Tsugo (都合, "convenience") is a full-stack web framework. TypeScript is the default language, and
+tsugo (都合, "convenience") is a full-stack web framework. TypeScript is the default language, and
 Go enters where it is useful.
 
 ## 1. Purpose
 
-Tsugo replaces two things in our own apps:
+tsugo replaces two things in our own apps:
 
 - Next.js, in landing pages and documentation sites where almost only the CSS changes.
 - Bun + Hono + React connected by hand, in dashboards and admin areas.
@@ -19,9 +19,9 @@ Tsugo replaces two things in our own apps:
 It must keep the conventions of Rails, use little memory, and stay small. It gives the pieces. It
 does not give features for one use case.
 
-### What Tsugo does not do
+### What tsugo does not do
 
-- Tsugo has no code, package or documentation for one product. A product makes its own package, in its
+- tsugo has no code, package or documentation for one product. A product makes its own package, in its
   own repository, with the public names of `tsugo`.
 - No code generators.
 - No UI design system.
@@ -366,7 +366,7 @@ Measures on a Mac, with a small action and no database:
 ## 8. Milestones
 
 The framework comes first. No milestone changes a repository other than this one. Existing apps move
-to Tsugo later, one by one, by a separate decision.
+to tsugo later, one by one, by a separate decision.
 
 ### M0: bridge test (passed on 2026-12-22)
 
@@ -396,7 +396,7 @@ Config, manifest, views, layouts, islands, `load`, content, `docs()`, and the co
 | `dev` with reload | Done |
 | Content, `docs()`, search, `llms.txt` | Done |
 
-Done when `examples/site`, a landing page and documentation, runs on Tsugo, and a test builds a site
+Done when `examples/site`, a landing page and documentation, runs on tsugo, and a test builds a site
 with 200 pages, with:
 
 - a menu, code blocks and a working search;
@@ -600,7 +600,7 @@ export default function Dashboard() {
 ### Database
 
 In the first version of M9, the signal stays in one process. M11 sends it through Postgres, so that
-it works with two or more servers, and with changes that do not come from Tsugo:
+it works with two or more servers, and with changes that do not come from tsugo:
 
 ```sql
 create trigger orders_changed after insert or update or delete on orders
