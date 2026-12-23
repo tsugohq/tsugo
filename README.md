@@ -40,10 +40,19 @@ The documentation is at https://tsugo.clowk.dev/docs, and its source is in `tsug
 
 ## Release
 
-Push a tag, for example `v0.3.0`. The tag is the version of all the packages.
+```sh
+make tag patch         # or minor, or major. It asks before the push
+make tag patch YES=1   # pushes without a question
+make tag patch DRY=1   # only shows the next version and its commits
+```
 
-To publish from your computer: `npm login`, and then `pnpm release 0.3.0`. The two ways skip a package that is
-on npm already.
+It pushes the tag `vX.Y.Z` for npm and the tag `packages/core/go/vX.Y.Z` for the Go module. GitHub Actions then runs
+the checks and publishes all the packages with that version.
+
+A commit on `main` with a subject such as `tag(patch): fix a typo` does the same after CI passes.
+
+To publish a tag from your computer: `npm login`, and then `pnpm publish:npm 0.3.0`. It skips a package that is on npm
+already.
 
 ## License
 

@@ -1,4 +1,4 @@
-/** Publishes all the packages on npm: pnpm release 0.3.0. GitHub Actions uses it too, for a tag vX.Y.Z. */
+/** Publishes all the packages on npm: pnpm publish:npm 0.3.0. GitHub Actions uses it too, for a tag vX.Y.Z. */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
