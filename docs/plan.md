@@ -174,7 +174,10 @@ export default routes(({ post, patch }) => {
   or link to it, because it can be a mistake. A line with `get` opens it.
 - A line replaces the address of the folder. One action can have more than one line.
 - `{ origin: 'any' }` lets a browser on another site call an action that is not `GET`.
-- `call('/report')` is `GET`, and the other methods are in the name: `call('POST /orders')`.
+- `http.get('/report')` and `http.post('/orders', { body })` send a request to an action, in an island and
+  in the context of the server. The options are `params`, `query`, `body` and `headers`. It is only for
+  the actions of the app: `fetch` is for other sites.
+- `url` is the public address of the app, and `fullUrl` is the address of the request.
 - `resources('orders')` has `create`, `update` (PATCH) and `destroy`, because `index` and `show` are
   usually pages: ask for them with `only`. `resource('profile')` is the same without `:id`.
 - `namespace('admin', () => { ... })` is before the address and the file, and `scope('/v1', ...)` only

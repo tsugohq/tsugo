@@ -3,9 +3,9 @@ import type { ComponentType, ReactNode } from 'react'
 import type { ContentPage } from '@tsugo/core/content/types'
 import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
 import type { Assets } from '@tsugo/core/runtime/assets'
-import type { Call } from '@tsugo/core/runtime/call'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
+import type { Http } from '@tsugo/core/runtime/http'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
 import type { Session } from '@tsugo/core/runtime/session'
 
@@ -22,8 +22,11 @@ export type Context = {
   /** The public address of the app, for a link in an email for example. */
   url: string
 
-  /** Calls an action of the app as the same user: await call('/orders'). Its hooks run too. */
-  call: Call
+  /** The public address of this request, with its path and its query. request.url can have the host of a proxy. */
+  fullUrl: string
+
+  /** Sends a request to an action of the app as the same user: await http.get('/orders'). Its hooks run too. */
+  http: Http
 } & Tsugo.Deps
 
 type Area = keyof Tsugo.Areas

@@ -336,13 +336,29 @@ test('a hook cannot replace a value of the context', async () => {
   await stop()
 })
 
+test('fullUrl has the public address, and an action can send its own headers to another one', async () => {
+  const { ask, stop } = await start({
+    'app/actions/seen.ts': 'export default ({ request, query }) => ({ mine: request.headers.get("x-mine"), token: request.headers.get("authorization"), cache: query.get("cache") })',
+    'app/actions/first.ts': 'export default async ({ http, url, fullUrl }) => ({ url, fullUrl, same: (await http.get("/seen")).data, other: (await http.get("/seen", { query: { cache: 1 }, headers: { "x-mine": "a", "Authorization": "Bearer b" } })).data })',
+  })
+
+  expect(await (await ask('/first?a=1&b=x%20y', { headers: { authorization: 'Bearer user' } })).json()).toEqual({
+    url: 'https://example.com',
+    fullUrl: 'https://example.com/first?a=1&b=x%20y',
+    same: { mine: null, token: 'Bearer user', cache: null },
+    other: { mine: 'a', token: 'Bearer b', cache: '1' },
+  })
+
+  await stop()
+})
+
 test('a page calls an action as the same user, and its hooks run too', async () => {
   const { ask, stop } = await start({
     'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/total', 'account/total')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana") }',
     'app/actions/account/total.ts': 'import { z } from "zod"\nexport const schema = z.object({ month: z.string().length(7) })\nexport default ({ user, input }) => ({ of: user.id, month: input.month })',
-    'app/views/index.tsx': 'export const load = async ({ call, url, request }) => ({ result: await call("POST /account/total", { month: new URL(request.url).searchParams.get("m") }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
+    'app/views/index.tsx': 'export const load = async ({ http, url, query }) => ({ result: await http.post("/account/total", { body: { month: query.get("m") } }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
   })
 
   const user = cookieOf(await ask('/in', { method: 'POST' }))
@@ -368,7 +384,7 @@ test('the lines of config/routes.ts, and GET for the other actions', async () =>
     'app/actions/orders/[id]/total.ts': 'export default ({ params }) => params',
     'app/actions/open.ts': 'export default () => 1',
     'app/actions/report.ts': 'export default () => 2',
-    'app/views/index.tsx': 'export const load = ({ call }) => call("/report")\nexport default ({ data }) => <p>report {data}</p>',
+    'app/views/index.tsx': 'export const load = ({ http }) => http.get("/report")\nexport default ({ data }) => <p>report {data}</p>',
   })
 
   const json = async (path: string, method?: string) => (await ask(path, { method })).json()

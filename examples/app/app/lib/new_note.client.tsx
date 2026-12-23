@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from 'react'
-import { call } from '@tsugo/core/call'
+import { http } from '@tsugo/core/http'
 
 export default function NewNote() {
   const [error, setError] = useState('')
@@ -9,7 +9,7 @@ export default function NewNote() {
     event.preventDefault()
     setBusy(true)
 
-    const result = await call('POST /notes', new FormData(event.currentTarget))
+    const result = await http.post('/notes', { body: new FormData(event.currentTarget) })
 
     if (result.ok) return location.reload()
 

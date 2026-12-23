@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test'
 
-import { call } from '@tsugo/core/client/call'
+import { http } from '@tsugo/core/client/http'
 
 type Answer = Response | Error
 
@@ -10,7 +10,9 @@ let sent: Array<{ path: string; init: RequestInit }>
 let answer: Answer
 
 // The types of a real app come from its build, and this file has none.
-const ask = call as unknown as (route: string, input?: unknown, params?: object) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>
+type Options = { params?: object; query?: unknown; body?: unknown; headers?: object }
+
+const { get, post, put, patch, del } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'del', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
 
 beforeEach(() => {
   sent = []
@@ -30,31 +32,43 @@ afterEach(() => {
 })
 
 test('sends JSON, and gives the data', async () => {
-  expect(await ask('POST /contact', { email: 'a@b.com' })).toEqual({ ok: true, data: { id: 1 } })
+  expect(await post('/contact', { body: { email: 'a@b.com' } })).toEqual({ ok: true, data: { id: 1 } })
   expect(sent[0]!.path).toBe('/contact')
   expect(sent[0]!.init).toMatchObject({ method: 'POST', body: '{"email":"a@b.com"}', headers: { 'content-type': 'application/json' } })
 })
 
 test('puts the parameters in the path, and the input of a GET in the query', async () => {
-  await ask('DELETE /orders/:id/items/:item', undefined, { id: 'a/b', item: '2' })
-  await ask('GET /orders', { page: 2, tag: ['a', 'b'], none: undefined, empty: null })
-  await ask('GET /orders')
-  await ask('GET /orders', {})
+  await del('/orders/:id/items/:item', { params: { id: 'a/b', item: '2' } })
+  await get('/orders', { query: { page: 2, tag: ['a', 'b'], none: undefined, empty: null } })
+  await get('/orders')
+  await get('/orders', { query: {} })
 
   const form = new FormData()
 
   form.set('q', 'a b')
 
-  await ask('GET /orders', form)
+  await get('/orders', { query: form })
 
   expect(sent.map(({ path }) => path)).toEqual(['/orders/a%2Fb/items/2', '/orders?page=2&tag=a&tag=b', '/orders', '/orders', '/orders?q=a+b'])
   expect(sent.every(({ init }) => init.body === undefined)).toBe(true)
 })
 
+test('each function has its method, and accepts a query and headers', async () => {
+  await get('/a', { headers: { 'x-a': '1', 'accept': 'text/html' } })
+  await post('/a', { query: { cache: 1 }, body: { b: 2 } })
+  await put('/a')
+  await patch('/a')
+  await del('/a')
+
+  expect(sent.map(({ init }) => init.method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+  expect(sent[0]!.init.headers).toEqual({ 'x-a': '1', 'accept': 'application/json' })
+  expect(sent[1]).toMatchObject({ path: '/a?cache=1', init: { body: '{"b":2}' } })
+})
+
 test('sends a form as it is, so that files work', async () => {
   const form = new FormData()
 
-  await ask('POST /upload', form)
+  await post('/upload', { body: form })
 
   expect(sent[0]!.init.body).toBe(form)
   expect(sent[0]!.init.headers).toEqual({ accept: 'application/json' })
@@ -63,15 +77,15 @@ test('sends a form as it is, so that files work', async () => {
 test('gives the errors, also without JSON or a connection', async () => {
   answer = Response.json({ ok: false, errors: { email: ['is in use'] } }, { status: 422 })
 
-  expect(await ask('POST /contact', {})).toEqual({ ok: false, status: 422, errors: { email: ['is in use'] } })
+  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 422, errors: { email: ['is in use'] } })
 
   answer = new Response('<h1>Bad gateway</h1>', { status: 502 })
 
-  expect(await ask('POST /contact', {})).toEqual({ ok: false, status: 502, errors: {} })
+  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 502, errors: {} })
 
   answer = new Error('no connection')
 
-  expect(await ask('POST /contact', {})).toEqual({ ok: false, status: 0, errors: {} })
+  expect(await post('/contact', { body: {} })).toEqual({ ok: false, status: 0, errors: {} })
 })
 
 test('follows a redirect of the action', async () => {
@@ -83,7 +97,7 @@ test('follows a redirect of the action', async () => {
 
   Object.defineProperties(answer, { redirected: { value: true }, url: { value: 'https://a.com/thanks' } })
 
-  expect(await ask('POST /contact', {})).toEqual({ ok: true, data: undefined })
+  expect(await post('/contact', { body: {} })).toEqual({ ok: true, data: undefined })
   expect(assign).toHaveBeenCalledWith('https://a.com/thanks')
 
   Reflect.deleteProperty(globalThis, 'location')

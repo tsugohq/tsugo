@@ -39,12 +39,21 @@ export {}
 `
 }
 
+/** This text comes after the name of the file in an error. */
+export const AS_LIVE = 'as a live page'
+
 /** Code that compiles only if the hooks of each page and action give what its functions ask for. */
 export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
   const lines: string[] = []
   const add = (file: string, type: string) => lines.push(`// ${file}\nexport const check${lines.length}: ${type}\n`)
 
-  for (const { file, hooks, content } of manifest.views) {
+  for (const { file, hooks, content, isLive } of manifest.views) {
+    if (isLive) {
+      add(`${file} ${AS_LIVE}`, `LiveCheck = null! as RunOf<${typeOf(file)}>`)
+
+      continue
+    }
+
     if (!content) add(file, `LoadCheck<${listOf([...hooks, file])}> = null! as LoadOf<${typeOf(file)}>`)
   }
 
@@ -73,7 +82,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LoadCheck, LoadOf, RunOf } from '@tsugo/core/runtime/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LiveCheck, LoadCheck, LoadOf, RunOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }

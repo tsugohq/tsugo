@@ -121,6 +121,7 @@ const refused: Array<[string, Files, string]> = [
   ['a function as the children', { 'app/i.client.tsx': island, 'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <I>{() => 1}</I>' }, '.children is a function'],
   ['two exports', { 'app/i.client.tsx': `${island}\nexport const a = 1`, 'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <I />' }, 'app/i.client.tsx must export only'],
   ['an environment variable in an island', { 'app/i.client.tsx': '// process.env.A\nexport default () => process.env.B', 'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <I />' }, 'uses process.env.B'],
+  ['the old import of "call"', { 'app/i.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <p>{String(call)}</p>', 'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <I />' }, "import { http } from '@tsugo/core/http'"],
   ['a file that does not exist', { 'app/views/index.tsx': '\nimport a from "../nothing"\nexport default () => a' }, 'app/views/index.tsx:2:'],
   ['wrong syntax', { 'app/views/index.tsx': 'export default () => <p>' }, 'app/views/index.tsx:1:'],
 ]

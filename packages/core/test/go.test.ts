@@ -39,8 +39,8 @@ const base: Files = {
   'app/actions/in.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => { session.set("id", "ana") }',
   'app/views/index.tsx': `
     import type { Load, Page } from '@tsugo/core'
-    export async function load({ call }: Load) {
-      const report = await call('POST /account/report', { month: '2026-01' })
+    export async function load({ http }: Load) {
+      const report = await http.post('/account/report', { body: { month: '2026-01' } })
       return { total: report.ok ? report.data.total.toFixed(1) : report.status }
     }
     export default ({ total }: Page<typeof load>) => <p>{'Total ' + total}</p>
@@ -442,3 +442,31 @@ test('finds the function of a Go file', () => {
   expect(() => goPath('orders/[id].go')).toThrow('Write id_')
   expect(typeText({ kind: 'unknown', nullable: true })).toBe('(unknown | null)')
 })
+
+test('a Go action can ask for the public address of the request', async () => {
+  const root = await goApp({
+    ...inGo,
+    'app/actions/where.go': `package actions
+
+import tsugo "go.tsugo.dev/sdk"
+
+type WhereContext struct {
+	URL     string \`json:"url"\`
+	FullURL string \`json:"fullUrl"\`
+}
+
+type WhereOutput struct {
+	URL     string \`json:"url"\`
+	FullURL string \`json:"fullUrl"\`
+}
+
+func Where(c *tsugo.Ctx[WhereContext], _ tsugo.None) (WhereOutput, error) {
+	return WhereOutput{URL: c.Values.URL, FullURL: c.Values.FullURL}, nil
+}
+`,
+  })
+
+  const { ask } = await serve(root)
+
+  expect(await (await ask('/where?a=1')).json()).toEqual({ url: 'https://example.com', fullUrl: 'https://example.com/where?a=1' })
+}, 60000)

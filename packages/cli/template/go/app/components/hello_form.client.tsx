@@ -1,5 +1,5 @@
 import { type SubmitEvent, useState } from 'react'
-import { call } from '@tsugo/core/call'
+import { http } from '@tsugo/core/http'
 
 export default function HelloForm() {
   const [text, setText] = useState('')
@@ -8,7 +8,7 @@ export default function HelloForm() {
     event.preventDefault()
 
     const name = String(new FormData(event.currentTarget).get('name'))
-    const result = await call('POST /hello', { name })
+    const result = await http.post('/hello', { body: { name } })
 
     setText(result.ok ? result.data.text : (result.errors.name?.[0] ?? 'Try again'))
   }

@@ -1,9 +1,9 @@
-import { createCall } from '@tsugo/core/runtime/call'
+import { createHttp } from '@tsugo/core/runtime/http'
 
-export type { Result } from '@tsugo/core/runtime/call'
+export type { Result } from '@tsugo/core/runtime/http'
 
-/** Calls an action of the app from an island: call('/orders'), or call('POST /contact', { email }). */
-export const call = createCall(async (path, init) => {
+/** Sends a request to an action of the app from an island: http.post('/contact', { body: { email } }). */
+export const http = createHttp(async (path, init) => {
   try {
     const response = await fetch(path, init)
 

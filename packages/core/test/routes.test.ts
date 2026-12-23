@@ -126,7 +126,7 @@ test('*path has the rest of the address, after all the other routes', async () =
     'app/actions/one.ts': 'export default ({ params }) => ({ one: params.id })',
     'app/actions/all.ts': echo,
     'app/views/files/new.tsx': page('new'),
-    'app/views/call.tsx': 'export const load = async ({ call }) => (await call("/files/*path", undefined, { path: "a b/c?.txt" })).data\nexport default ({ path }) => <p>{path}</p>',
+    'app/views/call.tsx': 'export const load = async ({ http }) => (await http.get("/files/*path", { params: { path: "a b/c?.txt" } })).data\nexport default ({ path }) => <p>{path}</p>',
   })
 
   const json = async (path: string, method = 'GET') => (await ask(`example.com${path}`, { method })).json()
@@ -181,7 +181,7 @@ const admin: Files = {
   'config/routes.ts': fileOf("subdomain('admin', () => { post('/users/:id/block', 'users/block'); redirect('/old', '/users') })", "subdomain('api')", "post('/in', 'in')"),
   'app/hooks/admin.ts': 'export const before = [({ request }) => request.headers.get("x-admin") ? {} : new Response("no", { status: 401 })]',
   'app/views/[page].tsx': 'export const load = ({ params }) => params\nexport default ({ page }) => <p>main {page}</p>',
-  'app/views/stats.tsx': 'export const load = ({ call }) => call("/api/orders")\nexport default ({ data }) => <p>{data.name}</p>',
+  'app/views/stats.tsx': 'export const load = ({ http }) => http.get("/api/orders")\nexport default ({ data }) => <p>{data.name}</p>',
   'app/views/admin/index.tsx': 'export const load = ({ url }) => ({ url })\nexport default ({ url }) => <p>panel {url}</p>',
   'app/views/admin/users/[id].tsx': 'export const load = ({ params }) => params\nexport default ({ id }) => <p>user {id}</p>',
   'app/actions/admin/users/block.ts': echo,
@@ -207,7 +207,7 @@ test('a subdomain shows its folder, and the main site does not', async () => {
   expect(await text('admin.example.com/old')).toBe('301 /users')
   expect(await text('admin.example.com/users/7/block', { method: 'POST', headers })).toBe('200 {"id":"7"}')
 
-  // call() uses the complete address, and a page goes to the short one.
+  // http uses the complete address, and a page goes to the short one.
   expect(await text('admin.example.com/admin/users/7/block', { method: 'POST', headers })).toBe('200 {"id":"7"}')
   expect(await text('admin.example.com/admin/users/7?a=1')).toBe('307 /users/7?a=1')
 

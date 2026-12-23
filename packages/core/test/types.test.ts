@@ -47,14 +47,18 @@ const base: Files = {
     }
   `,
   'app/actions/items/remove.ts': 'export default ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
+  'app/actions/items/list.ts': 'import type { Action } from "@tsugo/core"\nimport { z } from "zod"\nexport const schema = z.object({ page: z.coerce.number<string>() })\nexport default ({ input }: Action<typeof schema>) => ({ page: input.page })',
   'config/routes.ts': routesFile("post('/account/save', 'account/save')", "del('/items/:id', 'items/remove')"),
   'app/save.client.tsx': `
-    import { call } from '@tsugo/core/call'
+    import { http } from '@tsugo/core/http'
     export default function Save() {
       const run = async () => {
-        const result = await call('POST /account/save', { size: '1' })
+        const result = await http.post('/account/save', { body: { size: '1' }, query: { from: 'menu' }, headers: { 'x-a': '1' } })
         if (result.ok) result.data.at.slice(0, 4)
-        await call('DELETE /items/:id', undefined, { id: '1' })
+        await http.del('/items/:id', { params: { id: '1' } })
+        const { get } = http
+        const list = await get('/items/list', { query: { page: '2' } })
+        if (list.ok) list.data.page.toFixed()
       }
       return <button onClick={run}>Save</button>
     }
@@ -71,7 +75,7 @@ async function check(files: Files) {
 }
 
 test('a correct app passes, and the types of its parts are there', async () => {
-  const root = await check({})
+  const root = await check({ 'app/views/live.web.tsx': 'export default ({ start = 1 }: { start?: number }) => <p>{start}</p>', 'app/views/none.web.tsx': 'export default () => <p>none</p>' })
   const types = await read(root, '.tsugo/types.d.ts')
 
   for (const name of ['store:', '"key": string', '"/account":', '"POST /account/save":', '"items/remove": true', '"DELETE /items/:id":']) expect(types).toContain(name)
@@ -92,9 +96,15 @@ const refused: Array<[string, Files, string]> = [
   ['a hook gives another type', { 'app/lib/hooks.ts': HOOKS.replace('{ user: { id } }', '{ user: { id: 1 } }'), 'app/actions/account/own.ts': 'export default ({ user }: { user: { id: string } }) => user' }, "asks for a value that its hooks do not give"],
   ['a hook asks for a value that no hook gives', { 'app/hooks/items.ts': 'import { withPlan } from "@/lib/hooks"\nexport const before = [withPlan]' }, "Property 'user' is missing"],
   ['the input is not the schema of the file', { 'app/actions/x.ts': 'import { z } from "zod"\nexport const schema = z.object({ a: z.string() })\nexport default ({ input }: { input: { a: number } }) => input' }, 'not assignable'],
-  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("POST /account/save", { size: true })} />' }, 'save.client.tsx'],
-  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("POST /acount/save", { size: "1" })} />' }, 'save.client.tsx'],
-  ['an island calls with a wrong method', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/account/save", { size: "1" })} />' }, 'save.client.tsx'],
+  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/account/save", { body: { size: true } })} />' }, 'save.client.tsx'],
+  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/acount/save", { body: { size: "1" } })} />' }, 'save.client.tsx'],
+  ['an island calls with a wrong method', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.get("/account/save", { query: { size: "1" } })} />' }, 'save.client.tsx'],
+  ['a request without its parameters', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.del("/items/:id")} />' }, 'save.client.tsx'],
+  ['a request without its body', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/account/save")} />' }, 'save.client.tsx'],
+  ['a GET with a body', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.get("/items/list", { body: { page: "1" } })} />' }, 'save.client.tsx'],
+  ['the old call in a page', { 'app/views/open.tsx': page('export const load = ({ call }: Load) => call') }, "http.get('/orders', { query: { page: 2 } })"],
+  ['a live page asks for props', { 'app/views/month.web.tsx': 'export default ({ month }: { month: string }) => <p>{month}</p>' }, 'change its name to app/views/month.client.tsx'],
+  ['a page with "use client" asks for props', { 'app/views/month.tsx': '"use client"\nexport default ({ month }: { month: string }) => <p>{month}</p>' }, 'change its name to app/views/month.client.tsx'],
   ['an action reads the input from the context', { 'app/actions/x.ts': 'export default ({ month }: { month: string }) => month' }, 'If "month" comes from the browser, it is in "input"'],
   ['an action reads the input next to "input"', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ month }: Action) => month' }, 'return input.month'],
   ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],

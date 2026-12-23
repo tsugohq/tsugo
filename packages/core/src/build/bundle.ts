@@ -11,6 +11,7 @@ import type { Manifest } from '@tsugo/core/manifest/scan'
 import { ISLAND, SERVER } from '@tsugo/core/manifest/suffix'
 import type { Plugin } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import { NO_CALL } from '@tsugo/core/runtime/http'
 
 export type Bundle = {
   /** The modules of the app, by file. */
@@ -253,7 +254,9 @@ async function run(root: string, config: BuildConfig): Promise<BuildOutput> {
     return `  ${place}${message}`
   })
 
-  throw new TsugoError(`The app does not compile:\n${lines.join('\n')}`)
+  const help = lines.some(line => line.includes('@tsugo/core/call')) ? `\n\n${NO_CALL}` : ''
+
+  throw new TsugoError(`The app does not compile:\n${lines.join('\n')}${help}`)
 }
 
 const entryIn = (work: string) => join(work, 'server.ts')

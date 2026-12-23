@@ -52,8 +52,11 @@ export type LoadCheck<Files extends readonly unknown[]> = (ctx: Load & Values<Fi
 
 export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M>> }) => unknown
 
-/** Go receives JSON, so a Date is text. It can use the values of the hooks, and these three of the context. */
-export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url'> & { params: Params }>) => unknown
+/** Go receives JSON, so a Date is text. It can use the values of the hooks, and these of the context. */
+export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url' | 'fullUrl'> & { params: Params }>) => unknown
+
+/** A person opens a live page by its address, so nobody gives it a value. */
+export type LiveCheck = (props: object) => unknown
 
 export type HooksCheck<Files extends readonly unknown[]> = ReadonlyArray<(ctx: Context & Values<Files> & { errors: Errors }) => unknown>
 

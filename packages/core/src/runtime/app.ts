@@ -5,8 +5,8 @@ import { areaOf, comparePaths, fillPath, paramsOf, shapeOf } from '@tsugo/core/m
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
-import { createCall } from '@tsugo/core/runtime/call'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
+import { createHttp } from '@tsugo/core/runtime/http'
 import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
@@ -61,14 +61,14 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   }
 
   /** The action receives the cookie and the token of the user, and nothing more of the first request. */
-  const callFor = (request: Request) =>
-    createCall(async (path, init) => {
+  const httpFor = (request: Request) =>
+    createHttp(async (path, init) => {
       const headers = new Headers(init.headers)
 
       for (const name of ['cookie', 'authorization', 'host']) {
         const value = request.headers.get(name)
 
-        if (value) headers.set(name, value)
+        if (value && !headers.has(name)) headers.set(name, value)
       }
 
       // An action on the server can call each action, so the address decides, and not the host.
@@ -78,7 +78,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
-    const response = await handler({ ...deps, request, params, query: new URL(request.url).searchParams, settings, session, url: urlOf(request), call: callFor(request) })
+    const { pathname, search, searchParams } = new URL(request.url)
+    const url = urlOf(request)
+    const response = await handler({ ...deps, request, params, query: searchParams, settings, session, url, fullUrl: url + pathname + search, http: httpFor(request) })
 
     return sessions ? sessions.save(session, response) : response
   }
@@ -179,7 +181,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   return { fetch: async request => apps[hostArea(request)]!.fetch(request) }
 }
 
-/** The address without the name of the subdomain. The complete one works too: call() uses it, and a page goes to the short one. */
+/** The address without the name of the subdomain. The complete one works too: http uses it, and a page goes to the short one. */
 function inArea<T extends { path: string; action?: ActionRoute; run: (request: Request, params: Record<string, string>) => unknown }>(item: T, area: string): T[] {
   const short = item.path.slice(area.length + 1) || '/'
   const goShort = (request: Request, params: Record<string, string>) => moved(fillPath(short, params), 307, request)

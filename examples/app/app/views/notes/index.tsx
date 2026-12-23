@@ -3,9 +3,9 @@ import type { Load, Page } from '@tsugo/core'
 import NewNote from '@/lib/new_note.client'
 import { listNotes } from '@/models/note'
 
-export async function load({ user, db, call }: Load<'/notes'>) {
+export async function load({ user, db, http }: Load<'/notes'>) {
   // This action is in Go, but the page does not know it.
-  const [notes, stats] = await Promise.all([listNotes(db, user.id), call('/notes/stats')])
+  const [notes, stats] = await Promise.all([listNotes(db, user.id), http.get('/notes/stats')])
 
   return { email: user.email, notes, words: stats.ok ? stats.data.words : null }
 }

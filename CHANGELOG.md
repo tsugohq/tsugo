@@ -2,6 +2,19 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.7.0 (not released yet)
+
+### Breaking changes
+
+- **`http` is in place of `call`,** with one function for each method: `http.get`, `http.post`, `http.put`, `http.patch` and `http.del`. `call('POST /orders/:id', { size }, { id })` is now `http.post('/orders/:id', { params: { id }, body: { size } })`, and the input of a GET is in `query`. In an island, the import is `@tsugo/core/http`. The build shows the new form.
+- A live page that asks for a prop stops the build, because nobody gives it.
+- `http` and `fullUrl` are values of the context, so they cannot be the name of a dep.
+
+### Added
+
+- A request to another action can have its own `headers`, and a request that is not GET can have a `query`.
+- `fullUrl` in the context: the public address of the request, with its path and its query. A Go action can ask for it too.
+
 ## 0.6.0 (2026-12-23)
 
 ### Added
