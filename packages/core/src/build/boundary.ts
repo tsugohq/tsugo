@@ -1,10 +1,9 @@
 import { realpathSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { basename, relative, resolve } from 'node:path'
 
 import type { BuildOutput } from 'bun'
 
 import { TsugoError } from '@tsugo/core/errors'
-import { ISLAND } from '@tsugo/core/manifest/suffix'
 
 type Metafile = NonNullable<BuildOutput['metafile']>
 
@@ -18,6 +17,9 @@ type Parts = {
   original: string
   metafile: Metafile
 
+  /** The files of the islands and of the live pages. */
+  islands: string[]
+
   /** A static page is made before anyone opens it, so it cannot know the query. */
   isStatic: boolean
 }
@@ -29,10 +31,11 @@ const HOOKS = ['useState', 'useReducer', 'useEffect', 'useLayoutEffect', 'useIns
 const FIXED = /^app\/views\//
 
 /** React ignores this code on the server without a message, and the person sees a page that does not react. */
-export async function refuseBrowserCode({ root, entry, original, metafile, isStatic }: Parts) {
+export async function refuseBrowserCode({ root, entry, original, metafile, islands, isStatic }: Parts) {
   // Bun writes the paths from the folder where the process started, and without symbolic links.
   const folder = realpathSync(root)
-  const isOfServer = (path: string) => /\.[jt]sx$/.test(path) && !ISLAND.test(path) && path.startsWith(`${folder}/`) && !path.includes('/node_modules/')
+  const live = new Set(islands.map(realOf))
+  const isOfServer = (path: string) => /\.[jt]sx$/.test(path) && !live.has(path) && path.startsWith(`${folder}/`) && !path.includes('/node_modules/')
   const files = [...serverFiles(realpathSync(entry), original, metafile)].filter(isOfServer)
 
   const found = await Promise.all(
@@ -59,7 +62,12 @@ function realOf(path: string): string {
 }
 
 function adviceFor(file: string) {
-  if (FIXED.test(file)) return 'Move this part to its own file, for example app/components/name.client.tsx, and use it in the page.'
+  if (FIXED.test(file)) {
+    const move = 'Move this part to its own file, for example app/components/name.client.tsx, and use it in the page.'
+
+    // A layout is always on the server.
+    return basename(file).startsWith('_') ? move : `${move}\n    Or make all the page live, if it has no "load": change its name to ${file.replace(/(\.server)?\.tsx$/, '.web.tsx')}.`
+  }
 
   return `Change the name of the file to ${file.replace(/(\.server)?\.[jt]sx$/, '.client.tsx')}, and change the imports.`
 }

@@ -5,7 +5,7 @@ import { type Drawn, type Formats, lineFor, type RedirectLine, type RouteLine, R
 import { TsugoError } from '@tsugo/core/errors'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
-import { ISLAND, withoutServer } from '@tsugo/core/manifest/suffix'
+import { COMPONENT, hasUseClient, LIVE, withoutServer, withoutSuffix } from '@tsugo/core/manifest/suffix'
 
 export type ViewEntry = {
   path: string
@@ -18,6 +18,9 @@ export type ViewEntry = {
 
   /** The page is a .md or .mdx file of content/. */
   content?: true
+
+  /** All the page is live: it is a .web.tsx file, or starts with 'use client'. */
+  isLive?: boolean
 }
 
 export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> & {
@@ -75,17 +78,17 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
   if (output === 'static') refuseServerFolders(root)
 
   const hooks = hooksIn(root)
-  const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !ISLAND.test(file))
+  const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !COMPONENT.test(file))
   const known = knownOf(files)
 
   refuseUnknownSpecials(files)
 
   const views: ViewEntry[] = files
     .filter(file => !file.split('/').some(part => part.startsWith('_')))
-    .map(file => {
+    .map((file): ViewEntry => {
       const path = pathOf(file)
 
-      return { path, file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known), params: paramsOf(path), hooks: hooksOf(path, hooks) }
+      return { path, file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known), params: paramsOf(path), hooks: hooksOf(path, hooks), isLive: LIVE.test(file) || hasUseClient(readFileSync(join(root, VIEWS, file), 'utf8')) }
     })
     .concat(contentIn(root, known, hooks))
     .sort((a, b) => comparePaths(a.path, b.path))
@@ -237,15 +240,19 @@ function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[])
     })
 }
 
-/** The views by their name without ".server". */
+/** The views by their name without ".server" or ".web". */
 function knownOf(files: string[]): Map<string, string> {
   const known = new Map<string, string>()
 
   for (const file of files) {
-    const name = withoutServer(file)
+    const name = withoutSuffix(file)
     const other = known.get(name)
 
-    if (other) throw new TsugoError(`Two files are the same view. Keep one of them:\n  ${VIEWS}/${other}\n  ${VIEWS}/${file}`)
+    if (other) {
+      const help = [other, file].some(name => LIVE.test(name)) ? '\n\nA .web.tsx file is a page. A component that a page imports has the name .client.tsx.' : ''
+
+      throw new TsugoError(`Two files are the same view. Keep one of them:\n  ${VIEWS}/${other}\n  ${VIEWS}/${file}${help}`)
+    }
 
     known.set(name, file)
   }

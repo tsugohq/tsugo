@@ -44,7 +44,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   const islands = new Map<string, Island>()
   const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands)
 
-  await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, isStatic: output === 'static' })
+  await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
   // The bundler finds the islands in any order, and the names of the shared files depend on it.
   const sorted = [...islands.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -90,7 +90,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     external: EXTERNAL,
     sourcemap: 'inline',
     metafile: true,
-    plugins: [islandPlugin(root, islands), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
+    plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
   })
 }
 
@@ -145,9 +145,10 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
   return { outputs, scripts }
 }
 
-/** On the server, the default component of a .client.tsx or .web.tsx file becomes an island. */
-function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
+/** On the server, the default component of a .client.tsx or .web.tsx file, or of a page with 'use client', becomes an island. */
+function islandPlugin(root: string, islands: Map<string, Island>, pages: string[]): BunPlugin {
   const transpiler = new Bun.Transpiler({ loader: 'tsx' })
+  const names = pages.map(file => `/${file.replace(/[^\w/]/g, '\\$&')}$`)
 
   return {
     name: 'tsugo-islands',
@@ -160,10 +161,15 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
         contents: await Bun.file(path.slice(0, -ORIGINAL.length)).text(),
       }))
 
-      builder.onLoad({ filter: ISLAND }, async ({ path }) => {
+      builder.onLoad({ filter: new RegExp([ISLAND.source, ...names].join('|')) }, async ({ path }) => {
         const file = relative(root, path)
         const source = await Bun.file(path).text()
         const { exports } = transpiler.scan(source)
+        const other = exports.find(name => name !== 'default')
+
+        if (other && pages.includes(file)) {
+          throw new TsugoError(`${file} is a live page, and its code goes to the browser. So it cannot export "${other}". Put the live part in a .client.tsx file, and import it in a page of the server that has "${other}".`)
+        }
 
         if (exports.length !== 1 || exports[0] !== 'default') {
           throw new TsugoError(`${file} must export only a default component. Put the other exports in a different file.`)
@@ -176,7 +182,7 @@ function islandPlugin(root: string, islands: Map<string, Island>): BunPlugin {
           throw new TsugoError(`${file} uses ${variable[0]}, but a browser has no environment variables. Send the value as a prop.`)
         }
 
-        const name = `${basename(path).replace(ISLAND, '').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
+        const name = `${basename(path).replace(ISLAND, '').replace(/\.tsx$/, '').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
 
         islands.set(path, { name, file: path })
 

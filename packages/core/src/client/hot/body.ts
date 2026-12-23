@@ -1,6 +1,11 @@
 import { Idiomorph } from 'idiomorph'
 
+import { childrenOf, htmlOf, setChildren } from '@tsugo/core/client/children'
+
 type Attributes = Map<string, string>
+
+/** An element, and its new HTML. */
+type Work = { element: HTMLElement; html: string }
 
 const fromServer = new WeakSet<Node>()
 const roots = new Map<Element, Attributes>()
@@ -21,15 +26,20 @@ export function changeBody(next: Document) {
 
   const release = protectAdded()
 
-  Idiomorph.morph(document.body, next.body.innerHTML, {
-    morphStyle: 'innerHTML',
+  // The children of an island can contain other islands, so a change can add more work.
+  const work: Work[] = [{ element: document.body, html: next.body.innerHTML }]
 
-    callbacks: {
-      beforeNodeMorphed: (old: Node, node: Node) => !isIsland(old) || !isIsland(node) || changeIsland(old, node),
-      beforeNodeRemoved: (node: Node) => node.parentNode !== document.body || fromServer.has(node),
-      beforeAttributeUpdated: (name: string, element: Element) => !isOfPerson(name, element),
-    },
-  })
+  for (const { element, html } of work) {
+    Idiomorph.morph(element, html, {
+      morphStyle: 'innerHTML',
+
+      callbacks: {
+        beforeNodeMorphed: (old: Node, node: Node) => !isIsland(old) || !isIsland(node) || changeIsland(old, node, work),
+        beforeNodeRemoved: (node: Node) => node.parentNode !== document.body || fromServer.has(node),
+        beforeAttributeUpdated: (name: string, element: Element) => !isOfPerson(name, element),
+      },
+    })
+  }
 
   release()
 
@@ -55,9 +65,10 @@ function protectAdded(): () => void {
 }
 
 /** Only React changes the inside of an island. Another island in the same place starts from the new HTML. */
-function changeIsland(old: HTMLElement, next: HTMLElement): boolean {
+function changeIsland(old: HTMLElement, next: HTMLElement, work: Work[]): boolean {
   if (old.dataset.name === next.dataset.name) {
     old.dataset.props = next.dataset.props
+    changeChildren(old, htmlOf(next), work)
 
     return false
   }
@@ -65,6 +76,20 @@ function changeIsland(old: HTMLElement, next: HTMLElement): boolean {
   window.__tsugo.unmount?.(old)
 
   return true
+}
+
+/** React does not change the inside of the children, so they keep the state of their islands. */
+function changeChildren(island: HTMLElement, html: string | null, work: Work[]) {
+  const children = childrenOf(island)
+
+  if (children?.html === (html ?? undefined)) return
+
+  // The island had no children before, or has none now.
+  if (!children || html === null) return setChildren(island, html)
+
+  children.html = html
+
+  for (const element of children.shown) work.push({ element, html })
 }
 
 /** The person wrote in this field, or opened this element. */

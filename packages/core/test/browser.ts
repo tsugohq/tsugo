@@ -17,6 +17,18 @@ export function openBrowser(options?: Options) {
 }
 
 export async function closeBrowser() {
+  const { hydrate } = await import('@tsugo/core/client/hydrate')
+
+  // An island that did not start yet cannot stop without an error.
+  await Bun.sleep(50)
+
+  // The next test file has another document, so the islands of this one must stop now.
+  document.body.innerHTML = ''
+
+  Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true })
+
+  hydrate('none', () => null)
+
   // React does its last work after the test.
   await Bun.sleep(50)
 

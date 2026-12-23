@@ -7,12 +7,15 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 ### Added
 
 - `.server.tsx`, an optional suffix for a view that is only for the server. `index.server.tsx` is the same page as `index.tsx`. It also works for `_layout`, `_404` and `_offline`.
-- `.web.tsx`, a second name for `.client.tsx`.
+- A live page: `app/views/counter.web.tsx` is `/counter`, and all of it works in the browser. `'use client'` at the top of a page does the same. Its layout stays on the server.
+- The children of an island can be JSX of the server. The island can show, hide or move them, and they can contain other islands and `async` components.
+- In other folders, `.web.tsx` is a second name for `.client.tsx`.
+- The `title`, `meta` and `link` tags of an island go in `<head>`.
 - `dev` and `build` stop when the code of a `.server.tsx` file goes to the browser.
 
 ### Breaking changes
 
-- `app/views/report.web.tsx` was a page at `/report.web`, and `report.server.tsx` at `/report.server`. Now the first is an island, and the second is the page `/report`.
+- `app/views/report.web.tsx` was a page at `/report.web`, and `report.server.tsx` at `/report.server`. Now they are the page `/report`.
 
 ## 0.5.0 (2026-12-23)
 

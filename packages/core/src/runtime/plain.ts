@@ -10,7 +10,14 @@ export function assertPlain(value: unknown, path: string): void {
     return Object.entries(value).forEach(([key, item]) => assertPlain(item, `${path}.${key}`))
   }
 
-  throw new Error(`${path} is ${nameOf(value)}. An island receives only plain data: text, numbers, booleans, lists and objects.`)
+  throw new Error(`${path} is ${nameOf(value)}. An island receives only plain data: text, numbers, booleans, lists and objects. Only its children can be JSX.`)
+}
+
+/** True for an element of React, and for a list that has one. */
+export function hasJsx(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasJsx)
+
+  return typeof value === 'object' && value !== null && '$$typeof' in value
 }
 
 function nameOf(value: unknown): string {

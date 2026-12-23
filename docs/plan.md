@@ -104,8 +104,10 @@ export default defineConfig({
   them to the `<head>`.
 - The server renders the HTML. Only `*.client.tsx` files send JavaScript to the browser.
 - The props of an island are plain data. Islands do not share a React context.
-- The end of the name is only for `.tsx`: `.web.tsx` is the same as `.client.tsx`, and `.server.tsx` is
-  the same page as `.tsx`, but its code cannot go to the browser.
+- The end of the name is only for `.tsx`. In `app/views`, `.web.tsx` is a page that is all live, and
+  `.client.tsx` is a component. `'use client'` in a page is the same as `.web.tsx`. `.server.tsx` is the
+  same page as `.tsx`, but its code cannot go to the browser.
+- The children of an island are HTML of the server. The browser keeps this HTML, and never renders it.
 - A `.client.tsx` file has only a default component, and cannot read environment variables. The
   build stops in the two cases.
 - `import '@/site.css'` in any file adds it to the one CSS file of the app.

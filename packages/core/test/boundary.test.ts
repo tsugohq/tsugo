@@ -45,7 +45,8 @@ test('only a static page cannot read the query', () => {
 const state = 'import { useState } from "react"\nexport default function Part() { const [a] = useState("part"); return <i>{a}</i> }'
 
 const refused: Array<[title: string, files: Files, message: string]> = [
-  ['a page', { 'app/views/index.tsx': state }, 'app/views/index.tsx: useState\n    Move this part to its own file, for example app/components/name.client.tsx'],
+  ['a page', { 'app/views/index.tsx': state }, 'app/views/index.tsx: useState\n    Move this part to its own file, for example app/components/name.client.tsx, and use it in the page.\n    Or make all the page live, if it has no "load": change its name to app/views/index.web.tsx.'],
+  ['a layout', { 'app/views/index.tsx': page('a'), 'app/views/_layout.tsx': state }, 'app/views/_layout.tsx: useState\n    Move this part'],
   ['a component', { 'app/views/index.tsx': 'import Part from "../components/part"\nexport default () => <Part />', 'app/components/part.tsx': state }, 'app/components/part.tsx: useState\n    Change the name of the file to app/components/part.client.tsx'],
 ]
 

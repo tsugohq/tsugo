@@ -28,10 +28,11 @@ test('.server.tsx is the same page, layout and 404 as .tsx', async () => {
   expect(await read(root, 'out/404.html')).toContain('nothing here')
 })
 
-test('.web.tsx is the same as .client.tsx, and is not a page', async () => {
+test('outside app/views, .web.tsx is the same as .client.tsx', async () => {
   const root = await makeApp({
-    'app/views/index.tsx': 'import A from "./a.web"\nimport B from "./b.client"\nexport default () => <main><A /><B /></main>',
-    'app/views/a.web.tsx': COUNTER,
+    'app/views/index.tsx': 'import A from "@/a.web"\nimport B from "./b.client"\nexport default () => <main><A /><B /></main>',
+    'app/a.web.tsx': COUNTER,
+    'tsconfig.json': TSCONFIG,
     'app/views/b.client.tsx': COUNTER,
   })
 
@@ -49,6 +50,10 @@ const SECRET = 'export const secret = "very-secret"\nexport default () => <b>{se
 
 const refused: Array<[title: string, files: Files, message: string]> = [
   ['two files are the same page', { 'app/views/index.tsx': page('a'), 'app/views/index.server.tsx': page('b') }, 'Two files are the same view. Keep one of them:\n  app/views/index.server.tsx\n  app/views/index.tsx'],
+  ['a page and a live page are the same', { 'app/views/a.tsx': page('a'), 'app/views/a.web.tsx': COUNTER }, 'has the name .client.tsx'],
+  ['a layout is live', { 'app/views/index.tsx': page('a'), 'app/views/_layout.web.tsx': COUNTER }, 'only _layout.tsx'],
+  ['a live page has a load', { 'app/views/index.web.tsx': `${COUNTER}\nexport const load = () => ({})` }, 'app/views/index.web.tsx is a live page, and its code goes to the browser. So it cannot export "load"'],
+  ['a page with "use client" has a load', { 'app/views/index.tsx': `'use client'\n${COUNTER}\nexport const load = () => ({})` }, 'app/views/index.tsx is a live page'],
   ['a .server.tsx file has code for the browser', { 'app/views/index.tsx': 'import P from "../components/part.server"\nexport default () => <P />', 'app/components/part.server.tsx': COUNTER }, 'Change the name of the file to app/components/part.client.tsx'],
   ['an island imports a .server.tsx file', { 'app/views/index.tsx': 'import I from "../i.client"\nexport default () => <I />', 'app/i.client.tsx': 'import S from "./s.server"\nexport default () => <S />', 'app/s.server.tsx': SECRET }, 'app/i.client.tsx imports app/s.server.tsx, and its code goes to the browser'],
   ['another file brings it to the island', { 'tsconfig.json': TSCONFIG, 'app/views/index.tsx': 'import I from "../i.web"\nexport default () => <I />', 'app/i.web.tsx': 'import M from "./middle"\nexport default () => <M />', 'app/middle.tsx': 'import S from "@/s.server"\nexport default () => <S />', 'app/s.server.tsx': SECRET }, 'app/middle.tsx imports app/s.server.tsx'],

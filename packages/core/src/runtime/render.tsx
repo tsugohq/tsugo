@@ -1,8 +1,9 @@
 import type { ComponentType, ReactNode } from 'react'
-import { renderToReadableStream } from 'react-dom/server'
 
 import { PwaTags } from '@tsugo/core/pwa/tags'
 import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
+import { type Collected, CollectedContext } from '@tsugo/core/runtime/collect'
+import { toHtml } from '@tsugo/core/runtime/html'
 import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
 
@@ -31,7 +32,20 @@ export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ct
   const { pathname, search } = new URL(ctx.request.url)
   const place: Place = { params: ctx.params, address: pathname + search }
 
-  return new Response(await toHtml(<PlaceContext value={place}><WithAssets assets={assets}>{tree}</WithAssets></PlaceContext>), {
+  const collected: Collected = { head: new Set() }
+
+  const html = await toHtml(
+    <PlaceContext value={place}>
+      <CollectedContext value={collected}>
+        <WithAssets assets={assets}>{tree}</WithAssets>
+      </CollectedContext>
+    </PlaceContext>,
+  )
+
+  if (!/^(<!doctype html>)?<html[\s>]/i.test(html)) throw new Error('The first layout must render <html>')
+
+  // A function, because "$" in the text of a title has a meaning in replace().
+  return new Response(html.replace('</head>', end => [...collected.head].join('') + end), {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })
@@ -48,24 +62,6 @@ function WithAssets({ assets, children }: { assets: Assets; children: ReactNode 
       {children}
     </AssetsContext>
   )
-}
-
-/** Waits for the complete page. An error in any component stops it. */
-async function toHtml(document: ReactNode): Promise<string> {
-  const errors: unknown[] = []
-  const stream = await renderToReadableStream(document, { onError: error => void errors.push(error) })
-
-  await stream.allReady
-
-  const html = await new Response(stream).text()
-
-  if (errors.length) throw errors[0]
-
-  if (!/^(<!doctype html>)?<html[\s>]/i.test(html)) {
-    throw new Error('The first layout must render <html>')
-  }
-
-  return html
 }
 
 function props(value: unknown): object {
