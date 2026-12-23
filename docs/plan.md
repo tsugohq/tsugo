@@ -52,6 +52,7 @@ Go changes its imports. We accept this until version 1.0.
 
 ```text
 tsugo.config.ts      name, url, output, settings, plugins
+config/routes.ts     the method and the address of the actions
 
 app/
 ├── views/           pages, _layout.tsx, .client.tsx islands
@@ -150,8 +151,28 @@ export default function OrderPage({ order }: Page<typeof load>) {
 
 ### Actions
 
-One file is one action. The default function answers `POST`. A file can export `GET`, `POST` or
-`DELETE` instead.
+One file is one action, with a default function. The user decided this on 2026-12-23, after a list of
+questions: `config/routes.ts` has the method and the address, as in Rails, and no comment or function
+name has them.
+
+```ts
+import { routes } from '@tsugo/core'
+
+export default routes(({ post, patch }) => {
+  post('/orders', 'orders/create')
+  patch('/orders/:id', 'orders/update')
+  post('/subscribe', 'subscribe', { origin: 'any' })
+})
+```
+
+- The second text is the file in `app/actions`, `.ts` or `.go`, without its extension.
+- An action without a line is `GET`, at the address of its folder. Pages of other sites cannot call it
+  or link to it, because it can be a mistake. A line with `get` opens it.
+- A line replaces the address of the folder. One action can have more than one line.
+- `{ origin: 'any' }` lets a browser on another site call an action that is not `GET`.
+- `call('/report')` is `GET`, and the other methods are in the name: `call('POST /orders')`.
+- The verbs are `get`, `post`, `put`, `patch` and `del`. JavaScript does not accept `delete` as a name.
+- Pages stay in folders, and they are always `GET`.
 
 ```ts
 import { z } from 'zod'
@@ -171,7 +192,7 @@ export default async function deleteAccount({ user, accounts }: Action<typeof sc
 }
 ```
 
-- `actions/api/v1/orders/[id].ts` is `/api/v1/orders/:id`. There is no separate concept for an API.
+- Without a line, `actions/api/v1/orders/[id].ts` is `/api/v1/orders/:id`. There is no separate concept for an API.
 - An input that is not valid gives a 422 with `{ ok: false, errors: { field: [...] } }`, and the
   action does not run.
 - The export is `schema` and the value is `input`. With one name, `Action<typeof input>` would point to
@@ -425,7 +446,7 @@ end-to-end test uses a Go action with Postgres, and checks that the image has no
 
 - The Go module is in the npm package (`node_modules/@tsugo/core/go`), so the two sides have one version.
 - The Go program describes its own types, and the build changes them to TypeScript.
-- `//tsugo:method GET` above `func Report` in `report.go` sets the method. Without it, the method is `POST`. A file with different code for two methods can also have `GetReport`, `PutReport`, `PatchReport` and `DeleteReport`. `//tsugo:origin any` opens the action to other sites.
+- `report.go` has `func Report`. Its method and its address are in `config/routes.ts`, as for TypeScript.
 - Not in Go: hooks, deps and files.
 
 Done when the five criteria of section 7 pass in the automatic tests.

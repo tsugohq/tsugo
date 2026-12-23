@@ -92,8 +92,9 @@ test('routes shows the methods, the files and the hooks', async () => {
     'tsugo.config.ts': SERVER,
     'app/views/_404.tsx': page('none'),
     'app/hooks/orders.ts': 'export const before = []',
-    'app/actions/orders.ts': 'export const GET = () => 1\nexport default () => 1',
-    'app/actions/again.ts': 'export { GET } from "./orders"',
+    'app/actions/orders.ts': 'export default () => 1',
+    'app/actions/again.ts': 'export default () => 1',
+    'config/routes.ts': 'import { routes } from "@tsugo/core"\nexport default routes(({ get, post }) => { get("/orders", "orders"); post("/orders", "orders") })',
   })
 
   await main(['routes'], root, script)

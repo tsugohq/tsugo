@@ -9,7 +9,7 @@ export default function NewNote() {
     event.preventDefault()
     setBusy(true)
 
-    const result = await call('/notes', new FormData(event.currentTarget))
+    const result = await call('POST /notes', new FormData(event.currentTarget))
 
     if (result.ok) return location.reload()
 

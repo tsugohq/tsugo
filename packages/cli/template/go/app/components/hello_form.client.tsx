@@ -8,7 +8,7 @@ export default function HelloForm() {
     event.preventDefault()
 
     const name = String(new FormData(event.currentTarget).get('name'))
-    const result = await call('/hello', { name })
+    const result = await call('POST /hello', { name })
 
     setText(result.ok ? result.data.text : (result.errors.name?.[0] ?? 'Try again'))
   }

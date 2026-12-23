@@ -4,7 +4,7 @@ import { type Bridge, createBridge } from '@tsugo/core/bridge/process'
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
 import { buildGo, type GoBuild } from '@tsugo/core/build/go'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
-import { type LoadedConfig, loadConfig } from '@tsugo/core/config/load'
+import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
@@ -28,7 +28,7 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 /** Does all the work that "build" and "dev" share. */
 export async function prepare(root: string, isDev = false): Promise<Project> {
   const config = await loadConfig(root)
-  const manifest = scan(root, config.output)
+  const manifest = scan(root, config.output, await loadRoutes(root, config.output))
 
   const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
@@ -48,8 +48,8 @@ export async function prepare(root: string, isDev = false): Promise<Project> {
 
   await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
   await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
-  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, routes.actions, go?.routes))
-  await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, routes.actions, go?.routes))
+  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, go?.routes))
+  await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, go?.routes))
 
   const assets = { ...bundled.assets, pwa: pwa.head }
   const files = [...bundled.files, ...pwa.files]

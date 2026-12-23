@@ -15,7 +15,7 @@ export async function checkTypes(root: string): Promise<void> {
       extends: '../tsconfig.json',
       compilerOptions: { noEmit: true, strict: true, skipLibCheck: true },
       files: ['check.ts', 'types.d.ts'],
-      include: ['../app/**/*.ts', '../app/**/*.tsx', '../tsugo.config.ts'],
+      include: ['../app/**/*.ts', '../app/**/*.tsx', '../config/**/*.ts', '../tsugo.config.ts'],
     }),
   )
 

@@ -16,7 +16,7 @@ import { startDeps } from '@tsugo/core/runtime/deps'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
 
-const FOLDERS = ['app', 'content', 'public']
+const FOLDERS = ['app', 'config', 'content', 'public']
 const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', 'go.mod', 'go.sum', ...FOLDERS])
 const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
 

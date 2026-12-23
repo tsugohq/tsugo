@@ -132,6 +132,7 @@ const refused: Array<[string, Files, string]> = [
   ['hook in a static layout', { ...home, 'app/views/_layout.tsx': 'export const before = []\nexport default () => null' }, 'exports "before"'],
   ['action in a static site', { ...home, 'app/actions/contact.ts': '' }, 'app/actions/contact.ts needs a server'],
   ['Go in a static site', { ...home, 'app/actions/report.go': '' }, 'app/actions/report.go needs a server'],
+  ['routes in a static site', { ...home, 'config/routes.ts': 'export default []' }, 'config/routes.ts needs a server'],
   ['hooks folder in a static site', { ...home, 'app/hooks/index.ts': '' }, 'app/hooks/index.ts needs a server'],
   ['unknown file with _', { ...home, 'app/views/_menu.tsx': page('x') }, 'only _layout.tsx, _404.tsx and _offline.tsx'],
   ['404 in a subfolder', { ...home, 'app/views/a/_404.tsx': page('x') }, '_404.tsx can only be in app/views'],

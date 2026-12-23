@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { lineFor, type RouteLine, ROUTES } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
-import { goPath, type GoSource, readGo } from '@tsugo/core/manifest/go'
-import { comparePaths, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
+import { goPath, readGo } from '@tsugo/core/manifest/go'
+import { comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 
 export type ViewEntry = {
   path: string
@@ -19,8 +20,18 @@ export type ViewEntry = {
 }
 
 export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> & {
-  /** The functions of a .go file. */
-  go?: GoSource
+  /** The name of the file in config/routes.ts, for example orders/create. */
+  name: string
+  method: string
+
+  /** No line of config/routes.ts names it, so it is GET at the address of its folder. */
+  isDefault: boolean
+
+  /** A page of another site can call it. */
+  isOpen: boolean
+
+  /** The function of a .go file. */
+  go?: string
 }
 
 export type HookEntry = { area: string; file: string }
@@ -52,7 +63,7 @@ const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', '
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server'): Manifest {
+export function scan(root: string, output: 'static' | 'server', lines: RouteLine[] = []): Manifest {
   if (output === 'static') refuseServerFolders(root)
 
   const hooks = hooksIn(root)
@@ -71,12 +82,13 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
     .concat(contentIn(root, known, hooks))
     .sort((a, b) => comparePaths(a.path, b.path))
 
-  const actions = actionsIn(root, hooks)
+  const actions = actionsIn(root, hooks, lines)
 
   if (!views.length && !actions.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
 
   refuseConflicts(views)
-  refuseConflicts(actions)
+  refuseConflicts(actions.map(({ method, path, file }) => ({ path: `${method} ${path}`, file })))
+  refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions])
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known) } : null)
@@ -84,17 +96,52 @@ export function scan(root: string, output: 'static' | 'server'): Manifest {
   return { views, actions, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
-function actionsIn(root: string, hooks: HookEntry[]): ActionEntry[] {
-  return codeIn(root, ACTIONS)
-    .map(file => {
-      const isGo = file.endsWith('.go')
-      const path = pathOf(isGo ? goPath(file) : file, ACTIONS)
-      const name = `${ACTIONS}/${file}`
-      const entry: ActionEntry = { path, file: name, params: paramsOf(path), hooks: hooksOf(path, hooks) }
+/** The lines of config/routes.ts, and then a GET for each file that no line names. */
+function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): ActionEntry[] {
+  const files = actionFiles(root)
+  const named = new Set(lines.map(({ action }) => action))
 
-      return isGo ? { ...entry, go: readGo(name, readFileSync(join(root, name), 'utf8')) } : entry
-    })
-    .sort((a, b) => comparePaths(a.path, b.path))
+  const entryOf = (name: string, file: string, { method, path, anyOrigin }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
+    const entry = { name, method, path, file, params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault) }
+
+    return file.endsWith('.go') ? { ...entry, go: readGo(file, readFileSync(join(root, file), 'utf8')) } : entry
+  }
+
+  const written = lines.map(({ action, ...line }) => {
+    const file = files.get(action)
+
+    if (!isAddress(line.path)) throw new TsugoError(`${ROUTES}: "${line.path}" is not a valid address. Write it as in this example: /orders/:id`)
+
+    if (!file) throw new TsugoError(`${ROUTES}: there is no ${ACTIONS}/${action}.ts and no ${ACTIONS}/${action}.go. The actions are: ${[...files.keys()].join(', ') || 'none'}`)
+
+    return entryOf(action, file, line, false)
+  })
+
+  const others = [...files].filter(([name]) => !named.has(name)).map(([name, file]) => {
+    const short = file.slice(ACTIONS.length + 1)
+    const path = pathOf(file.endsWith('.go') ? goPath(short) : short, ACTIONS)
+
+    return entryOf(name, file, { method: 'GET', path, anyOrigin: false }, true)
+  })
+
+  return [...written, ...others].sort((a, b) => comparePaths(a.path, b.path))
+}
+
+/** The files by their name, which has no .ts or .go. */
+function actionFiles(root: string): Map<string, string> {
+  const files = new Map<string, string>()
+
+  for (const short of codeIn(root, ACTIONS)) {
+    const name = short.replace(/\.(ts|go)$/, '')
+    const file = `${ACTIONS}/${short}`
+    const other = files.get(name)
+
+    if (other) throw new TsugoError(`Two files are the action ${name}:\n  ${other}\n  ${file}`)
+
+    files.set(name, file)
+  }
+
+  return files
 }
 
 /** app/hooks/index.ts is for the complete app, and app/hooks/account.ts for /account and all below it. */
@@ -180,6 +227,15 @@ function refuseConflicts(entries: Array<{ path: string; file: string }>) {
     if (other) throw new TsugoError(`Two files have the address ${view.path}:\n  ${other.file}\n  ${view.file}`)
 
     seen.set(shape, view)
+  }
+}
+
+function refuseTwoReads(views: ViewEntry[], actions: ActionEntry[]) {
+  for (const { path, file, name, isDefault } of actions.filter(({ method }) => method === 'GET')) {
+    const view = views.find(view => shapeOf(view.path) === shapeOf(path))
+    const help = isDefault ? `. The action is GET because no line in ${ROUTES} names it. For POST, write: ${lineFor('POST', path, name)}` : ''
+
+    if (view) throw new TsugoError(`${view.file} and ${file} both answer GET ${path}${help}`)
   }
 }
 

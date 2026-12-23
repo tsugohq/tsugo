@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
 import { build } from '@tsugo/core/build/build'
 
-import { CONFIG, exists, type Files, makeApp, page, removeApps, SERVER, writeFiles } from '@test/app'
+import { CONFIG, exists, type Files, makeApp, page, removeApps, routesFile, SERVER, writeFiles } from '@test/app'
 
 let close: () => void | Promise<void> = () => {}
 
@@ -210,6 +210,7 @@ test('an app with a server: actions, session, deps, and a new version after a ch
   const { dev, change, root } = await start({
     'tsugo.config.ts': SERVER,
     'app/deps/db.ts': 'export default { start: () => { devLog.push("start"); return 1 }, stop: () => { devLog.push("stop") } }',
+    'config/routes.ts': routesFile("post('/in', 'in')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana"); return { ok: true } }',
     'app/views/index.tsx': 'export const load = ({ session, db }) => ({ id: session.get("id"), db })\nexport default ({ id, db }) => <p>one {id} {db}</p>',
   })
@@ -239,7 +240,7 @@ test('an app with a server: actions, session, deps, and a new version after a ch
 
 test('gives each hint one time, until the next change', async () => {
   const raw = 'export default ({ month }) => ({ month })'
-  const { dev, events, change } = await start({ 'tsugo.config.ts': SERVER, 'app/views/index.tsx': page('one'), 'app/actions/raw.ts': raw, 'app/actions/good.ts': 'export default ({ request }) => request.json()' })
+  const { dev, events, change } = await start({ 'tsugo.config.ts': SERVER, 'config/routes.ts': routesFile("post('/raw', 'raw')", "post('/good', 'good')"), 'app/views/index.tsx': page('one'), 'app/actions/raw.ts': raw, 'app/actions/good.ts': 'export default ({ request }) => request.json()' })
 
   const post = (path: string, body?: string) => dev.fetch(new Request(`http://localhost:3000${path}`, { method: 'POST', body, headers: { 'content-type': 'application/json' } }))
   const hints = () => events.flatMap(({ hint }) => hint ?? [])
@@ -261,4 +262,33 @@ test('gives each hint one time, until the next change', async () => {
   await post('/raw')
 
   expect(hints()).toHaveLength(3)
+})
+
+test('tells the line that an action needs, and reads config/routes.ts again', async () => {
+  const { dev, events, change, root } = await start({ 'tsugo.config.ts': SERVER, 'app/views/index.tsx': page('one'), 'app/actions/send.ts': 'export default ({ request }) => request.method' })
+
+  const ask = (init: RequestInit) => dev.fetch(new Request('http://localhost:3000/send', init))
+  const hints = () => events.flatMap(({ hint }) => hint ?? [])
+
+  expect((await ask({ method: 'POST' })).status).toBe(405)
+  expect((await ask({ method: 'OPTIONS' })).status).toBe(405)
+  expect((await ask({ headers: { 'sec-fetch-site': 'cross-site' } })).status).toBe(403)
+
+  expect(hints()).toHaveLength(2)
+  expect(hints()[0]).toContain("The action is GET, because no line in config/routes.ts names it. For POST, write:")
+  expect(hints()[0]).toContain("export default routes(({ post }) => {\n    post('/send', 'send')\n  })")
+  expect(hints()[1]).toContain("get('/send', 'send')")
+
+  // The folder config/ is new.
+  await change({ 'config/routes.ts': routesFile("post('/send', 'send')"), 'app/views/index.tsx': page('two') }, '/', 'two')
+
+  for (let i = 0; i < 200 && (await ask({ method: 'POST' })).status !== 200; i++) await Bun.sleep(20)
+
+  expect(await (await ask({ method: 'POST' })).json()).toBe('POST')
+
+  await writeFiles(root, { 'config/routes.ts': routesFile("put('/send', 'send')") })
+
+  for (let i = 0; i < 200 && (await ask({ method: 'PUT' })).status !== 200; i++) await Bun.sleep(20)
+
+  expect((await ask({ method: 'POST' })).status).toBe(405)
 })

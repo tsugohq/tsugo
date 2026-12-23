@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 
 import type { ContentPage } from '@tsugo/core/content/types'
+import type { ActionEntry } from '@tsugo/core/manifest/scan'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Call } from '@tsugo/core/runtime/call'
 import type { Dep } from '@tsugo/core/runtime/deps'
@@ -21,7 +22,7 @@ export type Context = {
   /** The public address of the app, for a link in an email for example. */
   url: string
 
-  /** Calls an action of the app as the same user: await call('GET /orders'). Its hooks run too. */
+  /** Calls an action of the app as the same user: await call('/orders'). Its hooks run too. */
   call: Call
 } & Tsugo.Deps
 
@@ -91,15 +92,10 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = {
-  path: string
-  method: string
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefault' | 'isOpen'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet
-
-  /** True for an action that other sites can call from a browser. */
-  anyOrigin: boolean
 }
 
 export type Routes = {

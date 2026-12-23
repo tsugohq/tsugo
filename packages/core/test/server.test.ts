@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createServer } from '@tsugo/core/adapters/server'
 import { prepare } from '@tsugo/core/build/prepare'
 
-import { type Files, makeApp, page, removeApps, SECRET, SERVER } from '@test/app'
+import { type Files, makeApp, page, removeApps, routesFile, SECRET, SERVER } from '@test/app'
 
 afterAll(removeApps)
 
@@ -35,6 +35,17 @@ const cookieOf = (response: Response) => response.headers.getSetCookie()[0]?.spl
 const log: string[] = ((globalThis as Record<string, unknown>).tsugoLog = [])
 
 const files: Files = {
+  'config/routes.ts': routesFile(
+    "post('/sign-in', 'sign-in')",
+    "post('/sign-out', 'sign-out')",
+    "post('/account/delete', 'account/delete')",
+    "post('/contact', 'contact')",
+    "post('/api/items', 'api/items/create')",
+    "get('/api/items/:id', 'api/items/show')",
+    "del('/api/items/:id', 'api/items/show')",
+    "post('/hook', 'hook', { origin: 'any' })",
+    "post('/fail', 'fail')",
+  ),
   'app/lib/hooks.ts': `
     import { redirect } from '@tsugo/core'
     export const signedIn = ({ request, session }) => {
@@ -76,12 +87,12 @@ const files: Files = {
   `,
   'app/actions/api/items.ts': `
     import { z } from 'zod'
-    export const schema = { GET: z.object({ page: z.coerce.number().default(1) }) }
-    export const GET = ({ input }) => input
-    export const POST = async ({ request, input }) => ({ raw: await request.text(), input: input ?? null })
+    export const schema = z.object({ page: z.coerce.number().default(1) })
+    export default ({ input }) => input
   `,
-  'app/actions/api/items/[id].ts': 'export const DELETE = ({ params }) => params\nexport const GET = ({ params }) => params',
-  'app/actions/hook.ts': 'export const origin = "any"\nexport default () => ({ ok: true })',
+  'app/actions/api/items/create.ts': 'export default async ({ request, input }) => ({ raw: await request.text(), input: input ?? null })',
+  'app/actions/api/items/show.ts': 'export default ({ params }) => params',
+  'app/actions/hook.ts': 'export default () => ({ ok: true })',
   'app/actions/hook.test.ts': 'throw new Error("a test is not a route")',
   'app/actions/fail.ts': 'export default () => { throw new Error("password is hunter2") }',
   'public/a.txt': 'public file',
@@ -269,7 +280,7 @@ test('deps start in order, arrive in the context, and stop in the other order', 
     'tsugo.config.ts': SERVER.replace('})', ', settings: { key: { env: "KEY" } } })'),
     'app/deps/a.ts': dep('a'),
     'app/deps/b.ts': dep('b'),
-    'app/actions/x.ts': 'export const GET = ({ a, b }) => [a, b]',
+    'app/actions/x.ts': 'export default ({ a, b }) => [a, b]',
   }, { KEY: 'k-' })
 
   expect(await (await ask('/x')).json()).toEqual(['k-a', 'k-b'])
@@ -293,10 +304,16 @@ const refused: Array<[string, Files, string, Record<string, string>?]> = [
   ['a hook that is not a function', { 'app/actions/a.ts': `${action}\nexport const before = [undefined]` }, 'must be a list of functions'],
   ['an action with a wrong export', { 'app/actions/a.ts': `${action}\nexport const shema = 1` }, 'exports "shema"'],
   ['an action without a function', { 'app/actions/a.ts': 'export const schema = { "~standard": {} }' }, 'must have a default function'],
-  ['default and POST', { 'app/actions/a.ts': `${action}\nexport const POST = () => 1` }, 'cannot also export POST'],
+  ['a method as the name of a function', { 'app/actions/a.ts': 'export const POST = () => 1' }, 'app/actions/a.ts exports "POST"'],
+  ['an origin in the action', { 'app/actions/a.ts': `${action}\nexport const origin = "any"` }, 'are in config/routes.ts'],
   ['input that is not a schema', { 'app/actions/a.ts': `${action}\nexport const schema = 1` }, 'must be a schema'],
-  ['input for another method', { 'app/actions/a.ts': `${action}\nexport const schema = { PUT: { "~standard": {} } }` }, 'has PUT'],
-  ['a page and an action with one GET', { 'app/views/a.tsx': page('a'), 'app/actions/a.ts': 'export const GET = () => 1' }, 'both answer GET /a'],
+  ['a page and an action with one GET', { 'app/views/a.tsx': page('a'), 'app/actions/a.ts': action }, "both answer GET /a. The action is GET because no line in config/routes.ts names it. For POST, write: post('/a', 'a')"],
+  ['a page and a line with one GET', { 'app/views/b.tsx': page('b'), 'app/actions/a.ts': action, 'config/routes.ts': routesFile("get('/b', 'a')") }, 'app/views/b.tsx and app/actions/a.ts both answer GET /b'],
+  ['a line for a file that is not there', { 'app/actions/a.ts': action, 'config/routes.ts': routesFile("post('/a', 'b')") }, 'there is no app/actions/b.ts and no app/actions/b.go. The actions are: a'],
+  ['two lines with one address', { 'app/actions/a.ts': action, 'app/actions/b.ts': action, 'config/routes.ts': routesFile("post('/x/:id', 'a')", "post('/x/:name', 'b')") }, 'Two files have the address POST /x/:'],
+  ['a line and a folder with one address', { 'app/actions/a.ts': action, 'app/actions/b.ts': action, 'config/routes.ts': routesFile("get('/a', 'b')") }, 'Two files have the address GET /a'],
+  ['another origin', { 'app/actions/a.ts': action, 'config/routes.ts': routesFile("post('/a', 'a', { origin: 'https://b.com' })") }, '"origin" of /a can only be "any"'],
+  ['a routes file without routes()', { 'app/actions/a.ts': action, 'config/routes.ts': 'export default {}' }, 'must have: export default routes('],
 ]
 
 test.each(refused)('the app stops: %s', async (_, wrong, message, env) => {
@@ -310,7 +327,7 @@ test('a hook cannot replace a value of the context', async () => {
 
   console.error = (...values) => void errors.push(...values)
 
-  expect((await ask('/a', { method: 'POST' })).status).toBe(500)
+  expect((await ask('/a')).status).toBe(500)
 
   console.error = original
 
@@ -322,9 +339,10 @@ test('a hook cannot replace a value of the context', async () => {
 test('a page calls an action as the same user, and its hooks run too', async () => {
   const { ask, stop } = await start({
     'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/total', 'account/total')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana") }',
     'app/actions/account/total.ts': 'import { z } from "zod"\nexport const schema = z.object({ month: z.string().length(7) })\nexport default ({ user, input }) => ({ of: user.id, month: input.month })',
-    'app/views/index.tsx': 'export const load = async ({ call, url, request }) => ({ result: await call("/account/total", { month: new URL(request.url).searchParams.get("m") }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
+    'app/views/index.tsx': 'export const load = async ({ call, url, request }) => ({ result: await call("POST /account/total", { month: new URL(request.url).searchParams.get("m") }), url })\nexport default ({ result, url }) => <pre data-url={url}>{JSON.stringify(result).replaceAll(`"`, "")}</pre>',
   })
 
   const user = cookieOf(await ask('/in', { method: 'POST' }))
@@ -333,6 +351,49 @@ test('a page calls an action as the same user, and its hooks run too', async () 
   expect(await text('/?m=2026-01')).toContain('{ok:false,status:401,errors:{}}')
   expect(await text('/?m=2026-01', user)).toBe('<pre data-url="https://example.com">{ok:true,data:{of:ana,month:2026-01}}</pre>')
   expect(await text('/?m=x', user)).toContain('{ok:false,status:422,errors:{month:[')
+
+  await stop()
+})
+
+test.each(['orders/:id', '/orders/[id]', '/orders/', '/:id/:id', '/_tsugo/a', '/a b', '//a', ''])('the address %j is not valid in a line', async path => {
+  await expect(start({ 'app/actions/a.ts': action, 'config/routes.ts': routesFile(`post('${path}', 'a')`) })).rejects.toThrow(`"${path}" is not a valid address`)
+})
+
+test('the lines of config/routes.ts, and GET for the other actions', async () => {
+  const { ask, stop } = await start({
+    'config/routes.ts': routesFile("post('/orders', 'orders/create')", "put('/orders/:id', 'orders/update')", "patch('/orders/:id', 'orders/update')", "get('/open', 'open')"),
+    'app/hooks/orders.ts': 'export const before = [() => ({ from: "hook" })]',
+    'app/actions/orders/create.ts': 'export default ({ from }) => ({ created: from })',
+    'app/actions/orders/update.ts': 'export default ({ params, request }) => ({ ...params, method: request.method })',
+    'app/actions/orders/[id]/total.ts': 'export default ({ params }) => params',
+    'app/actions/open.ts': 'export default () => 1',
+    'app/actions/report.ts': 'export default () => 2',
+    'app/views/index.tsx': 'export const load = ({ call }) => call("/report")\nexport default ({ data }) => <p>report {data}</p>',
+  })
+
+  const json = async (path: string, method?: string) => (await ask(path, { method })).json()
+
+  expect(await json('/orders', 'POST')).toEqual({ created: 'hook' })
+  expect(await json('/orders/7', 'PATCH')).toEqual({ id: '7', method: 'PATCH' })
+  expect(await json('/orders/7', 'PUT')).toEqual({ id: '7', method: 'PUT' })
+  expect(await json('/orders/7/total')).toEqual({ id: '7' })
+
+  // A line replaces the address of the folder, so this is /orders/:id, which has no GET.
+  for (const path of ['/orders/create', '/orders/update']) expect((await ask(path)).status).toBe(405)
+
+  expect((await ask('/report', { method: 'POST' })).status).toBe(405)
+
+  // A link on another site, or in an email.
+  const headers = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' }
+
+  expect((await ask('/report')).status).toBe(200)
+  expect((await ask('/report', { headers: { 'sec-fetch-site': 'same-origin' } })).status).toBe(200)
+  expect((await ask('/report', { headers })).status).toBe(403)
+  expect((await ask('/report', { method: 'HEAD', headers })).status).toBe(403)
+  expect((await ask('/open', { headers })).status).toBe(200)
+
+  // The person comes from another site, and the page itself asks for the report.
+  expect(await (await ask('/', { headers })).text()).toContain('report <!-- -->2')
 
   await stop()
 })

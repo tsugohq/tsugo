@@ -13,7 +13,7 @@ import { prepare } from '@tsugo/core/build/prepare'
 import { runRoutes } from '@tsugo/core/cli/routes'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
 
-import { exists, type Files, makeApp, page, read, removeApps, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
+import { exists, type Files, makeApp, page, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 
 const library = join(import.meta.dir, '..')
 const closing: Array<() => unknown> = []
@@ -35,11 +35,12 @@ const base: Files = {
       return id ? { user: { id, password: 'HIDDEN', since: new Date(0) } } : Response.json({ ok: false }, { status: 401 })
     }]
   `,
+  'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')"),
   'app/actions/in.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => { session.set("id", "ana") }',
   'app/views/index.tsx': `
     import type { Load, Page } from '@tsugo/core'
     export async function load({ call }: Load) {
-      const report = await call('/account/report', { month: '2026-01' })
+      const report = await call('POST /account/report', { month: '2026-01' })
       return { total: report.ok ? report.data.total.toFixed(1) : report.status }
     }
     export default ({ total }: Page<typeof load>) => <p>{'Total ' + total}</p>
@@ -202,6 +203,8 @@ describe.each([['TypeScript', inTypeScript], ['Go', inGo]])('the same app with t
 
 test('parameters, other methods, another package and an open origin', async () => {
   const root = await goApp({
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/all', 'account/all')", "del('/orders/:id', 'orders/remove', { origin: 'any' })"),
+    'app/actions/orders/remove.go': 'package orders\n\nimport . "go.tsugo.dev/sdk"\n\nfunc Remove(*Ctx[None], None) (None, error) { return None{}, nil }\n',
     'app/views/index.tsx': page('home'),
     'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
     'app/lib/names/names.go': 'package names\n\nfunc Of(id string) string { return "order " + id }\n',
@@ -230,13 +233,9 @@ type Order struct {
 	Tags []string \`json:"tags"\`
 }
 
-//tsugo:origin any
-
-func GetIndex(c *tsugo.Ctx[Params], in Filter) (Order, error) {
+func Index(c *tsugo.Ctx[Params], in Filter) (Order, error) {
 	return Order{names.Of(c.Values.Params.ID), in.Page, in.Tags}, nil
 }
-
-func DeleteIndex(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) { return tsugo.None{}, nil }
 `,
     'app/actions/account/all.go': 'package account\n\nimport "go.tsugo.dev/sdk"\n\nfunc All(*tsugo.Ctx[tsugo.None], tsugo.None) (map[string]*int, error) { return nil, nil }\n',
   })
@@ -255,9 +254,9 @@ func DeleteIndex(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) { retur
 
   const types = await read(root, '.tsugo/types.d.ts')
 
-  expect(types).toContain('"GET /orders/:id": { input: { "page"?: number; "tags"?: Array<string> }; output: { "name": string; "page": number; "tags": Array<string> } }')
+  expect(types).toContain('"/orders/:id": { input: { "page"?: number; "tags"?: Array<string> }; output: { "name": string; "page": number; "tags": Array<string> } }')
   expect(types).toContain('"DELETE /orders/:id": { input: undefined; output: undefined }')
-  expect(types).toContain('"/account/all": { input: undefined; output: Record<string, (number | null)> }')
+  expect(types).toContain('"POST /account/all": { input: undefined; output: Record<string, (number | null)> }')
 
   const lines: string[] = []
   const log = spyOn(console, 'log').mockImplementation(line => void lines.push(line))
@@ -303,6 +302,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
 test('a Go program that stops starts again with the next request', async () => {
   const root = await goApp({
     ...inGo,
+    'config/routes.ts': base['config/routes.ts']!.replace("post('/in', 'in')", "post('/in', 'in')\n  post('/stop', 'stop')"),
     'app/actions/stop.go': 'package actions\n\nimport (\n\t"os"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Stop(*tsugo.Ctx[tsugo.None], tsugo.None) (tsugo.None, error) {\n\tos.Exit(3)\n\n\treturn tsugo.None{}, nil\n}\n',
   })
 
@@ -390,8 +390,8 @@ const refused: Array<[string, Files, string]> = [
   ['a wrong rule', { 'app/actions/account/report.go': REPORT.replace('len=7', 'length=7') }, "The types of a Go action are not correct:\n  POST /account/report: Undefined validation function 'length'"],
   ['a go.mod without tsugo', { 'go.mod': 'module example.com/x\n' }, 'Run "tsugo dev" one time'],
   ['a file without the import', { 'app/actions/x.go': 'package actions\n\nfunc X() {}\n' }, 'app/actions/x.go must have this import: import "go.tsugo.dev/sdk"'],
-  ['two files for one address', { ...inTypeScript }, 'Two files have the address /account/report'],
-  ['a static site', { 'tsugo.config.ts': SERVER.replace('server', 'static') }, 'app/actions/account/report.go needs'],
+  ['two files for one address', { ...inTypeScript }, 'Two files are the action account/report'],
+  ['a static site', { 'tsugo.config.ts': SERVER.replace('server', 'static') }, 'config/routes.ts needs a server'],
 ]
 
 test.each(refused)('the build stops: %s', async (_, files, message) => {
@@ -430,33 +430,15 @@ test('the build stops when Go is not installed', async () => {
   which.mockRestore()
 })
 
-test('finds the functions of a Go file', () => {
+test('finds the function of a Go file', () => {
   const sdk = 'import "go.tsugo.dev/sdk"\n'
-  const names = (file: string, source: string) => readGo(file, sdk + source).functions.map(({ name }) => name)
 
-  expect(names('app/actions/sign-in.go', 'func SignIn(c')).toEqual(['SignIn'])
-  expect(names('app/actions/id_.go', 'func GetId(c\nfunc Id(c\nfunc (x X) PutId(c\n/*\nfunc PatchId(c\n*/\nvar a = `\nfunc DeleteId(`')).toEqual(['GetId', 'Id'])
-  expect(() => readGo('app/actions/a.go', 'func B()')).toThrow('must have the function A')
-  expect(() => readGo('app/actions/a.go', `${sdk}//tsugo:origin some\nfunc A()`)).toThrow('can only be "any"')
+  expect(readGo('app/actions/sign-in.go', `${sdk}func SignIn(c`)).toBe('SignIn')
+  expect(readGo('app/actions/id_.go', `${sdk}func Id(c`)).toBe('Id')
+  expect(() => readGo('app/actions/a.go', `${sdk}/*\nfunc A(\n*/\nvar a = \`\nfunc A(\``)).toThrow('must have the function A')
+  expect(() => readGo('app/actions/a.go', `${sdk}func GetA(c`)).toThrow('Its method is not in the name: write it in config/routes.ts')
+  expect(() => readGo('app/actions/a.go', `${sdk}//tsugo:origin any\nfunc A(`)).toThrow('are now in config/routes.ts')
   expect(goPath('orders/id_/item_.go')).toBe('orders/[id]/[item].go')
   expect(() => goPath('orders/[id].go')).toThrow('Write id_')
   expect(typeText({ kind: 'unknown', nullable: true })).toBe('(unknown | null)')
-})
-
-test('a comment above the function sets its method', () => {
-  const sdk = 'import "go.tsugo.dev/sdk"\n'
-  const methods = (source: string) => readGo('app/actions/report.go', sdk + source).functions.map(({ method, name }) => `${method} ${name}`)
-
-  expect(methods('func Report(c')).toEqual(['POST Report'])
-  expect(methods('//tsugo:method GET\nfunc Report(c')).toEqual(['GET Report'])
-  expect(methods('// Report counts.\n//\n//tsugo:method PUT, PATCH\n//nolint\nfunc Report(c')).toEqual(['PUT Report', 'PATCH Report'])
-  expect(methods('//tsugo:method GET\nfunc Report(c\nfunc DeleteReport(c')).toEqual(['GET Report', 'DELETE DeleteReport'])
-  expect(methods('/*\n//tsugo:method GET\n*/\nfunc Report(c')).toEqual(['POST Report'])
-
-  expect(() => methods('//tsugo:method get\nfunc Report(c')).toThrow('for example: //tsugo:method GET')
-  expect(() => methods('//tsugo:method\nfunc Report(c')).toThrow('for example: //tsugo:method GET')
-  expect(() => methods('//tsugo:method GET\n\nfunc Report(c')).toThrow('directly above func Report')
-  expect(() => methods('//tsugo:method GET\nfunc GetReport(c\nfunc Report(c')).toThrow('directly above func Report')
-  expect(() => methods('//tsugo:method GET\n//tsugo:method PUT\nfunc Report(c')).toThrow('one time in the file')
-  expect(() => methods('//tsugo:method GET\nfunc Report(c\nfunc GetReport(c')).toThrow('two functions for GET')
 })

@@ -3,8 +3,8 @@ import type { GoRoute, GoSend } from '@tsugo/core/bridge/types'
 import type { ContentModule } from '@tsugo/core/content/compile'
 import { contentView, describe } from '@tsugo/core/content/page'
 import type { ContentPage } from '@tsugo/core/content/types'
+import { METHODS } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
-import { shapeOf } from '@tsugo/core/manifest/path'
 import type { ActionEntry, Manifest, SpecialEntry, ViewEntry } from '@tsugo/core/manifest/scan'
 import type { Plugin } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
@@ -13,7 +13,7 @@ import { defaultLayout } from '@tsugo/core/runtime/document'
 import { type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
-import type { ActionRoute, LayoutModule, Load, Loader, Routes, ViewModule } from '@tsugo/core/runtime/types'
+import type { ActionRoute, LayoutModule, Load, Routes, ViewModule } from '@tsugo/core/runtime/types'
 
 export type Modules = Record<string, object>
 
@@ -23,8 +23,6 @@ type PluginParts = Pick<Plugin, 'layouts' | 'components'>
 export type Go = { routes: GoRoute[]; send: GoSend }
 
 const HOOKS = ['before', 'after', 'around'] as const
-
-export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
 
 /** Finds the module of each file that the manifest and the plugins name, and checks what it exports. */
 export function connect(modules: Modules, manifest: Manifest, plugins: PluginParts[], lang: string, go?: Go): Routes {
@@ -63,9 +61,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     }
   })
 
-  const actions = manifest.actions.flatMap(entry => (entry.go ? goActionsOf(entry, hooksOf(entry.hooks), go!) : actionsOf(modules, entry, hooksOf)))
-
-  refuseTwoReads(manifest.views, actions)
+  const actions = manifest.actions.map(entry => actionOf(modules, entry, hooksOf, go))
 
   return {
     views,
@@ -74,14 +70,6 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     content: [...pages.values()].sort(compareContent),
     notFound: special(manifest.notFound, defaultNotFound),
     offline: special(manifest.offline, defaultOffline),
-  }
-}
-
-function refuseTwoReads(views: ViewEntry[], actions: ActionRoute[]) {
-  for (const { path } of actions.filter(({ method }) => method === 'GET')) {
-    const view = views.find(view => shapeOf(view.path) === shapeOf(path))
-
-    if (view) throw new TsugoError(`${view.file} and an action both answer GET ${path}`)
   }
 }
 
@@ -147,55 +135,24 @@ function depOf(modules: Modules, file: string): Dep {
   return value as Dep
 }
 
-function goActionsOf({ path, go }: ActionEntry, hooks: HookSet, { routes, send }: Go): ActionRoute[] {
-  return go!.functions.map(({ method }) => {
-    const route = routes.find(({ name }) => name === `${method} ${path}`)!
+function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[], own?: object) => HookSet, go?: Go): ActionRoute {
+  const { name, method, path, file, isDefault, isOpen } = entry
+  const route = { name, method, path, isDefault, isOpen }
 
-    return { path, method, run: goAction(route, send), hooks, anyOrigin: go!.anyOrigin }
-  })
-}
+  if (entry.go) return { ...route, run: goAction(go!.routes.find(({ name }) => name === `${method} ${path}`)!, go!.send), hooks: hooksOf(entry.hooks) }
 
-function actionsOf(modules: Modules, { file, path, hooks }: ActionEntry, join: (files: string[], own: object) => HookSet): ActionRoute[] {
-  const module = read(modules, file, ['default', ...METHODS, 'schema', 'origin', ...HOOKS])
+  const old = [...METHODS, 'origin'].find(name => name in (modules[file] ?? {}))
 
+  if (old) throw new TsugoError(`${file} exports "${old}". One file is one action, with a default function. Its method and its origin are in config/routes.ts.`)
+
+  const module = read(modules, file, ['default', 'schema', ...HOOKS])
+
+  requireDefault(module, file)
   checkHooks(module, file)
 
-  if (module.origin !== undefined && module.origin !== 'any') throw new TsugoError(`${file}: "origin" can only be "any"`)
+  if (module.schema !== undefined && !isSchema(module.schema)) throw new TsugoError(`${file}: "schema" must be a schema, for example z.object({ ... })`)
 
-  const list = METHODS.filter(name => name in module).map(method => ({ method, run: module[method] }))
-
-  if ('default' in module) {
-    if ('POST' in module) throw new TsugoError(`${file}: the default function is POST, so the file cannot also export POST`)
-
-    list.push({ method: 'POST', run: module.default })
-  }
-
-  if (!list.length) throw new TsugoError(`${file} must have a default function, or export ${METHODS.join(', ')}`)
-
-  const schemas = schemasOf(module.schema, list.map(({ method }) => method), file)
-
-  return list.map(({ method, run }) => {
-    if (typeof run !== 'function') throw new TsugoError(`${file}: ${method} must be a function`)
-
-    return { path, method, run: run as Loader, schema: schemas[method], hooks: join(hooks, module), anyOrigin: module.origin === 'any' }
-  })
-}
-
-/** `schema` is one schema for the file, or one for each method: { POST: schema }. */
-function schemasOf(value: unknown, methods: string[], file: string): Record<string, Schema | undefined> {
-  if (value === undefined) return {}
-
-  if (isSchema(value)) return Object.fromEntries(methods.map(method => [method, value]))
-
-  if (typeof value !== 'object' || value === null) throw new TsugoError(`${file}: "schema" must be a schema, for example z.object({ ... })`)
-
-  for (const [method, schema] of Object.entries(value)) {
-    if (!methods.includes(method)) throw new TsugoError(`${file}: "schema" has ${method}, but the file has no action for it`)
-
-    if (!isSchema(schema)) throw new TsugoError(`${file}: the "schema" of ${method} must be a schema`)
-  }
-
-  return value as Record<string, Schema>
+  return { ...route, run: module.default as ActionRoute['run'], schema: module.schema, hooks: hooksOf(entry.hooks, module) }
 }
 
 function isSchema(value: unknown): value is Schema {

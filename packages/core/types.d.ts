@@ -16,5 +16,7 @@ declare namespace Tsugo {
 
   interface Actions {}
 
+  interface ActionFiles {}
+
   interface Session {}
 }

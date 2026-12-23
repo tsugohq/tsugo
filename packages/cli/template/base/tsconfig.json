@@ -12,5 +12,5 @@
     "allowImportingTsExtensions": true,
     "paths": { "@/*": ["./app/*"] }
   },
-  "include": ["app", ".tsugo/types.d.ts", "tsugo.config.ts"]
+  "include": ["app", "config", ".tsugo/types.d.ts", "tsugo.config.ts"]
 }

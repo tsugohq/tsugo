@@ -26,8 +26,8 @@ var pool = sync.OnceValues(func() (*pgxpool.Pool, error) {
 	return pgxpool.New(context.Background(), os.Getenv("DATABASE_URL"))
 })
 
-// GetStats answers GET /notes/stats. app/hooks/notes.ts protects it, as it protects the TypeScript files.
-func GetStats(c *tsugo.Ctx[StatsContext], _ tsugo.None) (out StatsOutput, err error) {
+// Stats answers GET /notes/stats, because no line in config/routes.ts names it. app/hooks/notes.ts protects it, as it protects the TypeScript files.
+func Stats(c *tsugo.Ctx[StatsContext], _ tsugo.None) (out StatsOutput, err error) {
 	db, err := pool()
 
 	if err != nil {

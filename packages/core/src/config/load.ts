@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { type RouteLine, ROUTES } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Plugin } from '@tsugo/core/plugin'
 
@@ -37,6 +38,21 @@ export async function loadConfig(root: string): Promise<LoadedConfig> {
   const module = await import(`${file}?v=${Bun.hash(await Bun.file(file).text())}`)
 
   return parseConfig(module.default)
+}
+
+/** The lines of config/routes.ts. An app without the file has none. */
+export async function loadRoutes(root: string, output: LoadedConfig['output']): Promise<RouteLine[]> {
+  const file = join(root, ROUTES)
+
+  if (!existsSync(file)) return []
+
+  if (output === 'static') throw new TsugoError(`${ROUTES} needs a server, but the output is "static"`)
+
+  const { default: lines } = await import(`${file}?v=${Bun.hash(await Bun.file(file).text())}`)
+
+  if (!Array.isArray(lines)) throw new TsugoError(`${ROUTES} must have: export default routes(({ post }) => { ... })`)
+
+  return lines
 }
 
 export function parseConfig(value: unknown): LoadedConfig {

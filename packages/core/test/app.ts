@@ -22,6 +22,9 @@ export const SECRET = 'a-secret-of-32-characters-or-more!'
 /** A page that shows only a text. */
 export const page = (text: string) => `export default () => <p>${text}</p>`
 
+/** The file config/routes.ts, with these lines: post('/in', 'in'). */
+export const routesFile = (...lines: string[]) => `import { routes } from '@tsugo/core'\n\nexport default routes(({ get, post, put, patch, del }) => {\n  ${lines.join('\n  ')}\n})\n`
+
 export type Files = Record<string, string>
 
 /** Writes an app in a new folder. It is inside the package, so that it finds "@tsugo/core" and React. */

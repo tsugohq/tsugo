@@ -1,6 +1,7 @@
 /// <reference path="../types.d.ts" />
 
 export { type Config, defineConfig, env, type PwaConfig } from '@tsugo/core/config/define'
+export { routes } from '@tsugo/core/config/routes'
 export type { ContentPage, Section } from '@tsugo/core/content/types'
 export type { Plugin, Site } from '@tsugo/core/plugin'
 export type { Call, Provided } from '@tsugo/core/runtime/check'

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
 
-import { type Files, makeApp, read, removeApps, SECRET, SERVER, TSCONFIG } from '@test/app'
+import { type Files, makeApp, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG } from '@test/app'
 
 afterAll(removeApps)
 
@@ -46,12 +46,13 @@ const base: Files = {
       return { by: user.id, size: input.size, at: new Date() }
     }
   `,
-  'app/actions/items/[id].ts': 'export const DELETE = ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
+  'app/actions/items/remove.ts': 'export default ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
+  'config/routes.ts': routesFile("post('/account/save', 'account/save')", "del('/items/:id', 'items/remove')"),
   'app/save.client.tsx': `
     import { call } from '@tsugo/core/call'
     export default function Save() {
       const run = async () => {
-        const result = await call('/account/save', { size: '1' })
+        const result = await call('POST /account/save', { size: '1' })
         if (result.ok) result.data.at.slice(0, 4)
         await call('DELETE /items/:id', undefined, { id: '1' })
       }
@@ -73,7 +74,7 @@ test('a correct app passes, and the types of its parts are there', async () => {
   const root = await check({})
   const types = await read(root, '.tsugo/types.d.ts')
 
-  for (const name of ['store:', '"key": string', '"/account":', '"/account/save":', '"DELETE /items/:id":']) expect(types).toContain(name)
+  for (const name of ['store:', '"key": string', '"/account":', '"POST /account/save":', '"items/remove": true', '"DELETE /items/:id":']) expect(types).toContain(name)
 }, 20000)
 
 const page = (load: string) => `import type { Load } from '@tsugo/core'\n${load}\nexport default () => null`
@@ -91,8 +92,9 @@ const refused: Array<[string, Files, string]> = [
   ['a hook gives another type', { 'app/lib/hooks.ts': HOOKS.replace('{ user: { id } }', '{ user: { id: 1 } }'), 'app/actions/account/own.ts': 'export default ({ user }: { user: { id: string } }) => user' }, "asks for a value that its hooks do not give"],
   ['a hook asks for a value that no hook gives', { 'app/hooks/items.ts': 'import { withPlan } from "@/lib/hooks"\nexport const before = [withPlan]' }, "Property 'user' is missing"],
   ['the input is not the schema of the file', { 'app/actions/x.ts': 'import { z } from "zod"\nexport const schema = z.object({ a: z.string() })\nexport default ({ input }: { input: { a: number } }) => input' }, 'not assignable'],
-  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/account/save", { size: true })} />' }, 'save.client.tsx'],
-  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/acount/save", { size: "1" })} />' }, 'save.client.tsx'],
+  ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("POST /account/save", { size: true })} />' }, 'save.client.tsx'],
+  ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("POST /acount/save", { size: "1" })} />' }, 'save.client.tsx'],
+  ['an island calls with a wrong method', { 'app/save.client.tsx': 'import { call } from "@tsugo/core/call"\nexport default () => <a onClick={() => call("/account/save", { size: "1" })} />' }, 'save.client.tsx'],
   ['an action reads the input from the context', { 'app/actions/x.ts': 'export default ({ month }: { month: string }) => month' }, 'If "month" comes from the browser, it is in "input"'],
   ['an action reads the input next to "input"', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ month }: Action) => month' }, 'return input.month'],
   ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],

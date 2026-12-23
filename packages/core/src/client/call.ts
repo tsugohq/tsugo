@@ -2,7 +2,7 @@ import { createCall } from '@tsugo/core/runtime/call'
 
 export type { Result } from '@tsugo/core/runtime/call'
 
-/** Calls an action of the app from an island: call('/contact', { email }), or call('GET /orders'). */
+/** Calls an action of the app from an island: call('/orders'), or call('POST /contact', { email }). */
 export const call = createCall(async (path, init) => {
   try {
     const response = await fetch(path, init)

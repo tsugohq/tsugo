@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 
+import { fileFor, METHODS } from '@tsugo/core/config/routes'
 import { comparePaths, shapeOf } from '@tsugo/core/manifest/path'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
@@ -79,7 +80,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   }
 
   const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
-    if (route.method !== 'GET' && !route.anyOrigin && !isFromHere(request, urlOf(request))) {
+    if (!route.isOpen && !isFromHere(request, urlOf(request))) {
+      if (route.isDefault) onHint?.(`Another site has a link to ${route.path}, and tsugo refused it, because no line in config/routes.ts names the action. To open it, write:\n\n${fileFor('GET', route.path, route.name)}\n`)
+
       return Response.json({ ok: false, errors: { input: ['The request came from another site'] } }, { status: 403 })
     }
 
@@ -108,7 +111,13 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     const same = all.filter(({ path }) => shapeOf(path) === shape)
     const allow = [...new Set(same.map(({ method }) => method))].join(', ')
 
-    app.all(same[0]!.path, () => Response.json({ ok: false, errors: {} }, { status: 405, headers: { allow } }))
+    const action = actions.find(({ path, isDefault }) => isDefault && shapeOf(path) === shape)
+
+    app.all(same[0]!.path, ({ req }) => {
+      if (action && METHODS.includes(req.method)) onHint?.(`${req.method} ${action.path} does not exist. The action is GET, because no line in config/routes.ts names it. For ${req.method}, write:\n\n${fileFor(req.method, action.path, action.name)}\n`)
+
+      return Response.json({ ok: false, errors: {} }, { status: 405, headers: { allow } })
+    })
   }
 
   app.notFound(c => {

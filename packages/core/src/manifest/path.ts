@@ -1,6 +1,7 @@
 import { TsugoError } from '@tsugo/core/errors'
 
 const PARAM = /^\[([A-Za-z]\w*)\]$/
+const NAMED = /^:[A-Za-z]\w*$/
 const PLAIN = /^[\w.~-]+$/
 
 /** Changes a file below app/views to its URL path: blog/[slug]/index.tsx is /blog/:slug. */
@@ -28,6 +29,16 @@ export function pathOf(file: string, folder = 'app/views'): string {
   })
 
   return `/${segments.join('/')}`
+}
+
+/** An address that a developer writes, for example /orders/:id. The names with "_" are for tsugo. */
+export function isAddress(path: string): boolean {
+  const [first, ...parts] = path.split('/')
+  const names = paramsOf(path)
+
+  if (path === '/') return true
+
+  return first === '' && parts.length > 0 && new Set(names).size === names.length && parts.every(part => NAMED.test(part) || (PLAIN.test(part) && !part.startsWith('_')))
 }
 
 export function paramsOf(path: string): string[] {

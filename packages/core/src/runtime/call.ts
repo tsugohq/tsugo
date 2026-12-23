@@ -16,7 +16,7 @@ type Rest<K extends keyof Actions> = [Names<K>] extends [never]
 
 export type Result<T> = { ok: true; data: T } | { ok: false; status: number; errors: Errors }
 
-/** Calls an action by its address. The name of an action that is not POST starts with its method. */
+/** Calls an action by its address. The name of an action that is not GET starts with its method. */
 export type Call = <K extends keyof Actions>(route: K, ...rest: Rest<K>) => Promise<Result<OutputOf<K>>>
 
 type Send = (path: string, init: RequestInit) => Promise<Response>
@@ -37,7 +37,7 @@ export function createCall(send: Send): Call {
 function splitName(route: string): [method: string, path: string] {
   const [first, second] = route.split(' ')
 
-  return second ? [first!, second] : ['POST', first!]
+  return second ? [first!, second] : ['GET', first!]
 }
 
 function queryOf(method: string, input: unknown): string {

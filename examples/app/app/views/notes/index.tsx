@@ -5,7 +5,7 @@ import { listNotes } from '@/models/note'
 
 export async function load({ user, db, call }: Load<'/notes'>) {
   // This action is in Go, but the page does not know it.
-  const [notes, stats] = await Promise.all([listNotes(db, user.id), call('GET /notes/stats')])
+  const [notes, stats] = await Promise.all([listNotes(db, user.id), call('/notes/stats')])
 
   return { email: user.email, notes, words: stats.ok ? stats.data.words : null }
 }

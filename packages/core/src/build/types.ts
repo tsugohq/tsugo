@@ -1,24 +1,21 @@
 import { type GoRoute, type GoShape, isNone, typeText } from '@tsugo/core/bridge/types'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { hooksOf, type Manifest } from '@tsugo/core/manifest/scan'
-import type { ActionRoute } from '@tsugo/core/runtime/types'
 
 /** The types of the deps, settings, areas and actions of the app, for the editor. */
-export function typesFile(config: LoadedConfig, manifest: Manifest, actions: ActionRoute[], go: GoRoute[] = []): string {
+export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[] = []): string {
   const deps = manifest.deps.map(({ name, file }) => `${name}: Started<${typeOf(file)}['default']>`)
   const settings = Object.keys(config.settings).map(name => `${JSON.stringify(name)}: string`)
   const areas = manifest.hooks.map(({ area }) => `${JSON.stringify(area)}: Provided<${listOf(hooksOf(area, manifest.hooks))}>`)
 
-  const calls = manifest.actions.flatMap(({ path, file }) =>
-    actions
-      .filter(action => action.path === path)
-      .map(({ method }) => {
-        const route = go.find(({ name }) => name === `${method} ${path}`)
-        const type = route ? goCall(route) : `Call<${typeOf(file)}, '${method}'>`
+  const calls = manifest.actions.map(({ method, path, file }) => {
+    const route = go.find(({ name }) => name === `${method} ${path}`)
+    const type = route ? goCall(route) : `Call<${typeOf(file)}>`
 
-        return `${JSON.stringify(method === 'POST' ? path : `${method} ${path}`)}: ${type}`
-      }),
-  )
+    return `${JSON.stringify(method === 'GET' ? path : `${method} ${path}`)}: ${type}`
+  })
+
+  const files = [...new Set(manifest.actions.map(({ name }) => `${JSON.stringify(name)}: true`))]
 
   return `// tsugo writes this file. Do not change it.
 import '@tsugo/core/types'
@@ -33,6 +30,8 @@ ${block('Settings', settings)}
 ${block('Areas', areas)}
 
 ${block('Actions', calls)}
+
+${block('ActionFiles', files)}
   }
 }
 
@@ -41,7 +40,7 @@ export {}
 }
 
 /** Code that compiles only if the hooks of each page and action give what its functions ask for. */
-export function checkFile(manifest: Manifest, actions: ActionRoute[], go: GoRoute[] = []): string {
+export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
   const lines: string[] = []
   const add = (file: string, type: string) => lines.push(`// ${file}\nexport const check${lines.length}: ${type}\n`)
 
@@ -57,20 +56,18 @@ export function checkFile(manifest: Manifest, actions: ActionRoute[], go: GoRout
     add(file, `LoadCheck<${listOf(hooks)}> = null! as LoadOf<${typeOf(file)}>`)
   }
 
-  for (const { path, file, hooks, params } of manifest.actions) {
-    for (const { method } of actions.filter(action => action.path === path)) {
-      const route = go.find(({ name }) => name === `${method} ${path}`)
+  for (const { method, path, file, hooks, params } of manifest.actions) {
+    const route = go.find(({ name }) => name === `${method} ${path}`)
 
-      if (route) {
-        const names = params.map(name => `${name}: string`).join('; ')
+    if (route) {
+      const names = params.map(name => `${name}: string`).join('; ')
 
-        add(file, `GoCheck<${listOf(hooks)}, { ${names} }> = null! as (ctx: ${typeText(route.context)}) => unknown`)
+      add(file, `GoCheck<${listOf(hooks)}, { ${names} }> = null! as (ctx: ${typeText(route.context)}) => unknown`)
 
-        continue
-      }
-
-      add(file, `ActionCheck<${listOf([...hooks, file])}, ${typeOf(file)}, '${method}'> = null! as RunOf<${typeOf(file)}, '${method}'>`)
+      continue
     }
+
+    add(file, `ActionCheck<${listOf([...hooks, file])}, ${typeOf(file)}> = null! as RunOf<${typeOf(file)}>`)
   }
 
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)

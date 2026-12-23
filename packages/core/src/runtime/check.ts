@@ -27,9 +27,7 @@ export type Provided<Files extends readonly unknown[]> = Unbox<Join<{ [F in keyo
 
 type Property<M, Name extends string> = M extends Record<Name, infer V> ? V : undefined
 
-type Runner<M, Method extends string> = M extends Record<Method, infer F> ? F : Method extends 'POST' ? Property<M, 'default'> : never
-
-type SchemaOf<M, Method extends string> = Property<M, 'schema'> extends infer S ? (S extends Schema ? S : S extends Record<Method, infer One extends Schema> ? One : undefined) : undefined
+type SchemaOf<M> = Property<M, 'schema'> extends infer S ? (S extends Schema ? S : undefined) : undefined
 
 /** JSON changes a Date to text, and drops functions. */
 export type Json<T> = T extends { toJSON(): infer J } ? J : T extends string | number | boolean | null | undefined ? T : T extends ReadonlyArray<infer U> ? Array<Json<U>> : T extends object ? { [K in keyof T]: Json<T[K]> } : never
@@ -37,22 +35,22 @@ export type Json<T> = T extends { toJSON(): infer J } ? J : T extends string | n
 type Output<F> = F extends (...args: never[]) => infer R ? Json<Exclude<Awaited<R>, Response | void>> : never
 
 /** What the browser sends to an action, and what it receives. */
-export type Call<M, Method extends string> = {
-  input: SchemaOf<M, Method> extends infer S ? (S extends Schema ? NonNullable<S['~standard']['types']>['input'] : undefined) : undefined
-  output: Output<Runner<M, Method>>
+export type Call<M> = {
+  input: SchemaOf<M> extends infer S ? (S extends Schema ? NonNullable<S['~standard']['types']>['input'] : undefined) : undefined
+  output: Output<RunOf<M>>
 }
 
 type Values<Files extends readonly unknown[]> = Provided<Files>
 
 export type LoadOf<M> = M extends { load: infer F } ? F : () => void
 
-export type RunOf<M, Method extends string> = Runner<M, Method>
+export type RunOf<M> = Property<M, 'default'>
 
 export type HooksOf<M> = M extends { before: infer List } ? List : []
 
 export type LoadCheck<Files extends readonly unknown[]> = (ctx: Load & Values<Files> & { options: never }) => unknown
 
-export type ActionCheck<Files extends readonly unknown[], M, Method extends string> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M, Method>> }) => unknown
+export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M>> }) => unknown
 
 /** Go receives JSON, so a Date is text. It can use the values of the hooks, and these three of the context. */
 export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url'> & { params: Params }>) => unknown
