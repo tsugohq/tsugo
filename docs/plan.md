@@ -195,7 +195,7 @@ export default routes(({ post, patch }) => {
   `example.com/admin` is a 404. The hooks follow the folder: `app/hooks/admin.ts`. Each host has its own
   session. Decided by the user on 2026-12-23.
 - The verbs are `get`, `post`, `put`, `patch` and `destroy`, as in `resources()`. JavaScript does not accept `delete` as a
-  name there, but `http.delete` and `c.HTTP.Delete` have the name of the method.
+  name there, but `http.delete` and `c.HTTP.Delete` have the name of the method. `http.destroy` and `c.HTTP.Destroy` are the same functions.
 - Pages stay in folders, and they are always `GET`.
 
 ```ts

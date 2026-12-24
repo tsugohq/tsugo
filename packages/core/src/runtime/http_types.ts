@@ -109,6 +109,9 @@ export type Http = {
   patch: Send<'PATCH'>
   delete: Send<'DELETE'>
 
+  /** The same as delete, for const { destroy } = http: JavaScript does not accept "delete" as a name there. */
+  destroy: Send<'DELETE'>
+
   /** Only the status and the headers of an address on another server. */
   head: (url: string | URL, options?: Common & { query?: Query }) => Promise<Result<undefined>>
 }

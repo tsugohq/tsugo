@@ -117,6 +117,7 @@ test.each([
   ['wrong letters', "http.post('/order')", "there is no action POST /order\n    Did you mean http.post('/orders')?"],
   ['another method', "http.get('/orders')", "there is no action GET /orders\n    Did you mean http.post('/orders')?"],
   ['a parameter', "http.delete('/order/:id', { params: { id: '1' } })", "Did you mean http.delete('/orders/:id')?"],
+  ['the other name of delete', "http.destroy('/order/:id', { params: { id: '1' } })", "Did you mean http.destroy('/orders/:id')?"],
   ['a query in the address', "http.get('/orders/list?page=1')", 'Put the part after "?" in "query".'],
   ['nothing near', "http.put('/something')", 'there is no action PUT /something'],
 ])('an address that does not exist: %s', async (_, call, message) => {

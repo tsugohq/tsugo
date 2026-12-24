@@ -6,7 +6,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Breaking changes
 
-- `http.del` is now `http.delete`, and in Go `c.HTTP.Del` is `c.HTTP.Delete`.
+- `http.del` is now `http.delete`, and in Go `c.HTTP.Del` is `c.HTTP.Delete`. `http.destroy` and `c.HTTP.Destroy` do the same, so `const { destroy } = http` works.
 - `del` in `config/routes.ts` is now `destroy`, the same word as in `resources()`: `destroy('/orders/:id', 'orders/destroy')`. The build shows the new line.
 
 ## 0.7.1 (2026-12-23)

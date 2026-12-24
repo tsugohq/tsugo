@@ -57,7 +57,9 @@ const base: Files = {
         const result = await http.post('/account/save', { body: { size: '1' }, query: { from: 'menu' }, headers: { 'x-a': '1' } })
         if (result.ok) result.data.at.slice(0, 4)
         await http.delete('/items/:id', { params: { id: '1' } })
-        const { get } = http
+        const { get, destroy } = http
+        const gone = await destroy('/items/:id', { params: { id: '1' } })
+        if (gone.ok) gone.data.gone?.trim()
         const price = await http.get('https://api.example.com/price', { schema: z.object({ total: z.number() }), retry: 2, timeout: 1000 })
         if (price.ok) price.data.total.toFixed()
         const events = await http.post(new URL('https://api.example.com/ai'), { as: 'sse', body: { a: 1 }, compress: 'gzip' })

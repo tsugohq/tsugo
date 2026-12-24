@@ -40,7 +40,7 @@ export function createHttp(send: Send): Http {
     }
   }
 
-  return { get: by('GET'), post: by('POST'), put: by('PUT'), patch: by('PATCH'), delete: by('DELETE'), head: by('HEAD') } as Http
+  return { get: by('GET'), post: by('POST'), put: by('PUT'), patch: by('PATCH'), delete: by('DELETE'), destroy: by('DELETE'), head: by('HEAD') } as Http
 }
 
 async function once(send: Send, method: string, address: string, options: AnyOptions, limit: number): Promise<Result<unknown>> {

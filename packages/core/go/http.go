@@ -139,6 +139,11 @@ func (h HTTP) Delete[T any](address string, request ...Request) (T, error) {
 	return send[T](h, http.MethodDelete, address, request)
 }
 
+// Destroy is the same as Delete.
+func (h HTTP) Destroy[T any](address string, request ...Request) (T, error) {
+	return h.Delete[T](address, request...)
+}
+
 // Head gives only the headers of an address on another server.
 func (h HTTP) Head(address string, request ...Request) (http.Header, error) {
 	response, err := send[*http.Response](h, http.MethodHead, address, request)

@@ -236,6 +236,10 @@ func TestHTTPSendsEachKindOfBody(t *testing.T) {
 		t.Error(got)
 	}
 
+	if got, _ := h.Destroy[string](site, Request{Body: "a"}); got != "DELETE|text/plain;charset=UTF-8|a|" {
+		t.Error(got)
+	}
+
 	if headers, err := h.Head(site); err != nil || headers.Get("Date") == "" {
 		t.Error(headers, err)
 	}

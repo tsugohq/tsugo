@@ -12,7 +12,7 @@ let answer: Answer
 // The types of a real app come from its build, and this file has none.
 type Options = { params?: object; query?: unknown; body?: unknown; headers?: object }
 
-const { get, post, put, patch, delete: remove } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
+const { get, post, put, patch, delete: remove, destroy } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete' | 'destroy', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
 
 const headersOf = (index: number) => Object.fromEntries(new Headers(sent[index]!.init.headers))
 
@@ -62,8 +62,9 @@ test('each function has its method, and accepts a query and headers', async () =
   await put('/a')
   await patch('/a')
   await remove('/a')
+  await destroy('/a')
 
-  expect(sent.map(({ init }) => init.method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
+  expect(sent.map(({ init }) => init.method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'DELETE'])
   expect(headersOf(0)).toEqual({ 'x-a': '1', 'accept': 'text/html' })
   expect(sent[1]).toMatchObject({ path: '/a?cache=1', init: { body: '{"b":2}' } })
 })

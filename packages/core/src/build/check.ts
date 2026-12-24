@@ -78,19 +78,20 @@ async function addressError(root: string, line: string, actions: string[]): Prom
 
   const rows = (await Bun.file(join(root, file)).text()).split('\n').slice(Number(row) - 1)
   const before = rows[0]!.slice(0, Number(column) - 1)
-  const [, name] = /\bhttp\.(get|post|put|patch|delete)\(\s*$/.exec(before) ?? []
+  const [, name] = /\bhttp\.(get|post|put|patch|delete|destroy)\(\s*$/.exec(before) ?? []
   const [, path] = /^["'`](\/[^"'`]*)["'`]/.exec(rows[0]!.slice(before.length)) ?? []
 
   if (!name || !path) return undefined
 
-  const wanted = `${name.toUpperCase()} ${path}`
+  const wanted = `${name === 'destroy' ? 'DELETE' : name.toUpperCase()} ${path}`
 
   if (actions.includes(wanted)) return undefined
 
   const callOf = (action: string) => {
     const [method, address] = action.split(' ') as [string, string]
 
-    return `http.${method.toLowerCase()}('${address}')`
+    // The person sees the name that the code already has.
+    return `http.${method === 'DELETE' && name === 'destroy' ? name : method.toLowerCase()}('${address}')`
   }
 
   const others = actions.filter(action => action.endsWith(` ${path}`))
