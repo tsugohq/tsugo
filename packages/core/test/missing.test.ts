@@ -22,7 +22,7 @@ const base: Files = {
   'app/site.css': 'p { color: red }',
   'app/actions/orders/create.ts': 'export default () => 1',
   'app/actions/orders/list.ts': 'export default () => 1',
-  'config/routes.ts': routesFile("post('/orders', 'orders/create')", "del('/orders/:id', 'orders/create')"),
+  'config/routes.ts': routesFile("post('/orders', 'orders/create')", "destroy('/orders/:id', 'orders/create')"),
   'app/views/index.tsx': 'export default () => <p>a</p>',
 }
 
@@ -116,7 +116,7 @@ test('an action that does not exist in config/routes.ts', async () => {
 test.each([
   ['wrong letters', "http.post('/order')", "there is no action POST /order\n    Did you mean http.post('/orders')?"],
   ['another method', "http.get('/orders')", "there is no action GET /orders\n    Did you mean http.post('/orders')?"],
-  ['a parameter', "http.del('/order/:id', { params: { id: '1' } })", "Did you mean http.del('/orders/:id')?"],
+  ['a parameter', "http.delete('/order/:id', { params: { id: '1' } })", "Did you mean http.delete('/orders/:id')?"],
   ['a query in the address', "http.get('/orders/list?page=1')", 'Put the part after "?" in "query".'],
   ['nothing near', "http.put('/something')", 'there is no action PUT /something'],
 ])('an address that does not exist: %s', async (_, call, message) => {
@@ -129,7 +129,7 @@ test.each([
 })
 
 test('a correct address with a wrong value keeps the text of TypeScript', async () => {
-  const error = await errorOf(page('import type { Load } from "@tsugo/core"\nexport const load = async ({ http }: Load) => ({ a: await http.del("/orders/:id") })'))
+  const error = await errorOf(page('import type { Load } from "@tsugo/core"\nexport const load = async ({ http }: Load) => ({ a: await http.delete("/orders/:id") })'))
 
   expect(error).toContain('error TS')
   expect(error).not.toContain('there is no action')

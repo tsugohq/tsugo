@@ -2,6 +2,13 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.8.0 (not released yet)
+
+### Breaking changes
+
+- `http.del` is now `http.delete`, and in Go `c.HTTP.Del` is `c.HTTP.Delete`.
+- `del` in `config/routes.ts` is now `destroy`, the same word as in `resources()`: `destroy('/orders/:id', 'orders/destroy')`. The build shows the new line.
+
 ## 0.7.1 (2026-12-23)
 
 ### Added

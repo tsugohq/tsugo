@@ -203,7 +203,7 @@ describe.each([['TypeScript', inTypeScript], ['Go', inGo]])('the same app with t
 
 test('parameters, other methods, another package and an open origin', async () => {
   const root = await goApp({
-    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/all', 'account/all')", "del('/orders/:id', 'orders/remove', { origin: 'any' })"),
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/all', 'account/all')", "destroy('/orders/:id', 'orders/remove', { origin: 'any' })"),
     'app/actions/orders/remove.go': 'package orders\n\nimport . "go.tsugo.dev/sdk"\n\nfunc Remove(*Ctx[None], None) (None, error) { return None{}, nil }\n',
     'app/views/index.tsx': page('home'),
     'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',

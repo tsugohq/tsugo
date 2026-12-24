@@ -12,7 +12,7 @@ let answer: Answer
 // The types of a real app come from its build, and this file has none.
 type Options = { params?: object; query?: unknown; body?: unknown; headers?: object }
 
-const { get, post, put, patch, del } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'del', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
+const { get, post, put, patch, delete: remove } = http as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete', (path: string, options?: Options) => Promise<{ ok: boolean; data?: unknown; status?: number; errors?: object }>>
 
 const headersOf = (index: number) => Object.fromEntries(new Headers(sent[index]!.init.headers))
 
@@ -41,7 +41,7 @@ test('sends JSON, and gives the data', async () => {
 })
 
 test('puts the parameters in the path, and the input of a GET in the query', async () => {
-  await del('/orders/:id/items/:item', { params: { id: 'a/b', item: '2' } })
+  await remove('/orders/:id/items/:item', { params: { id: 'a/b', item: '2' } })
   await get('/orders', { query: { page: 2, tag: ['a', 'b'], none: undefined, empty: null } })
   await get('/orders')
   await get('/orders', { query: {} })
@@ -61,7 +61,7 @@ test('each function has its method, and accepts a query and headers', async () =
   await post('/a', { query: { cache: 1 }, body: { b: 2 } })
   await put('/a')
   await patch('/a')
-  await del('/a')
+  await remove('/a')
 
   expect(sent.map(({ init }) => init.method)).toEqual(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])
   expect(headersOf(0)).toEqual({ 'x-a': '1', 'accept': 'text/html' })

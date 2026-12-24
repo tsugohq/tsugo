@@ -232,7 +232,7 @@ func TestHTTPSendsEachKindOfBody(t *testing.T) {
 		t.Error(got)
 	}
 
-	if got, _ := h.Del[string](site); got != "DELETE|||" {
+	if got, _ := h.Delete[string](site); got != "DELETE|||" {
 		t.Error(got)
 	}
 

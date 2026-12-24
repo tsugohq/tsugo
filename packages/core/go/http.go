@@ -134,8 +134,8 @@ func (h HTTP) Patch[T any](address string, request ...Request) (T, error) {
 	return send[T](h, http.MethodPatch, address, request)
 }
 
-// Del sends a DELETE request.
-func (h HTTP) Del[T any](address string, request ...Request) (T, error) {
+// Delete sends a DELETE request.
+func (h HTTP) Delete[T any](address string, request ...Request) (T, error) {
 	return send[T](h, http.MethodDelete, address, request)
 }
 

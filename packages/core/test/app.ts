@@ -23,7 +23,7 @@ export const SECRET = 'a-secret-of-32-characters-or-more!'
 export const page = (text: string) => `export default () => <p>${text}</p>`
 
 /** The file config/routes.ts, with these lines: post('/in', 'in'). */
-export const routesFile = (...lines: string[]) => `import { routes } from '@tsugo/core'\n\nexport default routes(({ get, post, put, patch, del }) => {\n  ${lines.join('\n  ')}\n})\n`
+export const routesFile = (...lines: string[]) => `import { routes } from '@tsugo/core'\n\nexport default routes(({ get, post, put, patch, destroy }) => {\n  ${lines.join('\n  ')}\n})\n`
 
 export type Files = Record<string, string>
 

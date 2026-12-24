@@ -69,7 +69,7 @@ test('the names in a namespace have types, and the file must exist', async () =>
   await expect(checkTypes(wrong)).rejects.toThrow('users/blok')
 })
 
-const fileOf = (...lines: string[]) => routesFile(...lines).replace('del }', 'del, resources, scope, redirect, subdomain }')
+const fileOf = (...lines: string[]) => routesFile(...lines).replace('destroy }', 'destroy, resources, scope, redirect, subdomain }')
 const echo = 'export default ({ params }) => params'
 const id = '0b8f6a3e-1c1d-4b7e-9a55-0d6f5f1c2a33'
 
@@ -89,7 +89,7 @@ test('constraints: another format is a 404, and nothing runs', async () => {
   const { ask, stop } = await serve({
     'config/routes.ts': fileOf(
       "patch('/orders/:id', 'orders', { constraints: { id: 'uuid' } })",
-      "del('/orders/:order', 'gone', { constraints: { order: 'number' } })",
+      "destroy('/orders/:order', 'gone', { constraints: { order: 'number' } })",
       "get('/months/:month', 'month', { constraints: { month: /\\d{4}-\\d{2}|now/gm } })",
       "scope('/v1', { constraints: { id: 'number' } }, () => { resources('items', { only: ['index', 'show'] }) })",
       "resources('tags', { only: ['show', 'index'], constraints: { id: /[a-z]+/i } })",

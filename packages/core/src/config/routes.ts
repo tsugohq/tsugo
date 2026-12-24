@@ -27,8 +27,8 @@ export type RedirectOptions = {
 /** The address, the name of the file in app/actions, and the options. */
 export type Verb = (path: string, action: ActionName, options?: RouteOptions) => void
 
-/** "delete" cannot be the name of a variable in JavaScript, so it is "del". */
-export type Verbs = Record<'get' | 'post' | 'put' | 'patch' | 'del', Verb>
+/** "delete" cannot be the name of a variable in JavaScript, so it is "destroy", as in resources(). */
+export type Verbs = Record<'get' | 'post' | 'put' | 'patch' | 'destroy', Verb>
 
 type Standard = 'index' | 'show' | 'create' | 'update' | 'destroy'
 
@@ -72,7 +72,7 @@ const READY: Record<string, [source: string, flags: string]> = {
 
 export const ROUTES = 'config/routes.ts'
 
-const VERBS: Record<string, keyof Verbs> = { GET: 'get', POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'del' }
+const VERBS: Record<string, keyof Verbs> = { GET: 'get', POST: 'post', PUT: 'put', PATCH: 'patch', DELETE: 'destroy' }
 
 /** The method, and true for an address that ends in /:id. */
 const STANDARD: Record<Standard, [method: string, hasId: boolean]> = {
@@ -81,6 +81,13 @@ const STANDARD: Record<Standard, [method: string, hasId: boolean]> = {
   create: ['POST', false],
   update: ['PATCH', true],
   destroy: ['DELETE', true],
+}
+
+/** Version 0.8 has "destroy" in place of "del". */
+const OLD = {
+  del: (path: string, action: string) => {
+    throw new TsugoError(`${ROUTES}: "del" is now "destroy". Write: ${lineFor('DELETE', path, action)}`)
+  },
 }
 
 const USUAL: Standard[] = ['create', 'update', 'destroy']
@@ -165,7 +172,8 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     post: verb('POST'),
     put: verb('PUT'),
     patch: verb('PATCH'),
-    del: verb('DELETE'),
+    destroy: verb('DELETE'),
+    ...OLD,
 
     resources: (name, choice) => standard(name, ['index', 'show', 'create', 'update', 'destroy'], '/:id', choice),
     resource: (name, choice) => standard(name, ['show', 'create', 'update', 'destroy'], '', choice),

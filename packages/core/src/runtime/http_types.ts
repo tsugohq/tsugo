@@ -107,7 +107,7 @@ export type Http = {
   post: Send<'POST'>
   put: Send<'PUT'>
   patch: Send<'PATCH'>
-  del: Send<'DELETE'>
+  delete: Send<'DELETE'>
 
   /** Only the status and the headers of an address on another server. */
   head: (url: string | URL, options?: Common & { query?: Query }) => Promise<Result<undefined>>

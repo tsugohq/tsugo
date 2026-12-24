@@ -194,7 +194,8 @@ export default routes(({ post, patch }) => {
 - `subdomain('admin')` shows `app/views/admin` and `app/actions/admin` at `admin.example.com`, and
   `example.com/admin` is a 404. The hooks follow the folder: `app/hooks/admin.ts`. Each host has its own
   session. Decided by the user on 2026-12-23.
-- The verbs are `get`, `post`, `put`, `patch` and `del`. JavaScript does not accept `delete` as a name.
+- The verbs are `get`, `post`, `put`, `patch` and `destroy`, as in `resources()`. JavaScript does not accept `delete` as a
+  name there, but `http.delete` and `c.HTTP.Delete` have the name of the method.
 - Pages stay in folders, and they are always `GET`.
 
 ```ts

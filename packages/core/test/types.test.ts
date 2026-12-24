@@ -48,7 +48,7 @@ const base: Files = {
   `,
   'app/actions/items/remove.ts': 'export default ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
   'app/actions/items/list.ts': 'import type { Action } from "@tsugo/core"\nimport { z } from "zod"\nexport const schema = z.object({ page: z.coerce.number<string>() })\nexport default ({ input }: Action<typeof schema>) => ({ page: input.page })',
-  'config/routes.ts': routesFile("post('/account/save', 'account/save')", "del('/items/:id', 'items/remove')"),
+  'config/routes.ts': routesFile("post('/account/save', 'account/save')", "destroy('/items/:id', 'items/remove')"),
   'app/save.client.tsx': `
     import { http } from '@tsugo/core/http'
     import { z } from 'zod'
@@ -56,7 +56,7 @@ const base: Files = {
       const run = async () => {
         const result = await http.post('/account/save', { body: { size: '1' }, query: { from: 'menu' }, headers: { 'x-a': '1' } })
         if (result.ok) result.data.at.slice(0, 4)
-        await http.del('/items/:id', { params: { id: '1' } })
+        await http.delete('/items/:id', { params: { id: '1' } })
         const { get } = http
         const price = await http.get('https://api.example.com/price', { schema: z.object({ total: z.number() }), retry: 2, timeout: 1000 })
         if (price.ok) price.data.total.toFixed()
@@ -106,7 +106,8 @@ const refused: Array<[string, Files, string]> = [
   ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/account/save", { body: { size: true } })} />' }, 'save.client.tsx'],
   ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/acount/save", { body: { size: "1" } })} />' }, 'save.client.tsx'],
   ['an island calls with a wrong method', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.get("/account/save", { query: { size: "1" } })} />' }, 'save.client.tsx'],
-  ['a request without its parameters', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.del("/items/:id")} />' }, 'save.client.tsx'],
+  ['a request without its parameters', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.delete("/items/:id")} />' }, 'save.client.tsx'],
+  ['the old http.del', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.del("/items/:id", { params: { id: "1" } })} />' }, '"http.del" is now "http.delete"'],
   ['a request without its body', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/account/save")} />' }, 'save.client.tsx'],
   ['a GET with a body', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.get("/items/list", { body: { page: "1" } })} />' }, 'save.client.tsx'],
   ['the old call in a page', { 'app/views/open.tsx': page('export const load = ({ call }: Load) => call') }, "http.get('/orders', { query: { page: 2 } })"],

@@ -42,7 +42,7 @@ const files: Files = {
     "post('/contact', 'contact')",
     "post('/api/items', 'api/items/create')",
     "get('/api/items/:id', 'api/items/show')",
-    "del('/api/items/:id', 'api/items/show')",
+    "destroy('/api/items/:id', 'api/items/show')",
     "post('/hook', 'hook', { origin: 'any' })",
     "post('/fail', 'fail')",
   ),
@@ -455,4 +455,10 @@ test('the lines of config/routes.ts, and GET for the other actions', async () =>
   expect(await (await ask('/', { headers })).text()).toContain('report <!-- -->2')
 
   await stop()
+})
+
+test('the old "del" says the new line', async () => {
+  const files = { 'app/actions/a.ts': action, 'config/routes.ts': "import { routes } from '@tsugo/core'\n\nexport default routes(({ del }) => del('/orders/:id', 'a'))\n" }
+
+  await expect(start(files)).rejects.toThrow(`"del" is now "destroy". Write: destroy('/orders/:id', 'a')`)
 })

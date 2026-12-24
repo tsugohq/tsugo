@@ -78,19 +78,19 @@ async function addressError(root: string, line: string, actions: string[]): Prom
 
   const rows = (await Bun.file(join(root, file)).text()).split('\n').slice(Number(row) - 1)
   const before = rows[0]!.slice(0, Number(column) - 1)
-  const [, name] = /\bhttp\.(get|post|put|patch|del)\(\s*$/.exec(before) ?? []
+  const [, name] = /\bhttp\.(get|post|put|patch|delete)\(\s*$/.exec(before) ?? []
   const [, path] = /^["'`](\/[^"'`]*)["'`]/.exec(rows[0]!.slice(before.length)) ?? []
 
   if (!name || !path) return undefined
 
-  const wanted = `${name === 'del' ? 'DELETE' : name.toUpperCase()} ${path}`
+  const wanted = `${name.toUpperCase()} ${path}`
 
   if (actions.includes(wanted)) return undefined
 
   const callOf = (action: string) => {
     const [method, address] = action.split(' ') as [string, string]
 
-    return `http.${method === 'DELETE' ? 'del' : method.toLowerCase()}('${address}')`
+    return `http.${method.toLowerCase()}('${address}')`
   }
 
   const others = actions.filter(action => action.endsWith(` ${path}`))
@@ -118,6 +118,8 @@ function explain(lines: string[], err: string, check: string): string {
 /** The most frequent mistakes. One of them: the function of an action reads the data of the browser from the context. */
 function hintOf(lines: string[]): string {
   const text = lines.join('\n')
+
+  if (/Property 'del' does not exist on type 'Http'/.test(text)) return '\n\n"http.del" is now "http.delete".'
 
   if (/Property 'call' does not exist on type/.test(text)) return `\n\n${NO_CALL}`
 
