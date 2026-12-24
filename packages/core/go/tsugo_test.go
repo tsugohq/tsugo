@@ -371,3 +371,16 @@ func TestRunAlone(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestAnActionCannotSendItsContext(t *testing.T) {
+	type values struct {
+		Settings map[string]string `json:"settings"`
+	}
+
+	route := Action("GET", "/x", func(c *Ctx[values], _ None) (any, error) { return c, nil })
+	result := route.run(context.Background(), call{Context: []byte(`{"settings":{"KEY":"secret"}}`), Input: []byte(`{}`)})
+
+	if result.status != http.StatusInternalServerError || strings.Contains(fmt.Sprint(result.body), "secret") {
+		t.Errorf("the answer is %d %v", result.status, result.body)
+	}
+}

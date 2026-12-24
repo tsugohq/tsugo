@@ -264,6 +264,36 @@ test('gives each hint one time, until the next change', async () => {
   expect(hints()).toHaveLength(3)
 })
 
+test('tells when an answer has the settings or the session', async () => {
+  const { dev, events } = await start({
+    'tsugo.config.ts': SERVER,
+    'app/views/index.tsx': page('one'),
+    'app/actions/all.ts': 'export default ctx => ctx',
+    'app/actions/inside.ts': 'export default ctx => ({ total: 1, list: [{ ctx }] })',
+    'app/actions/copy.ts': 'export default ctx => ({ ...ctx })',
+    'app/actions/settings.ts': 'export default ({ settings }) => ({ settings })',
+    'app/actions/good.ts': 'export default ({ url, session, settings }) => ({ url, user: session.get("user") ?? null, count: Object.keys(settings).length })',
+    'app/actions/empty.ts': 'export default () => {}',
+  })
+
+  const hintsOf = async (path: string) => {
+    const before = events.length
+    const { status } = await dev.fetch(new Request(`http://localhost:3000${path}`))
+
+    expect(status).toBe(path === '/empty' ? 204 : 200)
+
+    return events.slice(before).flatMap(({ hint }) => hint ?? [])
+  }
+
+  const text = (path: string, names: string) => [`GET ${path} sends the ${names} of its context to the browser. In app/actions${path}, return only the data that the page needs, and not the context.`]
+
+  for (const path of ['/all', '/inside', '/copy']) expect(await hintsOf(path)).toEqual(text(path, 'settings and the session'))
+
+  expect(await hintsOf('/settings')).toEqual(text('/settings', 'settings'))
+  expect(await hintsOf('/good')).toEqual([])
+  expect(await hintsOf('/empty')).toEqual([])
+})
+
 test('tells the line that an action needs, and reads config/routes.ts again', async () => {
   const { dev, events, change, root } = await start({ 'tsugo.config.ts': SERVER, 'app/views/index.tsx': page('one'), 'app/actions/send.ts': 'export default ({ request }) => request.method' })
 

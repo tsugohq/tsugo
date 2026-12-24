@@ -2,6 +2,12 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- `tsugo dev` shows a warning when the answer of an action has the settings or the session, for example after `return ctx`.
+
 ## 0.9.1 (2026-12-24)
 
 The versions 0.8.0 and 0.9.0 are not on npm. This version has their changes too.

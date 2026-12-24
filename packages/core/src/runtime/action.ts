@@ -5,7 +5,7 @@ import type { ActionRoute } from '@tsugo/core/runtime/types'
 type Ctx = Record<string, unknown> & { request: Request }
 
 /** With "onHint", which only dev has, the function also gets help for data that it does not read correctly. */
-export async function runAction({ schema, run, method, path }: ActionRoute, ctx: Ctx, onHint?: (text: string) => void): Promise<Response> {
+export async function runAction({ schema, run, name, method, path }: ActionRoute, ctx: Ctx, onHint?: (text: string) => void): Promise<Response> {
   if (schema) {
     const result = await readInput(schema, ctx.request)
 
@@ -20,6 +20,12 @@ export async function runAction({ schema, run, method, path }: ActionRoute, ctx:
   if (onHint && hasUnreadBody(ctx.request)) onHint(`${method} ${path} received data, and did not read it. Export a "schema", and the data is in "input".`)
 
   if (value instanceof Response) return value
+
+  if (onHint) {
+    const found = privateIn(value, ctx)
+
+    if (found.length) onHint(`${method} ${path} sends the ${found.join(' and the ')} of its context to the browser. In app/actions/${name}, return only the data that the page needs, and not the context.`)
+  }
 
   return value === undefined || value === null ? new Response(null, { status: 204 }) : Response.json(value)
 }
@@ -36,6 +42,22 @@ function watched<T extends object>(ctx: T, onMissing: (name: string) => void): T
       return Reflect.get(target, name)
     },
   })
+}
+
+/** What the answer has of the settings and the session, at any depth. A copy of the context, { ...ctx }, has them too. */
+function privateIn(value: unknown, { settings, session }: Ctx): string[] {
+  const found = new Set<string>()
+
+  // JSON visits the same values as the answer, and no others.
+  JSON.stringify(value, (_, item: unknown) => {
+    if (item && item === settings) found.add('settings')
+
+    if (item && item === session) found.add('session')
+
+    return item
+  })
+
+  return [...found]
 }
 
 const hasUnreadBody = ({ body, bodyUsed, headers }: Request) => body !== null && !bodyUsed && headers.get('content-length') !== '0'
