@@ -1,16 +1,17 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { createVisitor, findApp } from '@tsugo/testing/app/visitor'
 import { tsugo as plugin } from '@tsugo/testing/vitest/config'
+import { useTestValues } from '@tsugo/testing/vitest/environment'
 import setup from '@tsugo/testing/vitest/global_setup'
-import { run } from '@tsugo/testing/vitest/run'
 
 import { makeApp, removeApps, SERVER } from '@test/app'
 
-const COMMAND = join(import.meta.dir, '../bin/vitest.mjs')
+const COMMAND = join(dirname(Bun.resolveSync('vitest/package.json', import.meta.dir)), 'vitest.mjs')
 
-const CONFIG = `import { defineConfig, tsugo } from '@tsugo/testing/vitest/config'
+const CONFIG = `import { tsugo } from '@tsugo/testing/vitest/config'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({ plugins: [tsugo()] })
 `
@@ -18,9 +19,10 @@ export default defineConfig({ plugins: [tsugo()] })
 const TESTS = {
   'vitest.config.ts': CONFIG,
   '.env.test': 'WHO=tests',
-  '.env.development': 'WHO=development',
+  '.env.development': 'WHO=development\nONLY_DEV=yes',
 
-  'test/orders.test.ts': `import { expect, test, tsugo } from '@tsugo/testing/vitest'
+  'test/orders.test.ts': `import { tsugo } from '@tsugo/testing/vitest'
+import { expect, test } from 'vitest'
 
 const app = await tsugo()
 
@@ -34,28 +36,12 @@ test('an action in Go', async () => {
 
 test('the values of .env.test', () => {
   expect(process.env.WHO).toBe('tests')
-})
-`,
-
-  'test/counter.test.tsx': `import Counter from '@/components/counter'
-import { fireEvent, render, screen } from '@tsugo/testing/react'
-import { expect, test } from '@tsugo/testing/vitest'
-
-test('adds one', () => {
-  render(<Counter />)
-
-  fireEvent.click(screen.getByRole('button'))
-
-  expect(screen.getByRole('button').textContent).toBe('1')
-})
-
-test('the screen is clean again', () => {
-  expect(document.body.textContent).toBe('')
+  expect(process.env.ONLY_DEV).toBeUndefined()
 })
 `,
 
   'test/mock.test.ts': `import me from '@/actions/me'
-import { expect, test, vi } from '@tsugo/testing/vitest'
+import { expect, test, vi } from 'vitest'
 
 vi.mock('@/actions/me', () => ({ default: () => 'mock' }))
 
@@ -65,7 +51,7 @@ test('vi.mock', () => expect(me()).toBe('mock'))
 
 const env = { ...process.env, NODE_ENV: undefined, AI_AGENT: undefined }
 
-const start = (root: string) => Bun.spawn([process.execPath, COMMAND, 'run'], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
+const start = (root: string) => Bun.spawn([process.execPath, '--bun', COMMAND, 'run'], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
 
 let root = ''
 
@@ -75,54 +61,41 @@ beforeAll(async () => {
 
 afterAll(removeApps)
 
-test('Vitest runs the actions, the pages, the components and a mock of an app', async () => {
+test('Vitest runs the actions, the pages and a mock of an app', async () => {
   const child = start(root)
   const text = Bun.stripANSI((await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])).join('\n'))
 
-  expect(text).toContain('Tests  6 passed (6)')
+  expect(text).toContain('Tests  4 passed (4)')
   expect(await child.exited).toBe(0)
 
   // The app stopped, and its deps too.
   expect(await Bun.file(join(root, 'stopped.txt')).text()).toBe('yes')
 })
 
-test('a test that fails gives the code 1, also through run()', async () => {
-  const other = await makeApp({ 'vitest.config.ts': CONFIG, 'test/no.test.ts': `import { expect, test } from '@tsugo/testing/vitest'\n\ntest('no', () => expect(1).toBe(2))` })
-  const quiet = join(other, 'quiet.ts')
+test('the plugin keeps the folders of the user, and escapes the folder of the app', async () => {
+  const place = join(root, 'shop (new)')
 
-  await Bun.write(quiet, `const child = Bun.spawn([process.execPath, ${JSON.stringify(COMMAND)}, ...process.argv.slice(2)], { stdout: 'ignore', stderr: 'ignore' })\n\nprocess.exitCode = await child.exited\n`)
+  await Bun.write(join(place, 'package.json'), '{}')
 
-  const { NODE_ENV } = process.env
-
-  process.env.NODE_ENV = ''
-
-  await run(['run'], other, quiet)
-
-  process.env.NODE_ENV = NODE_ENV
-
-  const code = process.exitCode
-
-  process.exitCode = 0
-
-  expect(code).toBe(1)
-})
-
-test('the plugin keeps the folders of the user, and escapes the folder of the app', () => {
   const { config } = plugin() as unknown as { config: (user: object) => { test: { include: string[]; forceRerunTriggers: string[] } } }
 
   expect(config({ test: { include: ['spec/**'] } }).test.include).toEqual([])
   expect(config({}).test.include).toEqual(['test/**/*.test.{ts,tsx}'])
-  expect(config({ root: '/sites/shop (new)' }).test.forceRerunTriggers).toContain('/sites/shop \\(new\\)/app/**')
+  expect(config({ root: place }).test.forceRerunTriggers).toContain(`${root}/shop \\(new\\)/app/**`)
 })
 
-test('the plugin finds Vitest for the app, and changes only the files of the app', () => {
-  const { resolveId, transform } = plugin() as unknown as { resolveId: (id: string) => { id: string } | undefined; transform: (code: string, id: string) => unknown }
-  const code = `import { render } from '@tsugo/testing/react'`
+test('the values of the tests replace the ones of development', async () => {
+  const other = await makeApp({ '.env.development': 'TSUGO_A=dev\nTSUGO_B=dev', '.env.test': 'TSUGO_A=test' })
 
-  expect(resolveId('vitest')?.id).toContain('/vitest/')
-  expect(resolveId('react')).toBeUndefined()
-  expect(transform(code, '/app/test/a.test.tsx')).toMatchObject({ code: expect.stringContaining('browser') })
-  expect(transform(code, '/app/node_modules/a/index.js')).toBeUndefined()
+  Object.assign(process.env, { TSUGO_A: 'dev', TSUGO_B: 'dev', TSUGO_C: 'shell' })
+  useTestValues(other)
+
+  const { TSUGO_A, TSUGO_B, TSUGO_C } = process.env
+
+  expect([TSUGO_A, TSUGO_B, TSUGO_C]).toEqual(['test', undefined, 'shell'])
+
+  delete process.env.TSUGO_A
+  delete process.env.TSUGO_C
 })
 
 test('the setup gives the address of the app to the test files', async () => {

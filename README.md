@@ -37,7 +37,7 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 
 ## Tests
 
-`@tsugo/testing` brings Vitest and Testing Library, and starts the real app for the tests: [how to use it](packages/testing/README.md).
+`@tsugo/testing` starts the real app for the tests in Vitest: [how to use it](packages/testing/README.md).
 
 ## Work on this repository
 

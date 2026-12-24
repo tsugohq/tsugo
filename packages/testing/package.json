@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/testing",
   "version": "0.0.0",
-  "description": "Tests for a tsugo app: its actions, pages and components.",
+  "description": "Starts a tsugo app for its tests.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,11 +9,7 @@
     "directory": "packages/testing"
   },
   "type": "module",
-  "bin": {
-    "vitest": "bin/vitest.mjs"
-  },
   "files": [
-    "bin",
     "src"
   ],
   "engines": {
@@ -26,17 +22,9 @@
     "test": "bun test --timeout=60000",
     "typecheck": "tsc -p ."
   },
-  "dependencies": {
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.3",
-    "happy-dom": "^21.0.4",
-    "vite": "^8.4.5",
-    "vitest": "^5.1.2"
-  },
   "peerDependencies": {
     "@tsugo/core": "workspace:*",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "vitest": "^5.1.2"
   },
   "devDependencies": {
     "@tsugo/core": "workspace:*",
@@ -45,6 +33,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "7.1.2",
-    "zod": "^4.6.7"
+    "vitest": "^5.1.2"
   }
 }
