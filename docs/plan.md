@@ -519,16 +519,17 @@ not here.
 
 | Milestone | Result |
 |---|---|
-| M7: navigation | A link changes only the different parts of the page |
-| M8: forms | A form shows its result or its errors in the same place |
-| M9: live | An action changes something, and the open pages that watch it update |
-| M10: frames | Only one part of a page updates |
+| M7: links | `@tsugo/turbo`: a link changes the page without a reload, and the islands work |
+| M8: forms | An action returns a `<turbo-stream>`, and a form shows its result or its errors in the same place |
+| M9: live | `app/channels` and `Turbo.broadcast`: all the open pages of a channel change, with SSE |
+| M10: frames | A part of the page changes alone |
 | M11: database | A change in Postgres from any program updates the pages |
 | M12: proof | A dashboard with two browsers in the tests, the memory, and a guide |
+| M13: WebSocket | It replaces SSE, and no app changes |
 
 ### Later
 
-Actions in a Worker for static sites, WebSocket, slices, i18n, HTTP cache.
+Actions in a Worker for static sites, slices, i18n, HTTP cache.
 
 ## 9. Risks
 
@@ -544,127 +545,313 @@ Actions in a Worker for static sites, WebSocket, slices, i18n, HTTP cache.
 
 ## 10. Open decisions
 
-None for the first release. Section 11 has the decisions for the live pages.
+None for the first release. Section 11 has the ones for the live pages.
 
 The repository is public since 2026-12-22.
 
-## 11. Live pages (design, not approved)
+## 11. Live pages with Turbo
+
+Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
+its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Nothing of it is built yet.
 
 ### The idea
 
-The server never sends data to a page that is open. It sends a signal: "this changed". The browser
-then gets its own page again, with its own session, and changes only the different parts.
+`@tsugo/turbo` is an official plugin with Turbo 8 as a dependency. The page uses the tags of Turbo, so its
+[handbook](https://turbo.hotwired.dev/handbook/introduction) is correct for tsugo too. tsugo adds only the
+part that Turbo leaves to the server: who listens, and how a message goes to them.
 
-- A person can never receive the data of another account, because the hooks and `load` run again.
-- There is one way to make the HTML, and not a second template for each update.
-- The price: one request for each open page that watches the change. Many changes in a short time
-  become one request.
+| Piece | From | Use |
+|---|---|---|
+| `<turbo-frame>` | Turbo | A part of the page that changes alone |
+| `<turbo-stream>` | Turbo | What changes: `append`, `replace`, `remove`, `refresh` and others |
+| `<turbo-channel name="messages" />` | tsugo | The page listens |
+| `app/channels/messages.ts` | tsugo | Who can listen, and to what |
+| `Turbo.broadcast(name, tag)` | tsugo | Sends a tag to all who listen |
 
-Turbo has the same idea in its page refreshes. Streams that add or remove one element are not
-included. We add them only if a real app shows that the signal is too slow.
+The rule to remember: `return` is for the person who clicked, and `Turbo.broadcast` is for all the people
+in the channel.
 
-### Navigation
+Without the plugin, a page continues to send no JavaScript. Turbo has 25.5 kB (gzip).
+
+### A complete example
+
+A team chat. A person writes a message, and edits it in place.
+
+```text
+tsugo.config.ts
+config/routes.ts
+app/
+├── hooks/messages.ts             who can enter
+├── channels/messages.ts          who can listen
+├── components/message.tsx        one message
+├── components/new_message.tsx    the form
+├── views/messages/index.tsx      GET   /messages
+├── views/messages/[id]/edit.tsx  GET   /messages/7/edit
+├── actions/messages/create.tsx   POST  /messages
+└── actions/messages/update.tsx   PATCH /messages/7
+```
 
 ```ts
+// tsugo.config.ts
+import { defineConfig } from '@tsugo/core'
+import { turbo } from '@tsugo/turbo'
+
 export default defineConfig({
-  navigation: true,
+  name: 'Chat',
+  url: 'https://chat.example.com',
+  output: 'server',
+  plugins: [turbo()],
 })
 ```
 
-- Off by default, so a landing page continues to send no JavaScript. Without it, a page that watches
-  something still updates.
-- Another host, a file, a download, a new tab and `data-reload` use a normal load. If a form or a link
-  redirects to another host, for example to a payment page, the browser must go there, and the action
-  must run only one time.
-- It uses the code of the hot reload: `idiomorph` changes the page, and the islands that stay keep
-  their state. An island that leaves the page stops.
-- An update that nobody asked for never changes the focus, the scroll or the text in a field.
+```ts
+// config/routes.ts
+import { routes } from '@tsugo/core'
 
-### Live
-
-A page says what it watches, and an action says what changed:
-
-```tsx
-export async function load({ user, db, watch }: Load<'/orders'>) {
-  watch(`orders:${user.accountId}`)
-
-  return { orders: await listOrders(db, user.accountId) }
-}
+export default routes(({ post, patch }) => {
+  post('/messages', 'messages/create')
+  patch('/messages/:id', 'messages/update')
+})
 ```
 
 ```ts
-export default async function createOrder({ input, user, db, changed }: Action<typeof schema, '/orders'>) {
-  const order = await insertOrder(db, user.accountId, input)
+// app/hooks/messages.ts: protects the pages, the actions and the channel. It gives "user".
+import { signedIn } from '@/lib/hooks'
 
-  changed(`orders:${user.accountId}`)
-
-  return order
-}
+export const before = [signedIn]
 ```
 
-- The name is only text. The app chooses it.
-- The page receives the names in a signed text with an end time, so the browser cannot watch another
-  name. After the end time, the page must load again, and its hooks run.
-- Each tab has one connection with server-sent events, only if its page watches something. A hidden
-  tab waits, and updates when the person looks at it again.
-- A change between the HTML and the connection is not lost: the server compares the times.
-- Call `changed` after the transaction. Before that, the page reads the old data.
-- In Go: `ctx.Changed("orders:42")`.
-- `output: 'static'` has no server, so the build stops if a page uses `watch`.
+```ts
+// app/channels/messages.ts
+import type { Channel } from '@tsugo/turbo'
 
-### Frames
-
-A frame is a part of a page with its own `load`. The end of the file name says it, as `.client.tsx`
-does for an island:
-
-```tsx
-// app/views/dashboard/orders.frame.tsx
-export async function load({ user, db, watch }: Load<'/dashboard'>) {
-  watch(`orders:${user.accountId}`)
-
-  return { total: await countOrders(db, user.accountId) }
-}
-
-export default function Orders({ total }: Page<typeof load>) {
-  return <p>{total} orders</p>
+export default function messages({ user }: Channel<'/messages'>) {
+  return `team:${user.teamId}`
 }
 ```
 
 ```tsx
-// app/views/dashboard/index.tsx
-import Orders from '@/views/dashboard/orders.frame'
+// app/components/message.tsx
+type Props = { id: string; text: string }
 
-export default function Dashboard() {
-  return <Orders />
+export function Message({ id, text }: Props) {
+  return (
+    <turbo-frame id={`message_${id}`}>
+      <p>{text}</p>
+      <a href={`/messages/${id}/edit`}>Edit</a>
+    </turbo-frame>
+  )
 }
 ```
 
-- A signal for `orders` runs only the `load` of this frame. The rest of the page does no work.
-- The hooks of the folder protect the frame, also when the browser asks only for the frame.
-- A link or a form in a frame changes only the frame. `target="_top"` changes the page.
-- `<Orders lazy />` loads after the page.
+```tsx
+// app/components/new_message.tsx
+export function NewMessage() {
+  return (
+    <form id="new_message" method="post" action="/messages">
+      <input name="text" aria-label="Message" required />
+      <button>Send</button>
+    </form>
+  )
+}
+```
+
+```tsx
+// app/views/messages/index.tsx
+import type { Load, Page } from '@tsugo/core'
+
+import { Message } from '@/components/message'
+import { NewMessage } from '@/components/new_message'
+import { listMessages } from '@/models/message'
+
+export async function load({ db, user }: Load<'/messages'>) {
+  return { messages: await listMessages(db, user.teamId) }
+}
+
+export default function Messages({ messages }: Page<typeof load>) {
+  return (
+    <main>
+      <title>Messages</title>
+
+      <turbo-channel name="messages" />
+
+      <div id="messages">
+        {messages.map(message => <Message key={message.id} {...message} />)}
+      </div>
+
+      <NewMessage />
+    </main>
+  )
+}
+```
+
+```tsx
+// app/views/messages/[id]/edit.tsx
+import { type Load, notFound, type Page } from '@tsugo/core'
+
+import { findMessage } from '@/models/message'
+
+export async function load({ db, user, params }: Load<'/messages'>) {
+  const message = await findMessage(db, user.teamId, params.id!)
+
+  return message ? { message } : notFound()
+}
+
+export default function EditMessage({ message }: Page<typeof load>) {
+  return (
+    <turbo-frame id={`message_${message.id}`}>
+      <form method="patch" action={`/messages/${message.id}`}>
+        <input name="text" aria-label="Message" defaultValue={message.text} required />
+        <button>Save</button>
+        <a href="/messages">Cancel</a>
+      </form>
+    </turbo-frame>
+  )
+}
+```
+
+```tsx
+// app/actions/messages/create.tsx
+import type { Action } from '@tsugo/core'
+import { Turbo } from '@tsugo/turbo'
+import { z } from 'zod'
+
+import { Message } from '@/components/message'
+import { NewMessage } from '@/components/new_message'
+import { createMessage } from '@/models/message'
+
+export const schema = z.object({ text: z.string().trim().min(1) })
+
+export default async function create({ db, user, input }: Action<typeof schema, '/messages'>) {
+  const message = await createMessage(db, user.teamId, input.text)
+
+  // For all the people in the channel.
+  Turbo.broadcast(`team:${user.teamId}`,
+    <turbo-stream action="append" target="messages">
+      <template><Message {...message} /></template>
+    </turbo-stream>
+  )
+
+  // Only for the person who sent the form: an empty form.
+  return (
+    <turbo-stream action="replace" target="new_message">
+      <template><NewMessage /></template>
+    </turbo-stream>
+  )
+}
+```
+
+```tsx
+// app/actions/messages/update.tsx
+import { type Action, notFound, redirect } from '@tsugo/core'
+import { Turbo } from '@tsugo/turbo'
+import { z } from 'zod'
+
+import { Message } from '@/components/message'
+import { updateMessage } from '@/models/message'
+
+export const schema = z.object({ text: z.string().trim().min(1) })
+
+export default async function update({ db, user, params, input }: Action<typeof schema, '/messages'>) {
+  const message = await updateMessage(db, user.teamId, params.id!, input.text)
+
+  if (!message) return notFound()
+
+  Turbo.broadcast(`team:${user.teamId}`,
+    <turbo-stream action="replace" target={`message_${message.id}`}>
+      <template><Message {...message} /></template>
+    </turbo-stream>
+  )
+
+  return redirect('/messages', 303)
+}
+```
+
+In Go, the tag is text. Use `html/template` for each value of a person:
+
+```go
+turbo.Broadcast(c, "team:42", `<turbo-stream action="refresh"></turbo-stream>`)
+```
+
+### Rules
+
+- An action can be a `.tsx` file and return a `<turbo-stream>`, or more than one. tsugo writes
+  `Content-Type: text/vnd.turbo-stream.html`. If the browser has no Turbo, the action goes back to the page.
+- `Turbo.broadcast` sends the same HTML to all the people in the channel. For content that depends on the
+  person, send `<turbo-stream action="refresh" />`: each browser gets its own page, with its own session.
+- An element that `append` or `prepend` adds must have an `id`. Turbo uses it to remove a duplicate.
+- Call `Turbo.broadcast` after the transaction. Before that, a page that loads again reads the old data.
+- The person who made the change does not get the `refresh` of that change: the message has the number of
+  the request.
+- If the session ends in a frame, the complete page goes to the sign-in.
+
+### Channels
+
+- The folder gives the name: `app/channels/rooms/[id].ts` is `<turbo-channel name="rooms/7" />`, and `id` is
+  in `params`. The function returns the name to listen to, or a `Response` such as `notFound()`.
+- The hooks of the same address protect the channel: `app/hooks/messages.ts` runs for `messages`.
+- The files are only `.ts`, as the hooks. A Go action can send to each channel.
+- A static site has no server, so a file in `app/channels` stops the build.
+
+### The connection
+
+SSE is first, because it is a normal request: the hooks, the session and the proxy work as they do for a
+page. **The goal is WebSocket**, decided by the user on 2026-12-24. It has no limit of about 6 connections for each
+site, which SSE has with HTTP/1.1. One connection can have many channels, and the browser can also send.
+
+So that this change breaks no app:
+
+- No name and no type in the public API says SSE. Only `<turbo-channel>` opens the connection, and its
+  address is internal.
+- A message is the text of the tags. It is the same in the two.
+- The work after a lost connection is in `<turbo-channel>`, and not in the `EventSource` of the browser.
+
+For the two:
+
+- A hidden tab closes its connection. When the person looks at it again, it connects and does one `refresh`.
+- After a lost connection it does the same, because the messages of that time are lost. The attribute
+  `connected` lets the CSS show that there is no network.
+- The connection ends when the session ends, and when the server stops.
+
+A WebSocket needs its own check of the origin, because a browser lets another site open one.
+
+### The adapter
+
+Tested on 2026-12-24 with Turbo 8.0.23 in an app with tsugo 0.9.1. Turbo alone did not do these, and about 25
+lines corrected all of them:
+
+| Problem | Correction |
+|---|---|
+| The islands of a new page do not start | Start them on `turbo:render` |
+| A `refresh` deletes the text in a field | Do not change a field in which the person wrote |
+| A `refresh` can change the HTML inside an island | Give the new props to React, and keep the state |
+| A redirect to another host, such as a checkout, fails in `fetch` | The server sends the address in a stream, and the browser goes there. The action runs one time |
+| `csp` stops the style of the progress bar | Permit its hash |
+
+Not tested: frames, streams of one element, the hot reload of dev together with Turbo, and an iPhone.
+
+### What the core needs
+
+- Actions in `.tsx`.
+- A plugin can add a folder with routes, so that `app/channels` exists only with this plugin.
+- A plugin can add a script and types for the browser.
+- A way to start and update the islands from outside.
 
 ### Database
 
-In the first version of M9, the signal stays in one process. M11 sends it through Postgres, so that
-it works with two or more servers, and with changes that do not come from tsugo:
+First, a message stays in one process. Then Postgres sends it, so that it works with two or more servers, and
+with changes that do not come from tsugo:
 
-```sql
-create trigger orders_changed after insert or update or delete on orders
-  for each row execute function tsugo_changed('orders', 'account_id');
-```
-
-- The trigger sends `orders:42` with `NOTIFY`, and never the data of the row. Postgres sends it only
-  after the transaction, and only one time for equal messages in one transaction.
+- A trigger sends the name of a channel with `NOTIFY`, and never the data of the row. tsugo then sends a
+  `refresh` to that channel. Postgres sends it only after the transaction.
 - The app adds the trigger in its own migration, for the tables that it chooses. Another project can
   own the database, for example a Rails app.
 - `LISTEN` needs a direct connection. It does not work through PgBouncer in transaction mode.
-- Postgres does not keep the messages. After a lost connection, all the open pages update one time.
+- Postgres does not keep the messages. After a lost connection, all the open pages do one `refresh`.
 
-### To approve
+### Open decisions
 
-| Decision | Recommendation | Other option |
-|---|---|---|
-| How a page says what it watches | `watch()` in `load`, and `changed()` in the action | Find the tables of each query automatically. Less code, but it needs one ORM and hides the reason of an update |
-| How a frame looks | A file `orders.frame.tsx`, used as a component | `<Frame src="/dashboard/orders">` as in Rails. It needs a public page for each frame |
-| Navigation | Off by default, one line in the config | On by default. All the pages then send JavaScript |
+| Decision | Note |
+|---|---|
+| `method="patch"` in a form | HTML knows only `get` and `post`. Turbo accepts the others. Without JavaScript, it needs a hidden field, as `_method` in Rails |
+| The trigger for Postgres | Its name, and how it makes the name of the channel |
