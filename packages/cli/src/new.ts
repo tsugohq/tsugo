@@ -3,6 +3,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { filesOf, type Options } from '@tsugo/cli/files'
+import { install } from '@tsugo/cli/install'
 import { type Env, find, managerOf } from '@tsugo/cli/manager'
 import { Mistake } from '@tsugo/cli/mistake'
 
@@ -60,10 +61,10 @@ export async function runNew(args: string[], cwd: string, env: Env = process.env
   if (values['skip-install']) {
     steps.push(manager.install, ...(go ? ['go mod tidy'] : []))
   } else {
-    await run(manager.install, root, env)
+    await install(manager.install, root, env)
 
     // The Go module is in the npm package, so this is after the install.
-    if (go) await run('go mod tidy', root, env)
+    if (go) await install('go mod tidy', root, env)
   }
 
   await makeRepository(root, env)
@@ -93,14 +94,6 @@ function checkFolder(root: string, target: string) {
   const files = readdirSync(root).filter(name => !['.git', '.DS_Store'].includes(name))
 
   if (files.length) throw new Mistake(`${target} is not empty: it has ${files.slice(0, 3).join(', ')}${files.length > 3 ? ' and more' : ''}. Choose another name.`)
-}
-
-async function run(command: string, cwd: string, env: Env) {
-  console.log(`\n$ ${command}`)
-
-  const child = Bun.spawn(command.split(' '), { cwd, env, stdio: ['inherit', 'inherit', 'inherit'] })
-
-  if (await child.exited) throw new Mistake(`"${command}" failed. The files of the app are complete: correct the problem, and run it again in ${cwd}`)
 }
 
 /** Git is not necessary, so its absence is not an error. */

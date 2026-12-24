@@ -5,6 +5,10 @@ export const VERSIONS = {
   'zod': '^4.6.7',
   'tailwindcss': '^4.3.5',
   'typescript': '^7.1.2',
+  'vitest': '^5.1.2',
+  'happy-dom': '^21.0.4',
+  '@testing-library/react': '^16.3.3',
+  '@testing-library/dom': '^10.4.1',
   '@types/react': '^19.3.4',
   '@types/react-dom': '^19.3.0',
 }

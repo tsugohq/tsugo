@@ -7,6 +7,12 @@ import { pick } from '@tsugo/cli/versions'
 
 export type Options = { server: boolean; go: boolean; tailwind: boolean; docs: boolean; manager: Manager }
 
+/** Testing Library for React needs the one for the DOM, and does not bring it. */
+export const TEST_PACKAGES = ['@testing-library/dom', '@testing-library/react', 'happy-dom', 'vitest'] as const
+
+/** Without --bun, Vitest runs in Node, and tsugo needs Bun. */
+export const TEST_SCRIPTS = { 'test': 'bun --bun vitest run', 'test:watch': 'bun --bun vitest' }
+
 const TEMPLATE = join(import.meta.dir, '../template')
 const PLACEHOLDER = 'my-app'
 
@@ -36,7 +42,7 @@ export async function filesOf(name: string, options: Options): Promise<Record<st
   }
 
   for (const [path, text] of Object.entries(files)) {
-    files[path] = text.replaceAll(PLACEHOLDER, name).replaceAll('RUN_DEV', manager.run('dev')).replaceAll('RUN_BUILD', manager.run('build')).replaceAll('RUN_START', manager.run('start'))
+    files[path] = text.replaceAll(PLACEHOLDER, name).replaceAll('RUN_DEV', manager.run('dev')).replaceAll('RUN_BUILD', manager.run('build')).replaceAll('RUN_START', manager.run('start')).replaceAll('RUN_TEST', manager.run('test'))
   }
 
   return { ...files, 'package.json': `${JSON.stringify(await packageOf(name, options), null, 2)}\n`, 'tsugo.config.ts': configOf(name, options) }
@@ -64,7 +70,7 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
     // Yarn 1 and Yarn 4 are very different, so the app says which one it uses.
     ...(manager.name === 'yarn' ? { packageManager: `yarn@${manager.version}` } : {}),
 
-    scripts: { dev: 'tsugo dev', build: 'tsugo build', start: 'tsugo start', ...(server ? { console: 'tsugo console' } : {}) },
+    scripts: { dev: 'tsugo dev', build: 'tsugo build', start: 'tsugo start', ...(server ? { console: 'tsugo console' } : {}), ...TEST_SCRIPTS },
 
     dependencies: {
       '@tsugo/core': version,
@@ -75,7 +81,8 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
     devDependencies: {
       '@tsugo/cli': version,
       ...(tailwind ? { '@tsugo/tailwind': version } : {}),
-      ...pick('@types/react', '@types/react-dom', ...(tailwind ? (['tailwindcss'] as const) : []), 'typescript'),
+      '@tsugo/testing': version,
+      ...pick(...TEST_PACKAGES, '@types/react', '@types/react-dom', ...(tailwind ? (['tailwindcss'] as const) : []), 'typescript'),
     },
   }
 }

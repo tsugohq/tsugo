@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, expect, type Mock, spyOn, test } from 'bun:test'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { filesOf, type Options } from '@tsugo/cli/files'
 import { run } from '@tsugo/cli/main'
@@ -14,6 +14,8 @@ import { checkTypes } from '@tsugo/core/build/check'
 const folder = join(import.meta.dir, '.tmp')
 const packages = join(import.meta.dir, '../..')
 const { PATH = '' } = process.env
+
+const VITEST = join(dirname(Bun.resolveSync('vitest/package.json', import.meta.dir)), 'vitest.mjs')
 
 mkdirSync(folder, { recursive: true })
 
@@ -43,7 +45,7 @@ test.each([
   ['a server with Go', ['--go'], 'out/actions'],
   ['a site with all the plugins', ['--tailwind', '--docs'], 'out/docs.html'],
   ['a server with all the plugins', ['--server', '--tailwind', '--docs'], 'out/server'],
-])('%s builds, and its types are correct', async (_, flags, result) => {
+])('%s builds, its types are correct, and its tests pass', async (_, flags, result) => {
   const cwd = place()
   const root = join(cwd, 'shop')
 
@@ -58,6 +60,12 @@ test.each([
 
   await build(root)
   await checkTypes(root)
+
+  const vitest = Bun.spawn([process.execPath, '--bun', VITEST, 'run'], { cwd: root, env: { ...process.env, NODE_ENV: undefined }, stdout: 'pipe', stderr: 'pipe' })
+  const [out, err, code] = await Promise.all([new Response(vitest.stdout).text(), new Response(vitest.stderr).text(), vitest.exited])
+
+  expect(`${out}${err}`).not.toContain('FAIL')
+  expect(code).toBe(0)
 
   expect(existsSync(join(root, result))).toBe(true)
 })

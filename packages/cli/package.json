@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/cli",
   "version": "0.0.0",
-  "description": "The command of tsugo: tsugo new, dev, build, start, routes and console.",
+  "description": "The command of tsugo: tsugo new, dev, build, start, routes, console and test setup.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -29,13 +29,18 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.3",
     "@tsugo/core": "workspace:*",
     "@tsugo/docs": "workspace:*",
     "@tsugo/tailwind": "workspace:*",
+    "@tsugo/testing": "workspace:*",
+    "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "typescript": "7.1.2",
+    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   },
   "peerDependencies": {

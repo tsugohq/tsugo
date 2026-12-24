@@ -12,6 +12,7 @@ const HELP = `Usage: tsugo <command>
   build     Make out/: files for a static site, or one executable (--target linux-x64)
   start     Run what the build made (--port 3000)
   console   Use the deps of the app in a prompt
+  test      Add Vitest to this app: tsugo test setup
   routes    Show the pages and actions, with their files and hooks
 
   --help, -h       Show this text

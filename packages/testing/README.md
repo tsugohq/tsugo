@@ -2,9 +2,13 @@
 
 Starts a [tsugo](https://www.npmjs.com/package/@tsugo/core) app for its tests in [Vitest](https://vitest.dev).
 
+`tsugo new` makes an app with its tests. For an app that exists:
+
 ```sh
-pnpm add -D @tsugo/testing vitest
+pnpm tsugo test setup
 ```
+
+This command adds the packages, the scripts, a first test and this file. It does not replace your files.
 
 ```ts
 // vitest.config.ts
@@ -15,10 +19,11 @@ export default defineConfig({ plugins: [tsugo()] })
 ```
 
 ```json
+// package.json
 { "scripts": { "test": "bun --bun vitest run", "test:watch": "bun --bun vitest" } }
 ```
 
-Add `test` and `vitest.config.ts` to `include` in `tsconfig.json`.
+For a component, use [Testing Library](https://testing-library.com), with `// @vitest-environment happy-dom` in the first line of the test file.
 
 ```ts
 // test/orders.test.ts

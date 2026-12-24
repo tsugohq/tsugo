@@ -1,0 +1,3 @@
+[test]
+# The template also has tests, and they are for a new app.
+root = "test"
