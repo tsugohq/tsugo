@@ -34,6 +34,7 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | `@tsugo/docs` | Documentation: two templates, four themes, search and components |
 | `@tsugo/tailwind` | Tailwind CSS 4 |
 | `@tsugo/postcss` | Your own PostCSS plugins |
+| `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
 
 ## Tests
 

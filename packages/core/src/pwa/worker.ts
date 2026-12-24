@@ -1,3 +1,4 @@
+import type { Plugin } from '@tsugo/core/plugin'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 
 /** Each page loads this small file. */
@@ -66,6 +67,16 @@ async function savedFile(request) {
   return response
 }
 `
+}
+
+/** The code of the plugins. Each one has its own names. */
+export const codeOf = (plugins: Plugin[]) => plugins.map(({ worker }) => (worker ? `\n{\n${worker}\n}\n` : '')).join('')
+
+/** The worker of dev has only the code of the plugins, and saves no file. */
+export function devWorker(plugins: Plugin[]): string {
+  const code = codeOf(plugins)
+
+  return code ? `self.addEventListener('install', () => self.skipWaiting())\n\nself.addEventListener('activate', event => event.waitUntil(self.clients.claim()))\n${code}` : REMOVE_WORKER
 }
 
 /** A browser keeps a worker when its file is gone. This one removes itself and the saved files. */

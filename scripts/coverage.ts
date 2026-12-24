@@ -56,7 +56,7 @@ async function measure(folder: string): Promise<boolean> {
 async function measureGo(folder: string): Promise<boolean> {
   const child = Bun.spawn(['go', 'test', '-race', '-cover', './...'], { cwd: folder, stdout: 'pipe', stderr: 'pipe' })
   const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited])
-  const covered = Number(/coverage: ([\d.]+)%/.exec(output)?.[1] ?? 0)
+  const covered = Math.min(...[...output.matchAll(/coverage: ([\d.]+)%/g)].map(([, value]) => Number(value)), 100) * Number(output.includes('coverage: '))
   const isOk = code === 0 && covered >= MINIMUM
 
   console.log(`${isOk ? '✓' : '✗'} ${relative(root, folder)}: ${covered.toFixed(1)}% of statements`)

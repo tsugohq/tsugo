@@ -10,7 +10,7 @@ import { EVENTS, HOT_SCRIPT } from '@tsugo/core/client/hot/address'
 import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
-import { REMOVE_WORKER } from '@tsugo/core/pwa/worker'
+import { devWorker } from '@tsugo/core/pwa/worker'
 import { type App, createApp } from '@tsugo/core/runtime/app'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
@@ -145,14 +145,14 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   return { fetch, close }
 }
 
-/** A worker would stay in the browser, and then answer for another app on the same port. */
+/** The normal worker would stay in the browser, and then answer for another app on the same port. */
 function withoutWorker({ assets, extras, ...project }: Project): Project {
   const { pwa } = assets
 
   return {
     ...project,
     assets: { ...assets, pwa: pwa && { ...pwa, script: undefined } },
-    extras: { ...extras, [WORKER]: REMOVE_WORKER },
+    extras: { ...extras, [WORKER]: devWorker(project.config.plugins) },
   }
 }
 

@@ -5,7 +5,7 @@ import { type Bundle, PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { MANIFEST, type PwaHead, WORKER } from '@tsugo/core/pwa/head'
-import { REMOVE_WORKER, START_WORKER, workerFile } from '@tsugo/core/pwa/worker'
+import { codeOf, REMOVE_WORKER, START_WORKER, workerFile } from '@tsugo/core/pwa/worker'
 
 const ICON = 'public/icon.png'
 const MASKABLE = 'public/icon-maskable.png'
@@ -26,7 +26,10 @@ export type Pwa = {
 
 /** An app with public/icon.png is a PWA. The other sizes come from that image. */
 export async function buildPwa(root: string, config: LoadedConfig, { assets, entry }: Pick<Bundle, 'assets' | 'entry'>): Promise<Pwa> {
-  const { name, lang, pwa } = config
+  const { name, lang, pwa, plugins } = config
+  const needsPwa = plugins.find(({ worker }) => worker)
+
+  if (needsPwa && (pwa === false || !existsSync(join(root, ICON)))) throw new TsugoError(`The plugin "${needsPwa.name}" is for a PWA, and this app is not one. ${pwa === false ? 'Remove "pwa: false" from the config.' : `Add ${ICON}, a square PNG of ${SMALLEST} pixels or more.`}`)
 
   if (pwa === false) return { files: [], extras: { [WORKER]: REMOVE_WORKER } }
 
@@ -95,7 +98,7 @@ export async function buildPwa(root: string, config: LoadedConfig, { assets, ent
 
   return {
     files,
-    extras: { [MANIFEST]: JSON.stringify(manifest, null, 2), [WORKER]: workerFile(version, PUBLIC_PATH, assets.css) },
+    extras: { [MANIFEST]: JSON.stringify(manifest, null, 2), [WORKER]: workerFile(version, PUBLIC_PATH, assets.css) + codeOf(plugins) },
     head: { name: shortName, icon: small, svg, apple, colors: colorsOf(color), statusBar, script },
   }
 }

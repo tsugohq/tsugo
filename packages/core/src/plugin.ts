@@ -17,6 +17,9 @@ export type Plugin = {
   /** More files for the site, for example a search index. The key is the address, without the first "/". */
   files?: (site: Site) => Record<string, string>
 
+  /** JavaScript for the service worker, for example what it does with a push message. The app must be a PWA. */
+  worker?: string
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }

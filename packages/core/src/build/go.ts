@@ -148,7 +148,7 @@ ${routes.join('\n')}
 /** Go is slow to start when nothing changed, so tsugo looks at the files itself. */
 async function hashOf(root: string): Promise<string> {
   const own = [...new Glob('**/*.go').scanSync(root)].filter(file => !OUTSIDE.test(file) && !file.endsWith('_test.go'))
-  const library = [...new Glob('*.{go,mod}').scanSync(join(root, FOLDER))].map(file => `${FOLDER}/${file}`)
+  const library = [...new Glob('**/*.{go,mod}').scanSync(join(root, FOLDER))].map(file => `${FOLDER}/${file}`)
   const files = [...own, ...library, 'go.mod', 'go.sum', '.tsugo/go/main.go'].sort()
   const hash = new Bun.CryptoHasher('sha256')
 

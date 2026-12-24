@@ -2,6 +2,13 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- **`@tsugo/push-notifications`.** `usePushNotification()` asks the person and gives the device, the service worker shows the message, and `push.send(devices, message)` sends it from the server. In Go: `push.Send`, from `go.tsugo.dev/sdk/push`. You save the devices where you want.
+- A plugin can add code to the service worker, with `worker`.
+
 ## 0.8.0 (2026-12-24)
 
 ### Added
