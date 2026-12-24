@@ -552,8 +552,8 @@ The repository is public since 2026-12-22.
 ## 11. Live pages with Turbo
 
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
-its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links and refresh are built
-(`plugins/turbo`, 2026-12-24). The actions in `.tsx`, the channels and the database are not.
+its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh and forms
+are built (`plugins/turbo`, 2026-12-24). The channels and the database are not.
 
 ### The idea
 
@@ -701,7 +701,9 @@ export async function load({ db, user, params }: Load<'/messages'>) {
 export default function EditMessage({ message }: Page<typeof load>) {
   return (
     <turbo-frame id={`message_${message.id}`}>
-      <form method="patch" action={`/messages/${message.id}`}>
+      <form method="post" action={`/messages/${message.id}`}>
+        <input type="hidden" name="_method" value="patch" />
+
         <input name="text" aria-label="Message" defaultValue={message.text} required />
         <button>Save</button>
         <a href="/messages">Cancel</a>
@@ -778,6 +780,10 @@ turbo.Broadcast(c, "team:42", `<turbo-stream action="refresh"></turbo-stream>`)
 
 - An action can be a `.tsx` file and return a `<turbo-stream>`, or more than one. tsugo writes
   `Content-Type: text/vnd.turbo-stream.html`. If the browser has no Turbo, the action goes back to the page.
+- HTML has only `get` and `post`. For the other methods, a form has `method="post"` and the hidden field `_method`, as in
+  Rails, decided by the user on 2026-12-24. It also works without JavaScript. The core does this, also without the plugin.
+- After an error, the form keeps its text, and the page shows `errors` from `load`. In a frame, the action goes back to
+  the address of the frame. Without JavaScript, the browser loads the page again, and the text is lost.
 - `Turbo.broadcast` sends the same HTML to all the people in the channel. For content that depends on the
   person, send `<turbo-stream action="refresh" />`: each browser gets its own page, with its own session.
 - An element that `append` or `prepend` adds must have an `id`. Turbo uses it to remove a duplicate.
@@ -828,6 +834,8 @@ in happy-dom for the CI.
 | A `refresh` deletes the text in a field, or a modal of React | The same rules as the hot reload of dev. The form that the person sent becomes empty |
 | A `refresh` can change the HTML inside an island | The island gets the new props, and React does the rest |
 | A redirect to another host fails in `fetch` | The request has `X-Tsugo-Visit`. The server answers 204 with `X-Tsugo-Go`, and the browser goes there. The action runs one time |
+| An island in a frame or a stream has no script, because they have no `<head>` | Each island has the address of its script, and the plugin loads it |
+| A form with errors loses its text | `X-Tsugo-Errors` says that the page has errors, and only the different parts change |
 | `flash` disappears in a page that loads early | `X-Tsugo-Visit` says `page`, `frame` or `prefetch`, and only `page` uses the message |
 | `csp` stops the style of the progress bar | The plugin gives the text, and the policy has its hash |
 | "Back" after `setSearchParams` loads the page | The entry has the number of the same page, so Turbo does not get the event |
@@ -840,9 +848,8 @@ Not tested: an iPhone.
 
 ### What the core needs
 
-- Actions in `.tsx`.
 - A plugin can add a folder with routes, so that `app/channels` exists only with this plugin.
-- Done: a plugin can add a script for the browser, and start and update the islands from outside.
+- Done: a plugin can add a script for the browser, and start and update the islands from outside. An action can be `.tsx`.
 
 ### Database
 
@@ -860,5 +867,4 @@ with changes that do not come from tsugo:
 
 | Decision | Note |
 |---|---|
-| `method="patch"` in a form | HTML knows only `get` and `post`. Turbo accepts the others. Without JavaScript, it needs a hidden field, as `_method` in Rails |
 | The trigger for Postgres | Its name, and how it makes the name of the channel |

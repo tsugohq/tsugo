@@ -9,6 +9,7 @@ export function turbo(): Plugin {
   return {
     name: 'turbo',
     styles: [PROGRESS_BAR],
+    jsxType: 'text/vnd.turbo-stream.html',
 
     // Turbo does a normal load when this tag changes, and that is after each deploy.
     client: { file: join(import.meta.dir, 'client/main.ts'), attributes: { 'data-turbo-track': 'reload' } },

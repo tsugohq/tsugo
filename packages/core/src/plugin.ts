@@ -29,6 +29,9 @@ export type Plugin = {
   /** A script for the browser that runs on each page. `file` is an absolute path, and `attributes` are for its tag. */
   client?: { file: string; attributes?: Record<string, string> }
 
+  /** The content type of the JSX that an action returns. A form in a browser that does not accept it goes back to its page. */
+  jsxType?: string
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }

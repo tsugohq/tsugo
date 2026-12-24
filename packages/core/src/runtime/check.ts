@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react'
+
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash } from '@tsugo/core/runtime/flash'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
@@ -34,7 +36,7 @@ type SchemaOf<M> = Property<M, 'schema'> extends infer S ? (S extends Schema ? S
 /** JSON changes a Date to text, and drops functions. */
 export type Json<T> = T extends { toJSON(): infer J } ? J : T extends string | number | boolean | null | undefined ? T : T extends ReadonlyArray<infer U> ? Array<Json<U>> : T extends object ? { [K in keyof T]: Json<T[K]> } : never
 
-type Output<F> = F extends (...args: never[]) => infer R ? Json<Exclude<Awaited<R>, Response | void>> : never
+type Output<F> = F extends (...args: never[]) => infer R ? Json<Exclude<Awaited<R>, Response | ReactElement | void>> : never
 
 /** What the browser sends to an action, and what it receives. */
 export type Call<M> = {

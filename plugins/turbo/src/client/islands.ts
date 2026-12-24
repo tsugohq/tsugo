@@ -9,7 +9,17 @@ export function followIslands() {
 
   // Turbo takes a permanent element out of the page for a moment. It must be back before the islands start and stop.
   const observer = new MutationObserver(records => {
-    if (records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(hasIsland))) setTimeout(start)
+    const added = records.flatMap(({ addedNodes }) => [...addedNodes]).flatMap(islandsIn)
+    const removed = records.flatMap(({ removedNodes }) => [...removedNodes]).flatMap(islandsIn)
+
+    if (!added.length && !removed.length) return
+
+    // A frame and a stream have no <head>, so the page can be without the script of a new island. The browser loads each one only one time.
+    for (const src of new Set(added.map(({ dataset }) => dataset.src))) {
+      if (src) import(src).catch(reportError)
+    }
+
+    setTimeout(start)
   })
 
   observer.observe(document, { childList: true, subtree: true })
@@ -39,6 +49,6 @@ export function followIslands() {
   })
 }
 
-const hasIsland = (node: Node) => isIsland(node) || (node instanceof Element && node.querySelector('tsugo-island') !== null)
+const islandsIn = (node: Node) => (node instanceof Element ? [...(isIsland(node) ? [node] : []), ...node.querySelectorAll<HTMLElement>('tsugo-island')] : [])
 
 const bodyWith = (html: string) => new DOMParser().parseFromString(html, 'text/html').body

@@ -1,14 +1,16 @@
-import { GO, VISIT, type Visit } from '@tsugo/core/runtime/visit'
+import { FROM, GO, VISIT, type Visit } from '@tsugo/core/runtime/visit'
 import { bar } from '@tsugo/turbo/client/progress_bar'
 
 /** Tells the server why Turbo asks for a page, and opens the addresses that "fetch" cannot open. */
 export function followRequests() {
   const waiting = new WeakSet<Response>()
 
-  document.addEventListener('turbo:before-fetch-request', ({ detail }) => {
+  document.addEventListener('turbo:before-fetch-request', ({ target, detail }) => {
     const headers = detail.fetchOptions.headers as Record<string, string>
 
     headers[VISIT] = visitOf(headers)
+
+    if (detail.fetchOptions.method !== 'GET') headers[FROM] = addressOf(target)
   })
 
   document.addEventListener('turbo:before-fetch-response', event => {
@@ -27,6 +29,13 @@ export function followRequests() {
 
     location.assign(address)
   })
+}
+
+/** A form in a frame goes back to the address of the frame, for example to the page that edits one message. */
+function addressOf(form: EventTarget | null): string {
+  const src = form instanceof Element && form.closest('turbo-frame[src]')?.getAttribute('src')
+
+  return new URL(src || location.href, location.href).href
 }
 
 function visitOf(headers: Record<string, string>): Visit {

@@ -18,7 +18,7 @@ import type { ActionRoute, LayoutModule, Load, Routes, ViewModule } from '@tsugo
 
 export type Modules = Record<string, object>
 
-type PluginParts = Pick<Plugin, 'layouts' | 'components'>
+type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'>
 
 /** The actions of the Go program, and the function that calls it. */
 export type Go = { routes: GoRoute[]; send: GoSend }
@@ -67,6 +67,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
   return {
     views,
     actions,
+    jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,
     deps: Object.fromEntries(manifest.deps.map(({ name, file }) => [name, depOf(modules, file)])),

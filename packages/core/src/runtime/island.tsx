@@ -77,6 +77,9 @@ export function island(name: string, Component: ComponentType<object>) {
             'data-params': Object.keys(params).length ? JSON.stringify(params) : undefined,
             'data-address': place.isRead ? address : undefined,
 
+            // A frame and a stream bring an island into an open page, and no script tag of <head>.
+            'data-src': assets.scripts.length ? src : undefined,
+
             // A closed modal does not show its children, but the browser needs them later.
             'data-children': isHidden ? slot.html : undefined,
             'dangerouslySetInnerHTML': { __html: html },

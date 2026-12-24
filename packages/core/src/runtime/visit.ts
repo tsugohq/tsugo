@@ -7,6 +7,12 @@ export type Visit = 'page' | 'frame' | 'prefetch'
 /** The address for a normal load. "fetch" cannot follow a redirect to another site. */
 export const GO = 'x-tsugo-go'
 
+/** A script sends the address of the page or of the frame that has the form. Without a script, the browser sends "referer". */
+export const FROM = 'x-tsugo-from'
+
+/** The page shows the errors of a form, so the person must not lose the text. */
+export const ERRORS = 'x-tsugo-errors'
+
 export const visitOf = (request: Request) => request.headers.get(VISIT) as Visit | null
 
 /** A redirect to another site becomes an address that the script opens, so the action runs only one time. */
@@ -29,4 +35,16 @@ export function forVisit(request: Request, response: Response, origin: string): 
   headers.set(VISIT, visit)
 
   return new Response(null, { status: 204, headers })
+}
+
+/** The path and the query of the page that sent the request, if it is of this site. */
+export function pageOf({ headers }: Request): string | null {
+  const page = headers.get(FROM) ?? headers.get('referer')
+
+  if (!page || !URL.canParse(page) || new URL(page).host !== headers.get('host')) return null
+
+  const { pathname, search } = new URL(page)
+
+  // Two slashes at the start would be the address of another site.
+  return pathname.replace(/^\/+/, '/') + search
 }

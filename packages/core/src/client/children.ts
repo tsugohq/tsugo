@@ -63,7 +63,7 @@ export function changeIsland(old: HTMLElement, next: HTMLElement): Change[] {
   return [...children.shown].map(element => ({ element, html }))
 }
 
-/** Call it before a copy of the page. The copy has the HTML that React made, but no React, so its islands start again from their props. */
+/** Call it before somebody makes a copy of the page. The copy has the HTML that React made, but no React, so its islands start again from their props. */
 export function prepareCopy(document: Document) {
   for (const element of islandsOf(document)) {
     const children = childrenOf(element)

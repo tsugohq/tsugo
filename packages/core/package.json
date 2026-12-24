@@ -28,6 +28,7 @@
     "./pwa/tags": "./src/pwa/tags.tsx",
     "./runtime/document": "./src/runtime/document.tsx",
     "./runtime/island": "./src/runtime/island.tsx",
+    "./runtime/jsx": "./src/runtime/jsx.tsx",
     "./runtime/not_found": "./src/runtime/not_found.tsx",
     "./runtime/render": "./src/runtime/render.tsx",
     "./*": "./src/*.ts"

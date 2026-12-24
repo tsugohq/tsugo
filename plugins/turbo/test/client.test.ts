@@ -145,13 +145,87 @@ test('a refresh keeps the text of the person, but not in the form that they sent
 
   expect(attribute('#in', 'value')).toBe(true)
 
-  send('turbo:submit-end', { success: true, fetchResponse: { redirected: true }, formSubmission })
+  send('turbo:submit-end', { success: true, fetchResponse: { redirected: true, response: new Response(null, { headers: { 'x-tsugo-errors': 'true' } }) }, formSubmission })
+
+  expect(attribute('#in', 'value')).toBe(true)
+
+  send('turbo:submit-end', { success: true, fetchResponse: { redirected: true, response: new Response() }, formSubmission })
 
   expect([attribute('#in', 'value'), attribute('#out', 'value')]).toEqual([false, true])
 
   send('turbo:render', { renderMethod: 'morph' })
 
   expect(attribute('#in', 'value')).toBe(true)
+})
+
+test('a form with errors changes only the different parts, one time', () => {
+  document.body.innerHTML = '<turbo-frame id="list"></turbo-frame>'
+
+  const { navigator } = (window as unknown as { Turbo: { session: { navigator: { currentVisit?: { refresh?: object } } } } }).Turbo.session
+  const answer = (headers: Record<string, string>) => send('turbo:before-fetch-response', { fetchResponse: { response: new Response(null, { headers }) } })
+
+  const renderOf = () => {
+    const detail: { render?: unknown } = {}
+
+    send('turbo:before-frame-render', detail, find('turbo-frame'))
+
+    return detail.render
+  }
+
+  const refreshOf = () => {
+    navigator.currentVisit = {}
+    send('turbo:visit')
+
+    return navigator.currentVisit.refresh
+  }
+
+  answer({ 'x-tsugo-errors': 'true' })
+
+  expect([renderOf() === undefined, renderOf()]).toEqual([false, undefined])
+
+  answer({ 'x-tsugo-errors': 'true' })
+
+  expect([refreshOf(), refreshOf()]).toEqual([{ method: 'morph', scroll: 'preserve' }, undefined])
+
+  answer({})
+
+  expect([renderOf(), refreshOf()]).toEqual([undefined, undefined])
+
+  navigator.currentVisit = undefined
+})
+
+test('a form that waits for its answer does not go again, but a filter does', () => {
+  document.body.innerHTML = '<form id="post" method="post"></form><form id="get"></form>'
+
+  const isStopped = (name: string) => {
+    const event = new Event('submit', { bubbles: true, cancelable: true })
+
+    // Turbo must not send it in this test.
+    find(name).addEventListener('submit', event => event.stopImmediatePropagation(), { once: true })
+    find(name).dispatchEvent(event)
+
+    return event.defaultPrevented
+  }
+
+  expect(isStopped('#post')).toBe(false)
+
+  for (const name of ['#post', '#get']) find(name).setAttribute('aria-busy', 'true')
+
+  expect([isStopped('#post'), isStopped('#get')]).toEqual([true, false])
+})
+
+test('a form in a frame says the address of the frame', () => {
+  document.body.innerHTML = '<form id="out"></form><turbo-frame id="a" src="/notes/1/edit" disabled><form id="in"></form></turbo-frame>'
+
+  const from = (name: string, method: string) => {
+    const headers: Record<string, string> = {}
+
+    send('turbo:before-fetch-request', { fetchOptions: { method, headers } }, find(name))
+
+    return headers['x-tsugo-from']
+  }
+
+  expect([from('#in', 'POST'), from('#out', 'POST'), from('#in', 'GET')]).toEqual(['http://localhost/notes/1/edit', location.href, undefined])
 })
 
 test('the server knows why Turbo asks for a page', () => {

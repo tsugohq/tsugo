@@ -9,13 +9,15 @@ import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
+import { isForm } from '@tsugo/core/runtime/input'
+import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere } from '@tsugo/core/runtime/origin'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import type { ActionRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
-import { forVisit } from '@tsugo/core/runtime/visit'
+import { ERRORS, forVisit, visitOf } from '@tsugo/core/runtime/visit'
 
 export type AppParts = {
   routes: Routes
@@ -47,7 +49,7 @@ export const HEALTH = '/up'
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
-  const { views, actions, redirects, subdomains, notFound, offline, content } = routes
+  const { views, actions, redirects, subdomains, notFound, offline, content, jsxType } = routes
   const base = url && new URL(url)
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
 
@@ -97,7 +99,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   const missing = (request: Request) => answer(request, {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
 
   const page = async (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
-    Object.assign(ctx, { content, page: route.page ?? null, errors: ctx.session.takeErrors() })
+    const errors = ctx.session.takeErrors()
+
+    Object.assign(ctx, { content, page: route.page ?? null, errors })
 
     const response = await runHooks(route.hooks, ctx, async () => {
       const isForPerson = isOpened(ctx.request)
@@ -116,10 +120,13 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       // After a redirect, the next page shows the messages.
       if (isRead && isForPerson && !isRedirect) ctx.session.dropMessages()
 
+      if (visitOf(ctx.request) && Object.keys(errors).length) response.headers.set(ERRORS, 'true')
+
       return response
     })
 
-    return withEtag(response)
+    // The browser must not keep a page with the errors of one request.
+    return response.headers.has(ERRORS) ? response : withEtag(response)
   }
 
   const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
@@ -133,9 +140,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
-      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx, onHint))
+      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx, { assets, jsxType, onHint }))
 
-      return backToForm(request, response, ctx.session)
+      return backToForm(request, response, ctx.session, jsxType)
     })
   }
 
@@ -164,6 +171,16 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     const own = items.filter(({ path }) => areaOf(path, subdomains) === area)
     const all = (area ? own.flatMap(item => inArea(item, area)) : own).sort((a, b) => comparePaths(a.path, b.path))
 
+    // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
+    for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
+      app.post(patternOf(path), async (c, next) => {
+        const request = await hiddenRequest(c.req.raw)
+        const item = all.find(item => item.path === path && item.method === request?.method)
+
+        return request && item && fits(item.formats, c.req.param()) ? item.run(request, c.req.param()) : next()
+      })
+    }
+
     for (const { path, method, formats, run } of all) {
       app.on(method, patternOf(path), (c, next) => (fits(formats, c.req.param()) ? run(c.req.raw, c.req.param()) : next()))
     }
@@ -184,6 +201,10 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
         const action = correct.find(({ action }) => action?.isDefault)?.action
 
         if (action && METHODS.includes(req.method)) onHint?.(`${req.method} ${action.path} does not exist. The action is GET, because no line in config/routes.ts names it. For ${req.method}, write:\n\n${fileFor(req.method, action.path, action.name)}\n`)
+
+        const hidden = req.method === 'POST' && isForm(req.raw) ? correct.find(({ method }) => isHidden(method)) : undefined
+
+        if (hidden) onHint?.(`POST ${hidden.path} does not exist, but ${hidden.method} does. HTML has only "get" and "post", so put this in the form:\n\n  <input type="hidden" name="${FIELD}" value="${hidden.method.toLowerCase()}" />\n`)
 
         const allow = [...new Set(correct.map(({ method }) => method))].join(', ')
 

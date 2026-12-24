@@ -1,6 +1,7 @@
 import { isAdded, protectAdded, rememberBody } from '@tsugo/core/client/added'
 import { PAGE } from '@tsugo/core/client/events'
 import { isOfPerson } from '@tsugo/core/client/person'
+import { ERRORS } from '@tsugo/core/runtime/visit'
 
 /** Keeps what the person wrote, and the open modals, when Turbo changes only the different parts of a page. */
 export function followPages() {
@@ -15,7 +16,7 @@ export function followPages() {
 
   // The server has the text of this form now, so the new page decides what its fields show.
   document.addEventListener('turbo:submit-end', ({ detail: { success, fetchResponse, formSubmission } }) => {
-    if (success && fetchResponse?.redirected) sent = formSubmission.formElement
+    if (success && fetchResponse?.redirected && !fetchResponse.response.headers.has(ERRORS)) sent = formSubmission.formElement
   })
 
   document.addEventListener('turbo:before-render', ({ detail }) => {

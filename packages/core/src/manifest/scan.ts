@@ -172,12 +172,12 @@ function refuseEmptySubdomains(subdomains: string[], routes: Array<{ path: strin
   if (empty) throw new TsugoError(`${ROUTES} has the subdomain "${empty}", but there is nothing in ${VIEWS}/${empty} or ${ACTIONS}/${empty}`)
 }
 
-/** The files by their name, which has no .ts or .go. */
+/** The files by their name, which has no .ts, .tsx or .go. */
 function actionFiles(root: string): Map<string, string> {
   const files = new Map<string, string>()
 
   for (const short of codeIn(root, ACTIONS)) {
-    const name = short.replace(/\.(ts|go)$/, '')
+    const name = short.replace(/\.(tsx?|go)$/, '')
     const file = `${ACTIONS}/${short}`
     const other = files.get(name)
 
@@ -221,7 +221,7 @@ function depsIn(root: string): DepEntry[] {
 /** The code files of a folder. Tests can be next to them. */
 function codeIn(root: string, folder: string): string[] {
   const files = filesIn(join(root, folder)).filter(file => /\.(tsx?|go)$/.test(file) && !/\.(test|spec)\.tsx?$|_test\.go$/.test(file))
-  const wrong = files.find(file => file.endsWith('.tsx') || (file.endsWith('.go') && folder !== ACTIONS))
+  const wrong = files.find(file => folder !== ACTIONS && !file.endsWith('.ts'))
 
   if (wrong) throw new TsugoError(`${folder}/${wrong} must be a .ts file`)
 

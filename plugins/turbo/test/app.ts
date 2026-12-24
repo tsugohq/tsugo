@@ -20,11 +20,11 @@ export const FILES: Files = {
 
   'config/routes.ts': `
     import { routes } from '@tsugo/core'
-    export default routes(({ post }) => { post('/orders', 'orders/create'); post('/pay', 'pay') })`,
+    export default routes(({ post, patch }) => { post('/orders', 'orders/create'); post('/pay', 'pay'); post('/notes', 'notes/create'); patch('/notes/:id', 'notes/update') })`,
 
   'app/data.ts': `
-    const all = globalThis as unknown as { shop?: { orders: string[]; paid: number; outside: string } }
-    export const shop = (all.shop ??= { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: '' })`,
+    const all = globalThis as unknown as { shop?: { orders: string[]; paid: number; outside: string; notes: string[] } }
+    export const shop = (all.shop ??= { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: '', notes: [] })`,
 
   'app/site.css': 'body { margin: 0 } .tall { height: 3000px }',
 
@@ -160,6 +160,92 @@ export const FILES: Files = {
     import { redirect } from '@tsugo/core'
     import { shop } from '@/data'
     export default function pay() { shop.paid++; return redirect(shop.outside + '/checkout', 303) }`,
+
+  'app/components/star.tsx': `
+    'use client'
+    import { useId, useState } from 'react'
+    export default function Star({ text }: { text: string }) {
+      const [isOn, setOn] = useState(false)
+      return <button id={useId()} className="star" onClick={() => setOn(!isOn)}>{text} {isOn ? 'on' : 'off'}</button>
+    }`,
+
+  'app/components/note.tsx': `
+    import Star from '@/components/star'
+    export function Note({ id, text }: { id: number; text: string }) {
+      return (
+        <turbo-frame id={'note_' + id}>
+          <p>{text}</p>
+          <Star text={text} />
+          <a href={'/notes/' + id + '/edit'}>Edit</a>
+        </turbo-frame>
+      )
+    }`,
+
+  'app/components/new_note.tsx': `
+    export function NewNote({ error }: { error?: string }) {
+      return (
+        <form id="new" method="post" action="/notes">
+          <input name="text" aria-invalid={Boolean(error)} />
+          <i>{error}</i>
+          <button>Add</button>
+        </form>
+      )
+    }`,
+
+  'app/views/notes/index.tsx': `
+    import type { Load, Page } from '@tsugo/core'
+    import { Note } from '@/components/note'
+    import { NewNote } from '@/components/new_note'
+    import { shop } from '@/data'
+    export const load = ({ errors }: Load) => ({ notes: [...shop.notes], error: errors.text?.[0] })
+    export default function Notes({ notes, error }: Page<typeof load>) {
+      return <main><title>Notes</title><input id="other" /><div id="notes">{notes.map((text, id) => <Note key={id} id={id} text={text} />)}</div><NewNote error={error} /></main>
+    }`,
+
+  'app/views/notes/[id]/edit.tsx': `
+    import type { Load, Page } from '@tsugo/core'
+    import { shop } from '@/data'
+    export const load = ({ errors, params }: Load) => ({ id: params.id!, text: shop.notes[Number(params.id)], error: errors.text?.[0] })
+    export default function Edit({ id, text, error }: Page<typeof load>) {
+      return (
+        <turbo-frame id={'note_' + id}>
+          <form method="post" action={'/notes/' + id}>
+            <input type="hidden" name="_method" value="patch" />
+            <input name="text" defaultValue={text} />
+            <i>{error}</i>
+            <button>Save</button>
+          </form>
+        </turbo-frame>
+      )
+    }`,
+
+  'app/actions/notes/create.tsx': `
+    import type { Action } from '@tsugo/core'
+    import { z } from 'zod'
+    import { Note } from '@/components/note'
+    import { NewNote } from '@/components/new_note'
+    import { shop } from '@/data'
+    export const schema = z.object({ text: z.string().min(3) })
+    export default async function create({ input }: Action<typeof schema>) {
+      await Bun.sleep(input.text === 'slow' ? 200 : 0)
+      const id = shop.notes.push(input.text) - 1
+      return (
+        <>
+          <turbo-stream action="append" target="notes"><template><Note id={id} text={input.text} /></template></turbo-stream>
+          <turbo-stream action="replace" target="new"><template><NewNote /></template></turbo-stream>
+        </>
+      )
+    }`,
+
+  'app/actions/notes/update.ts': `
+    import { type Action, redirect } from '@tsugo/core'
+    import { z } from 'zod'
+    import { shop } from '@/data'
+    export const schema = z.strictObject({ text: z.string().min(3) })
+    export default function update({ input, params }: Action<typeof schema>) {
+      shop.notes[Number(params.id)] = input.text
+      return redirect('/notes', 303)
+    }`,
 
   'public/file.csv': 'a,b',
 }

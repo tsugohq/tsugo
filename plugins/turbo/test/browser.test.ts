@@ -6,7 +6,7 @@ import { FILES, makeApp, removeApps, serve, writeFiles } from '@test/app'
 
 afterAll(removeApps)
 
-type Shop = { orders: string[]; paid: number; outside: string }
+type Shop = { orders: string[]; paid: number; outside: string; notes: string[] }
 
 const inBrowser = test.if(process.platform === 'darwin')
 
@@ -77,7 +77,7 @@ async function start() {
 
   const shop = (globalThis as unknown as { shop: Shop }).shop
 
-  Object.assign(shop, { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: outside.url.origin })
+  Object.assign(shop, { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: outside.url.origin, notes: [] })
 
   return { server, shop, visits, requests, [Symbol.dispose]: () => void [server, outside].map(one => one.stop(true)) }
 }
@@ -243,6 +243,89 @@ inBrowser('an island in a stream starts, and the others stay', async () => {
   await until(`!document.querySelector('#new')`)
 
   expect(await read<object>('({ isSame, errors })')).toEqual({ isSame: true, errors: [] })
+
+  view.close()
+})
+
+inBrowser('a form changes only the parts that its action returns', async () => {
+  using app = await start()
+  const { view, read, until, click } = await open(`${app.server.url}notes`)
+
+  const write = (name: string, value: string) => read(`document.querySelector(${JSON.stringify(name)}).value = ${JSON.stringify(value)}`)
+
+  // The errors arrive, and the text stays.
+  await write('#other', 'writing')
+  await write('#new input', 'no')
+  await click('#new button')
+  await until(`document.querySelector('#new i').textContent !== ''`)
+
+  const state = `({ isSame, errors, text: document.querySelector('#new input').value, other: document.querySelector('#other').value, path: location.pathname })`
+
+  expect(await read<object>(state)).toEqual({ isSame: true, errors: [], text: 'no', other: 'writing', path: '/notes' })
+  expect(await read<string>(`document.querySelector('#new input').getAttribute('aria-invalid')`)).toBe('true')
+
+  // The page had no note, so it did not have the script of the island in a note.
+  await write('#new input', 'first')
+  await click('#new button')
+  await until(`${text('#note_0 p')} === 'first' && ${started}`)
+  await click('#note_0 .star')
+  await until(`${text('#note_0 .star')} === 'first on'`)
+
+  expect(await read<object>(state)).toEqual({ isSame: true, errors: [], text: '', other: 'writing', path: '/notes' })
+  expect(await read<string>(text('#new i'))).toBe('')
+
+  // Two clicks, and a script that sends the form again.
+  await write('#new input', 'slow')
+  await read(`(() => { const form = document.querySelector('#new'); const button = form.querySelector('button'); button.click(); button.click(); form.requestSubmit() })()`)
+  await until(`document.querySelectorAll('#notes turbo-frame').length === 2`)
+  await Bun.sleep(300)
+
+  expect(app.shop.notes).toEqual(['first', 'slow'])
+  expect(await read<string>(text('#note_0 .star'))).toBe('first on')
+  expect(await read<number>(`new Set([...document.querySelectorAll('.star')].map(({ id }) => id)).size`)).toBe(2)
+
+  view.close()
+})
+
+inBrowser('a form in a frame shows its errors there, and then the new value', async () => {
+  using app = await start()
+
+  app.shop.notes.push('first', 'second')
+
+  const { view, read, until, click } = await open(`${app.server.url}notes`)
+  const write = (value: string) => read(`document.querySelector('#note_1 input[name=text]').value = ${JSON.stringify(value)}`)
+
+  await click('#note_1 a')
+  await until(`document.querySelector('#note_1 input[name=text]')?.value === 'second'`)
+  await write('no')
+  await click('#note_1 button')
+  await until(`(${text('#note_1 i')} ?? '') !== ''`)
+
+  expect(await read<string>(`document.querySelector('#note_1 input[name=text]').value`)).toBe('no')
+
+  await write('changed')
+  await click('#note_1 button')
+  await until(`${text('#note_1 p')} === 'changed' && ${started}`)
+  await click('#note_1 .star')
+  await until(`${text('#note_1 .star')} === 'changed on'`)
+
+  expect(app.shop.notes).toEqual(['first', 'changed'])
+  expect(await read<object>(`({ isSame, errors, path: location.pathname, first: ${text('#note_0 p')} })`)).toEqual({ isSame: true, errors: [], path: '/notes', first: 'first' })
+
+  view.close()
+})
+
+inBrowser('a page with only the frame of another page loads the script of its island', async () => {
+  using app = await start()
+
+  app.shop.notes.push('first')
+
+  const { view, until, click } = await open(`${app.server.url}notes/0/edit`)
+
+  await click('#note_0 button')
+  await until(`${text('#note_0 p')} === 'first' && ${started}`)
+  await click('#note_0 .star')
+  await until(`${text('#note_0 .star')} === 'first on'`)
 
   view.close()
 })

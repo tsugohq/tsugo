@@ -115,6 +115,10 @@ export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefa
 export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   views: ViewRoute[]
   actions: ActionRoute[]
+
+  /** The content type of the JSX that an action returns, from a plugin. */
+  jsxType?: string
+
   notFound: Pick<ViewRoute, 'view' | 'layouts'>
 
   /** The page that a PWA shows without a connection. */

@@ -7,6 +7,9 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 ### Added
 
 - **`@tsugo/turbo`.** With `plugins: [turbo()]`, links and forms change the page without a reload, with Turbo 8. Islands start, stop and keep their state, a redirect to a checkout is a normal load, and `csp` stays on. `<turbo-frame>` and `<turbo-stream>` have types.
+- **An action can be a `.tsx` file and return a `<turbo-stream>`**, or more than one. tsugo writes the content type. In a browser without JavaScript, the action goes back to the page. A Go action sends the same tags with `*http.Response`.
+- **A form can use PATCH, PUT and DELETE**, also without JavaScript and without a plugin: `<form method="post">` with `<input type="hidden" name="_method" value="patch" />`. `tsugo dev` says when the field is missing.
+- With Turbo, a form with errors keeps its text, and a second click does not send it again.
 - A plugin can add a script to each page, with `client`, and name the styles that the script adds, with `styles`.
 - `tsugo dev` shows a warning when the answer of an action has the settings or the session, for example after `return ctx`.
 
