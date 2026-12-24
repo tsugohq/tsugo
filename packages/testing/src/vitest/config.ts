@@ -9,6 +9,9 @@ const FOLDER = join(import.meta.dir, '..')
 /** The parts of an app that a test uses without an import, so Vitest cannot see that it needs them. */
 const PARTS = ['app/**', 'config/**', 'content/**', 'public/**', 'tsugo.config.ts', 'go.mod', '**/*.go', 'package.json', 'vitest.config.*']
 
+// Milliseconds. The first test that asks for the app waits for its build, and the 5 seconds of Vitest are too few in a slow CI.
+const LIMIT = 60_000
+
 /** Prepares Vitest for a tsugo app: the paths of tsconfig.json, the folder test/, the values of .env.test, and the app for `await tsugo()`. */
 export function tsugo(): Plugin {
   return {
@@ -25,6 +28,8 @@ export function tsugo(): Plugin {
 
         test: {
           include: test?.include ? [] : ['test/**/*.test.{ts,tsx}'],
+          testTimeout: test?.testTimeout ?? LIMIT,
+          hookTimeout: test?.hookTimeout ?? LIMIT,
           globalSetup: [join(import.meta.dir, 'global_setup.ts')],
           forceRerunTriggers: PARTS.map(part => `${escapeGlob(resolve(root))}/${part}`),
 

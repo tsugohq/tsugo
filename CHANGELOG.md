@@ -12,6 +12,10 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - **`csp` in the config.** With `csp: true`, a browser runs and loads only what comes from the site itself, on a server, on a static site and in `tsugo dev`. Permit other addresses by type, also from variables: `csp: { scripts: env('CSP_SCRIPT_SRC') }`, with a comma between them. `tsugo new` turns it on. It is off in an app that exists.
 - A plugin names its inline scripts in `scripts`, so that the policy permits them.
 
+### Fixed
+
+- A test that starts the app has 60 seconds, not 5, so it does not fail in a slow CI. `testTimeout` and `hookTimeout` in `vitest.config.ts` change this.
+
 ## 0.8.0 (2026-12-24)
 
 ### Added

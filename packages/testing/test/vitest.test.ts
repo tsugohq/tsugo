@@ -84,6 +84,13 @@ test('the plugin keeps the folders of the user, and escapes the folder of the ap
   expect(config({ root: place }).test.forceRerunTriggers).toContain(`${root}/shop \\(new\\)/app/**`)
 })
 
+test('a slow computer has time to start the app, and the limits of the user win', () => {
+  const { config } = plugin() as unknown as { config: (user: object) => { test: object } }
+
+  expect(config({}).test).toMatchObject({ testTimeout: 60_000, hookTimeout: 60_000 })
+  expect(config({ test: { testTimeout: 1000, hookTimeout: 2000 } }).test).toMatchObject({ testTimeout: 1000, hookTimeout: 2000 })
+})
+
 test('the values of the tests replace the ones of development', async () => {
   const other = await makeApp({ '.env.development': 'TSUGO_A=dev\nTSUGO_B=dev', '.env.test': 'TSUGO_A=test' })
 
