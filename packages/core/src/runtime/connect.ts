@@ -95,7 +95,10 @@ function pluginLayouts(modules: Modules, plugins: PluginParts[], entry: ViewEntr
   return layoutsFor(plugins, entry).map(({ file, options = {} }) => {
     const module = layoutOf(modules, file)
 
-    return { ...module, load: (ctx: Load) => module.load?.({ ...ctx, options }) }
+    // A copy with {...ctx} would read the messages of "flash", and then no page shows them.
+    const withOptions = (ctx: Load) => Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(ctx), options: { value: options, enumerable: true } })
+
+    return { ...module, load: (ctx: Load) => module.load?.(withOptions(ctx)) }
   })
 }
 

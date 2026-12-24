@@ -4,6 +4,7 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Dep } from '@tsugo/core/runtime/deps'
+import type { Flash, Messages } from '@tsugo/core/runtime/flash'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
 import type { Http } from '@tsugo/core/runtime/http'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
@@ -44,6 +45,9 @@ export type Load<A extends Area = never> = Context & {
 
   /** The errors of the form that the browser sent before this page. */
   errors: Errors
+
+  /** The messages of the last action: flash.notice, flash.warning and flash.error. The page shows them one time. */
+  flash: Messages
 } & FromArea<A>
 
 /**
@@ -61,7 +65,12 @@ export type Load<A extends Area = never> = Context & {
  * // With what the hooks of /account return, for example `user`:
  * export default function report({ input, user }: Action<typeof schema, '/account'>) {}
  */
-export type Action<S extends Schema | undefined = undefined, A extends Area = never> = Context & { input: Input<S> } & FromArea<A>
+export type Action<S extends Schema | undefined = undefined, A extends Area = never> = Context & {
+  input: Input<S>
+
+  /** Keeps a message for the next page: flash.notice('Order saved'). */
+  flash: Flash
+} & FromArea<A>
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the build checks the real type, in .tsugo/check.ts
 export type Loader = (ctx: any) => unknown

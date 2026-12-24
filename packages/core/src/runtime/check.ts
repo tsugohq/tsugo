@@ -1,4 +1,5 @@
 import type { Dep } from '@tsugo/core/runtime/deps'
+import type { Flash } from '@tsugo/core/runtime/flash'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
 import type { Seo } from '@tsugo/core/runtime/seo'
 import type { Context, Load, Loader, Page } from '@tsugo/core/runtime/types'
@@ -51,7 +52,7 @@ export type HooksOf<M> = M extends { before: infer List } ? List : []
 
 export type LoadCheck<Files extends readonly unknown[]> = (ctx: Load & Values<Files> & { options: never }) => unknown
 
-export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M>> }) => unknown
+export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & Values<Files> & { input: Input<SchemaOf<M>>; flash: Flash }) => unknown
 
 /** Go receives JSON, so a Date is text. It can use the values of the hooks, and these of the context. */
 export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url' | 'fullUrl'> & { params: Params }>) => unknown
@@ -64,6 +65,6 @@ export type SeoCheck<M> = undefined | false | Seo | ((data: Page<LoadOf<M> exten
 /** A person opens a live page by its address, so nobody gives it a value. */
 export type LiveCheck = (props: object) => unknown
 
-export type HooksCheck<Files extends readonly unknown[]> = ReadonlyArray<(ctx: Context & Values<Files> & { errors: Errors }) => unknown>
+export type HooksCheck<Files extends readonly unknown[]> = ReadonlyArray<(ctx: Context & Values<Files> & { errors: Errors; flash: Flash }) => unknown>
 
 export type { Dep }

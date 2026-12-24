@@ -120,9 +120,13 @@ func handler(routes []Route, app *http.Client) http.Handler {
 		}
 
 		if result.response != nil {
-			writeResponse(r.Context(), w, result.response)
+			writeResponse(r.Context(), w, result.response, result.flash)
 
 			return
+		}
+
+		if result.flash != "" {
+			w.Header().Set(flashHeader, result.flash)
 		}
 
 		if result.location != "" {

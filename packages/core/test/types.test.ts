@@ -9,10 +9,12 @@ import { type Files, makeApp, read, removeApps, routesFile, SECRET, SERVER, TSCO
 afterAll(removeApps)
 
 const HOOKS = `
-  import type { Context } from '@tsugo/core'
+  import type { Action, Context } from '@tsugo/core'
 
-  export function signedIn({ session }: Context) {
+  export function signedIn({ session, flash }: Context & Pick<Action, 'flash'>) {
     const id = session.get('userId')
+
+    if (!id) flash.error('Sign in first')
 
     return id ? { user: { id } } : Response.json({ ok: false }, { status: 401 })
   }
@@ -33,8 +35,8 @@ const base: Files = {
     import type { Load, Page } from '@tsugo/core'
     import { withPlan } from '@/lib/hooks'
     export const before = [withPlan]
-    export async function load({ user, plan, store }: Load<'/account'> & { plan: string }) {
-      return { id: user.id.toUpperCase(), plan, size: store.size }
+    export async function load({ user, plan, store, flash }: Load<'/account'> & { plan: string }) {
+      return { id: user.id.toUpperCase(), plan, size: store.size, saved: flash.notice?.trim() }
     }
     export default ({ id, plan, size }: Page<typeof load>) => <p>{id}{plan}{size.toFixed()}</p>
   `,
@@ -42,7 +44,9 @@ const base: Files = {
     import type { Action } from '@tsugo/core'
     import { z } from 'zod'
     export const schema = z.object({ size: z.coerce.number<string>(), at: z.string().optional() })
-    export default async function save({ user, input }: Action<typeof schema, '/account'>) {
+    export default async function save({ user, input, flash }: Action<typeof schema, '/account'>) {
+      flash.notice('Saved')
+
       return { by: user.id, size: input.size, at: new Date() }
     }
   `,
@@ -117,6 +121,8 @@ const refused: Array<[string, Files, string]> = [
   ['a page with "use client" asks for props', { 'app/views/month.tsx': '"use client"\nexport default ({ month }: { month: string }) => <p>{month}</p>' }, 'for example to app/components/month.tsx'],
   ['an action reads the input from the context', { 'app/actions/x.ts': 'export default ({ month }: { month: string }) => month' }, 'If "month" comes from the browser, it is in "input"'],
   ['an action reads the input next to "input"', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ month }: Action) => month' }, 'return input.month'],
+  ['an action writes a message with another name', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ flash }: Action) => flash.success("a")' }, "'success'"],
+  ['a page writes a message', { 'app/views/open.tsx': page('export const load = ({ flash }: Load) => flash.notice("a")') }, 'not callable'],
   ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],
 ]
 

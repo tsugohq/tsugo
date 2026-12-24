@@ -1,9 +1,10 @@
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
+import { type Flash, FLASH_HEADER, flashFrom } from '@tsugo/core/runtime/flash'
 import { TO_APP } from '@tsugo/core/runtime/http'
 import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 
-type Ctx = Record<string, unknown> & { request: Request; [TO_APP]?: ToApp }
+type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp }
 
 /** These answers have no body, and Response refuses one. */
 const EMPTY = new Set([204, 205, 304])
@@ -21,6 +22,8 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     const call = JSON.stringify({ context: pick(context, ctx), input: body.value, text: body.isText })
     const response = await send(name, call, ctx.request.signal, ctx[TO_APP])
+
+    flashFrom(response.headers, ctx.flash)
 
     if (response.headers.has('x-tsugo-response')) return ownResponse(response)
 
@@ -51,6 +54,7 @@ function ownResponse({ body, status, headers: all }: Response): Response {
   const headers = new Headers(all)
 
   headers.delete('x-tsugo-response')
+  headers.delete(FLASH_HEADER)
   headers.delete('transfer-encoding')
 
   return new Response(EMPTY.has(status) ? null : body, { status, headers })

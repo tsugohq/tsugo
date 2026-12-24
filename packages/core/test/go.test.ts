@@ -12,6 +12,8 @@ import { compileGo } from '@tsugo/core/build/go'
 import { prepare } from '@tsugo/core/build/prepare'
 import { runRoutes } from '@tsugo/core/cli/routes'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
+import { flashOf } from '@tsugo/core/runtime/flash'
+import { Session } from '@tsugo/core/runtime/session'
 
 import { exists, type Files, makeApp, page, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 
@@ -281,7 +283,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
     return new Response(null, { status: 204 })
   })
 
-  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 } })
+  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, flash: flashOf(new Session()) })
 
   expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true })
 
@@ -555,6 +557,25 @@ func Wrong(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
 }
 `),
 
+  'app/actions/account/pay.go': goFile([], `
+func Pay(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
+	c.Flash.Notice("Pago ✓")
+	c.Flash.Warning("100% \\"sure\\"")
+	c.Flash.Error("one")
+	c.Flash.Error("two")
+
+	return tsugo.None{}, tsugo.Redirect("/messages")
+}
+`),
+
+  'app/actions/account/download.go': goFile(['net/http'], `
+func Download(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (*http.Response, error) {
+	c.Flash.Notice("Downloaded")
+
+	return &http.Response{Header: http.Header{"X-Tsugo-Flash": {"%7B%22error%22%3A%22false%22%7D"}}}, nil
+}
+`),
+
   'app/actions/account/empty.go': goFile(['net/http'], `
 func Empty(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (*http.Response, error) {
 	return &http.Response{StatusCode: 204}, nil
@@ -567,6 +588,7 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
     ...inGo,
     ...askingInGo,
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "post('/account/sum', 'account/sum')"),
+    'app/views/messages.tsx': 'import type { Load, Page } from "@tsugo/core"\nexport const load = ({ flash }: Load) => ({ flash })\nexport default ({ flash }: Page<typeof load>) => <p>{flash.notice}|{flash.warning}|{flash.error}</p>',
     'app/actions/seen.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ request }: Action) => ({ cookie: String(request.headers.has("cookie")), agent: request.headers.get("user-agent") ?? "none", host: request.headers.get("host") ?? "none", mine: request.headers.get("x-mine")! })',
     'app/actions/relay.ts': 'import type { Action } from "@tsugo/core"\nexport default async ({ http }: Action) => { const r = await http.get("/account/watch", { as: "sse" }); return r.ok ? await Array.fromAsync(r.data) : null }',
   })
@@ -590,6 +612,21 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
   expect(await json('/relay')).toMatchObject([{ event: 'ana', data: '2026-01' }, { event: 'ana', data: '2026-02' }])
   expect(await json('/account/look')).toEqual({ cookie: 'true', agent: 'none', host: 'example.com', mine: 'a' })
   expect((await ask('/account/empty', {}, cookie)).status).toBe(204)
+
+  // c.Flash goes to the next page, and the header of Go stays on the server.
+  const flashOf = async (response: Response) => {
+    expect(response.headers.has('x-tsugo-flash')).toBe(false)
+
+    const html = await (await ask('/messages', {}, response.headers.getSetCookie()[0]!.split(';')[0]!)).text()
+
+    return /<p>(.*)<\/p>/.exec(html)![1]!.replaceAll('<!-- -->', '')
+  }
+
+  const paid = await ask('/account/pay', {}, cookie)
+
+  expect([paid.status, paid.headers.get('location')]).toEqual([303, '/messages'])
+  expect(await flashOf(paid)).toBe('Pago ✓|100% &quot;sure&quot;|two')
+  expect(await flashOf(await ask('/account/download', {}, cookie))).toBe('Downloaded||')
 
   // Without the user, the hook of the other action stops it too.
   expect((await ask('/account/watch')).status).toBe(401)

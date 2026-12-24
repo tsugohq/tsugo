@@ -125,7 +125,7 @@ func (l *lineReader) next() (string, error) {
 var connectionHeaders = []string{"Connection", "Content-Length", "Keep-Alive", "Proxy-Connection", "Transfer-Encoding", "Upgrade"}
 
 // writeResponse sends each part of the body when it is ready.
-func writeResponse(ctx context.Context, w http.ResponseWriter, response *http.Response) {
+func writeResponse(ctx context.Context, w http.ResponseWriter, response *http.Response, flash string) {
 	headers := w.Header()
 
 	// Without this, net/http writes its own values.
@@ -141,6 +141,13 @@ func writeResponse(ctx context.Context, w http.ResponseWriter, response *http.Re
 	}
 
 	headers.Set(responseHeader, "1")
+
+	// The answer can come from another server, which must not write a message.
+	headers.Del(flashHeader)
+
+	if flash != "" {
+		headers.Set(flashHeader, flash)
+	}
 
 	status := response.StatusCode
 

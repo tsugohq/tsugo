@@ -26,6 +26,9 @@ type Ctx[C any] struct {
 	// HTTP sends a request to an action of the app, or to another server.
 	HTTP HTTP
 
+	// Flash keeps a message for the next page: c.Flash.Notice("Order saved").
+	Flash Flash
+
 	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
@@ -68,6 +71,7 @@ type call struct {
 type answer struct {
 	status   int
 	location string
+	flash    string
 	body     any
 
 	// response is the answer that the function made itself.
@@ -89,6 +93,8 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 			}()
 
 			c := &Ctx[C]{Context: ctx, HTTP: call.http}
+
+			defer func() { result.flash = c.Flash.header() }()
 
 			if errs := decode(call.Context, &c.Values, false); errs != nil {
 				return failure(fmt.Errorf("the hooks do not give what the function asks for: %v", map[string][]string(errs)))

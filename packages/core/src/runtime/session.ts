@@ -1,3 +1,4 @@
+import type { Messages } from '@tsugo/core/runtime/flash'
 import type { Errors } from '@tsugo/core/runtime/input'
 import { createSealer } from '@tsugo/core/runtime/seal'
 
@@ -7,7 +8,7 @@ const MAX_COOKIE = 4096
 
 type Values = Partial<Tsugo.Session> & Record<string, unknown>
 
-type Stored = { values: Values; errors?: Errors; time: number }
+type Stored = { values: Values; errors?: Errors; flash?: Messages; time: number }
 
 /** Small values for one browser, such as the ID of the user. The app declares them in Tsugo.Session. */
 export class Session {
@@ -15,7 +16,15 @@ export class Session {
 
   private nextErrors?: Errors
 
-  constructor(private values: Values = {}, private errors: Errors | undefined = undefined, private time = Date.now(), private exists = false) {}
+  private nextMessages: Messages = {}
+
+  constructor(
+    private values: Values = {},
+    private errors: Errors | undefined = undefined,
+    private time = Date.now(),
+    private exists = false,
+    private oldMessages: Messages = {},
+  ) {}
 
   get<K extends keyof Tsugo.Session>(key: K): Tsugo.Session[K] | undefined {
     return this.values[key] as Tsugo.Session[K] | undefined
@@ -53,6 +62,23 @@ export class Session {
     this.changed = true
   }
 
+  /** The messages of an earlier request. They stay until dropMessages(). */
+  messages(): Messages {
+    return { ...this.oldMessages }
+  }
+
+  /** A page showed them. The messages of this request stay for the next page. */
+  dropMessages(): void {
+    if (Object.keys(this.oldMessages).length) this.changed = true
+
+    this.oldMessages = {}
+  }
+
+  keepMessage(name: keyof Messages, text: string): void {
+    this.nextMessages[name] = text
+    this.changed = true
+  }
+
   /** The value for the cookie: null removes it, undefined leaves it as it is. */
   toStore(): Stored | null | undefined {
     const isOld = this.exists && Date.now() - this.time > DAY
@@ -61,9 +87,12 @@ export class Session {
 
     const errors = this.nextErrors ?? this.errors
 
-    if (!Object.keys(this.values).length && !errors) return this.exists ? null : undefined
+    const messages = { ...this.oldMessages, ...this.nextMessages }
+    const flash = Object.keys(messages).length ? messages : undefined
 
-    return { values: this.values, errors, time: Date.now() }
+    if (!Object.keys(this.values).length && !errors && !flash) return this.exists ? null : undefined
+
+    return { values: this.values, errors, flash, time: Date.now() }
   }
 }
 
@@ -89,7 +118,7 @@ export async function createSessions(secret: string, secure: boolean): Promise<S
 
       if (!stored || Date.now() - stored.time > LIFE) return new Session({}, undefined, 0, true)
 
-      return new Session(stored.values, stored.errors, stored.time, true)
+      return new Session(stored.values, stored.errors, stored.time, true, stored.flash)
     },
 
     async save(session, response) {

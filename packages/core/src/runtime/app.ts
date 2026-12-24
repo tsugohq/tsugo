@@ -6,6 +6,7 @@ import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { withEtag } from '@tsugo/core/runtime/etag'
+import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
@@ -38,7 +39,7 @@ export type AppParts = {
 
 export type App = { fetch: (request: Request) => Promise<Response> }
 
-type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session }) => Promise<Response>
+type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session; flash: Flash }) => Promise<Response>
 
 /** A proxy or a deploy asks here if the server works. The deps started before the port opened. */
 export const HEALTH = '/up'
@@ -87,7 +88,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
     const toApp = toAppAs(request)
-    const response = await handler({ ...deps, request, params, query: searchParams, settings, session, url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp })
+    const response = await handler({ ...deps, request, params, query: searchParams, settings, session, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp })
 
     return sessions ? sessions.save(session, response) : response
   }
@@ -98,10 +99,23 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     Object.assign(ctx, { content, page: route.page ?? null, errors: ctx.session.takeErrors() })
 
     const response = await runHooks(route.hooks, ctx, async () => {
-      const response = await render(route, ctx, { assets, status })
+      const isForPerson = isOpened(ctx.request)
+      let isRead = false
+
+      const loadCtx = withMessages(ctx, isForPerson ? ctx.session.messages() : {}, () => {
+        isRead = true
+      })
+
+      const first = await render(route, loadCtx, { assets, status })
 
       // `load` stopped with notFound(): show the page of the app, with the session of this request.
-      return response.status === 404 && status !== 404 ? render(notFound, ctx, { assets, status: 404 }) : response
+      const response = first.status === 404 && status !== 404 ? await render(notFound, loadCtx, { assets, status: 404 }) : first
+      const isRedirect = response.status >= 300 && response.status < 400
+
+      // After a redirect, the next page shows the messages.
+      if (isRead && isForPerson && !isRedirect) ctx.session.dropMessages()
+
+      return response
     })
 
     return withEtag(response)

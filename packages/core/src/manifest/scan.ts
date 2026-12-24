@@ -70,7 +70,7 @@ const HOOKS = 'app/hooks'
 const DEPS = 'app/deps'
 
 /** Names that the context already has. */
-const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
+const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
 
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_offline.tsx']
