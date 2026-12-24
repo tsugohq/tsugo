@@ -1,0 +1,43 @@
+{
+  "name": "@tsugo/turbo",
+  "version": "0.0.0",
+  "description": "Turbo 8 for a tsugo app: links and forms without a reload, frames and streams.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "plugins/turbo"
+  },
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test --timeout=60000",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@hotwired/turbo": "8.0.23"
+  },
+  "peerDependencies": {
+    "@tsugo/core": "workspace:*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@tsugo/core": "workspace:*",
+    "@types/hotwired__turbo": "^8.0.17",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "7.1.2"
+  }
+}

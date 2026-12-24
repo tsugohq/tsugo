@@ -35,19 +35,25 @@ export function policyOf({ csp, plugins }: Pick<LoadedConfig, 'csp' | 'plugins'>
   if (!csp) return undefined
 
   const fields = csp === true ? {} : csp
-  const hashes = plugins.flatMap(({ scripts = [] }) => scripts).map(text => `'sha256-${new Bun.CryptoHasher('sha256').update(text).digest('base64')}'`)
+
+  const hashes: Partial<Record<Field, string[]>> = {
+    scripts: plugins.flatMap(({ scripts = [] }) => scripts).map(hashOf),
+    styles: plugins.flatMap(({ styles = [] }) => styles).map(hashOf),
+  }
 
   const rules = Object.entries(RULES).map(([field, [rule, own]]) => {
     const sources = sourcesOf(field as Field, fields[field as Field], env)
 
     // With a hash, a browser does not use 'unsafe-inline'.
-    if (field === 'scripts' && !sources.includes("'unsafe-inline'")) sources.push(...hashes)
+    if (!sources.includes("'unsafe-inline'")) sources.push(...(hashes[field as Field] ?? []))
 
     return `${rule} ${[...new Set([`'self'${own}`, ...sources])].join(' ')}`
   })
 
   return ["default-src 'self'", ...rules, ...FIXED].join('; ')
 }
+
+const hashOf = (text: string) => `'sha256-${new Bun.CryptoHasher('sha256').update(text).digest('base64')}'`
 
 /** An empty value adds nothing. The policy is then more strict, and that is safe. */
 function sourcesOf(field: Field, value: string | Secret | Array<string | Secret> | undefined, env: Record<string, string | undefined>): string[] {

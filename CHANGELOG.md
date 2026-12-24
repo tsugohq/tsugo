@@ -6,6 +6,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
+- **`@tsugo/turbo`.** With `plugins: [turbo()]`, links and forms change the page without a reload, with Turbo 8. Islands start, stop and keep their state, a redirect to a checkout is a normal load, and `csp` stays on. `<turbo-frame>` and `<turbo-stream>` have types.
+- A plugin can add a script to each page, with `client`, and name the styles that the script adds, with `styles`.
 - `tsugo dev` shows a warning when the answer of an action has the settings or the session, for example after `return ctx`.
 
 ## 0.9.1 (2026-12-24)

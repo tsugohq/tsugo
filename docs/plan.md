@@ -552,7 +552,8 @@ The repository is public since 2026-12-22.
 ## 11. Live pages with Turbo
 
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
-its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Nothing of it is built yet.
+its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links and refresh are built
+(`plugins/turbo`, 2026-12-24). The actions in `.tsx`, the channels and the database are not.
 
 ### The idea
 
@@ -571,7 +572,7 @@ part that Turbo leaves to the server: who listens, and how a message goes to the
 The rule to remember: `return` is for the person who clicked, and `Turbo.broadcast` is for all the people
 in the channel.
 
-Without the plugin, a page continues to send no JavaScript. Turbo has 25.5 kB (gzip).
+Without the plugin, a page continues to send no JavaScript. The script has 27 kB (gzip), with Turbo.
 
 ### A complete example
 
@@ -817,25 +818,31 @@ A WebSocket needs its own check of the origin, because a browser lets another si
 
 ### The adapter
 
-Tested on 2026-12-24 with Turbo 8.0.23 in an app with tsugo 0.9.1. Turbo alone did not do these, and about 25
-lines corrected all of them:
+It is in `plugins/turbo/src/client`. The tests run it with the real Turbo 8.0.23 in a real browser (macOS), and
+in happy-dom for the CI.
 
 | Problem | Correction |
 |---|---|
-| The islands of a new page do not start | Start them on `turbo:render` |
-| A `refresh` deletes the text in a field | Do not change a field in which the person wrote |
-| A `refresh` can change the HTML inside an island | Give the new props to React, and keep the state |
-| A redirect to another host, such as a checkout, fails in `fetch` | The server sends the address in a stream, and the browser goes there. The action runs one time |
-| `csp` stops the style of the progress bar | Permit its hash |
+| The islands of a new page, a frame or a stream do not start | A `MutationObserver` tells the islands. It waits a moment, because Turbo takes a permanent element out of the page |
+| "Back" shows a copy with the HTML that React made | Before the copy, each island writes its first children in it, and React starts from the props |
+| A `refresh` deletes the text in a field, or a modal of React | The same rules as the hot reload of dev. The form that the person sent becomes empty |
+| A `refresh` can change the HTML inside an island | The island gets the new props, and React does the rest |
+| A redirect to another host fails in `fetch` | The request has `X-Tsugo-Visit`. The server answers 204 with `X-Tsugo-Go`, and the browser goes there. The action runs one time |
+| `flash` disappears in a page that loads early | `X-Tsugo-Visit` says `page`, `frame` or `prefetch`, and only `page` uses the message |
+| `csp` stops the style of the progress bar | The plugin gives the text, and the policy has its hash |
+| "Back" after `setSearchParams` loads the page | The entry has the number of the same page, so Turbo does not get the event |
+| After a deploy, two versions of React can be on a page | The tag of the script has the version of all the files, and Turbo does a normal load when it changes |
 
-Not tested: frames, streams of one element, the hot reload of dev together with Turbo, and an iPhone.
+The core does not know Turbo. It has events for the islands, the page and the address (`client/events.ts`), and
+the two headers (`runtime/visit.ts`).
+
+Not tested: an iPhone.
 
 ### What the core needs
 
 - Actions in `.tsx`.
 - A plugin can add a folder with routes, so that `app/channels` exists only with this plugin.
-- A plugin can add a script and types for the browser.
-- A way to start and update the islands from outside.
+- Done: a plugin can add a script for the browser, and start and update the islands from outside.
 
 ### Database
 

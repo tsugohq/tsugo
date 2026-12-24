@@ -23,6 +23,12 @@ export type Plugin = {
   /** The text of each <script> without a file that the plugin puts in a page. With "csp", a browser runs only these. */
   scripts?: string[]
 
+  /** The text of each <style> that a script of the plugin adds to a page, for the same reason. */
+  styles?: string[]
+
+  /** A script for the browser that runs on each page. `file` is an absolute path, and `attributes` are for its tag. */
+  client?: { file: string; attributes?: Record<string, string> }
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }

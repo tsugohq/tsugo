@@ -1,13 +1,9 @@
-import type { Root } from 'react-dom/client'
+import { ISLANDS } from '@tsugo/core/client/events'
+import { createIslands, type Island } from '@tsugo/core/client/mount'
 
-import { childrenOf, islandsOf } from '@tsugo/core/client/children'
-import { elementOf, startIsland } from '@tsugo/core/client/element'
-import type { Island } from '@tsugo/core/client/hot/state'
-import type { Children } from '@tsugo/core/runtime/slot'
+const { mount, unmount } = createIslands(name => window.__tsugo.islands.get(name), mountLater)
 
-type Started = { root: Root; props: string; children: Children | null; Component: Island }
-
-const started = new Map<HTMLElement, Started>()
+document.addEventListener(ISLANDS, mountLater)
 
 /** The "hydrate" of dev. It also accepts a new version of an island that is already on the page. */
 export function hydrate(name: string, Component: Island) {
@@ -29,38 +25,7 @@ export function hydrate(name: string, Component: Island) {
   }
 }
 
-function mount() {
-  for (const element of started.keys()) {
-    if (!element.isConnected) unmount(element)
-  }
-
-  for (const element of islandsOf(document)) {
-    const { name, props } = element.dataset
-    const Component = window.__tsugo.islands.get(name!)
-
-    if (!Component) continue
-
-    const children = childrenOf(element)
-    const old = started.get(element)
-
-    // The same values in a new object would start the effects of the component again.
-    if (old?.props === props && old?.children === children && old?.Component === Component) continue
-
-    const view = elementOf(element, Component, mountLater)
-    const root = old?.root ?? startIsland(element, view)
-
-    if (old) root.render(view)
-
-    started.set(element, { root, props: props!, children, Component })
-  }
-}
-
 /** During a change, the update calls "mount" at the end. */
 function mountLater() {
   if (!window.__tsugo.isBusy) mount()
-}
-
-function unmount(element: HTMLElement) {
-  started.get(element)?.root.unmount()
-  started.delete(element)
 }

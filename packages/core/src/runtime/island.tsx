@@ -2,11 +2,12 @@ import { type ComponentType, createContext, createElement, type ReactNode, useCo
 import { renderToString } from 'react-dom/server'
 
 import { AssetsContext } from '@tsugo/core/runtime/assets'
+import { type Children, SLOT } from '@tsugo/core/runtime/children'
 import { CollectedContext, takeHead } from '@tsugo/core/runtime/collect'
 import { toHtml } from '@tsugo/core/runtime/html'
 import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
 import { assertPlain, hasJsx } from '@tsugo/core/runtime/plain'
-import { type Children, Slot, SLOT } from '@tsugo/core/runtime/slot'
+import { Slot } from '@tsugo/core/runtime/slot'
 
 const InsideIsland = createContext(false)
 

@@ -1,8 +1,10 @@
+import { KEEP } from '@tsugo/core/client/events'
+
 /** The elements that the server made. The others are from a script, for example the styles of a library. */
 const fromServer = new WeakSet<Element>()
 
-export function rememberHead() {
-  for (const element of document.head.children) fromServer.add(element)
+export function rememberHead(selector = '*') {
+  for (const element of document.head.querySelectorAll(`:scope > ${selector}`)) fromServer.add(element)
 }
 
 /** Adds the new elements of the head, and waits for the new CSS. Gives a function that removes the old ones. */
@@ -21,7 +23,7 @@ export async function addToHead(next: Document): Promise<() => void> {
 
   return () => {
     for (const [html, element] of old) {
-      if (fromServer.has(element) && !wanted.has(html)) element.remove()
+      if (fromServer.has(element) && !wanted.has(html) && !element.hasAttribute(KEEP)) element.remove()
     }
   }
 }

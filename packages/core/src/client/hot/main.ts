@@ -1,11 +1,16 @@
 import { createSignatureFunctionForTransform, injectIntoGlobalHook, register } from 'react-refresh/runtime'
 
-import { rememberAttributes, rememberBody } from '@tsugo/core/client/hot/body'
+import { rememberBody } from '@tsugo/core/client/added'
+import { PAGE } from '@tsugo/core/client/events'
+import { rememberAttributes } from '@tsugo/core/client/hot/body'
 import { rememberHead } from '@tsugo/core/client/hot/head'
 import { update } from '@tsugo/core/client/hot/update'
 
 /** Runs in each page of "dev", before React and before the islands. */
 export function startHot(address: string) {
+  // Another script can put a page here that has this script too.
+  if (window.__tsugo) return
+
   injectIntoGlobalHook(window)
 
   window.__tsugo = { islands: new Map(), isBusy: false }
@@ -21,6 +26,12 @@ export function startHot(address: string) {
       rememberBody()
       done()
     }, { once: true })
+  })
+
+  document.addEventListener(PAGE, () => {
+    // A <style> of the new page looks the same as the one of a library, so it stays.
+    rememberHead(':not(style)')
+    rememberAttributes(document.body)
   })
 
   const events = new EventSource(address)

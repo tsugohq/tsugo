@@ -1,4 +1,5 @@
 import type { Session } from '@tsugo/core/runtime/session'
+import { visitOf } from '@tsugo/core/runtime/visit'
 
 const NAMES = ['notice', 'warning', 'error'] as const
 
@@ -34,6 +35,10 @@ export function flashFrom(headers: Headers, flash: Flash): void {
 
 /** Only a person who opens a page sees a message. A lost image also gets the 404 page, and must not use it. */
 export function isOpened(request: Request): boolean {
+  const visit = visitOf(request)
+
+  if (visit) return visit === 'page'
+
   const kind = request.headers.get('sec-fetch-dest')
 
   return !kind || kind === 'document'

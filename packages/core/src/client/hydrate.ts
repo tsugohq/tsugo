@@ -1,35 +1,19 @@
-import type { ComponentType } from 'react'
-import type { Root } from 'react-dom/client'
+import { ISLANDS } from '@tsugo/core/client/events'
+import { createIslands, type Island } from '@tsugo/core/client/mount'
 
-import { islandsOf } from '@tsugo/core/client/children'
-import { elementOf, startIsland } from '@tsugo/core/client/element'
+const components = new Map<string, Island>()
+const { mount } = createIslands(name => components.get(name), () => mount())
 
-const components = new Map<string, ComponentType<object>>()
-const started = new Map<HTMLElement, Root>()
+// A plugin can change the page.
+if (typeof document !== 'undefined') document.addEventListener(ISLANDS, mount)
 
 /** Starts all the islands with this name that are on the page. */
-export function hydrate(name: string, Component: ComponentType<object>) {
+export function hydrate(name: string, Component: Island) {
   components.set(name, Component)
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start, { once: true })
+    document.addEventListener('DOMContentLoaded', mount, { once: true })
   } else {
-    start()
-  }
-}
-
-/** Also runs when an island shows or hides its children, because other islands can be in them. */
-function start() {
-  for (const [element, root] of started) {
-    if (element.isConnected) continue
-
-    root.unmount()
-    started.delete(element)
-  }
-
-  for (const element of islandsOf(document)) {
-    const Component = components.get(element.dataset.name!)
-
-    if (Component && !started.has(element)) started.set(element, startIsland(element, elementOf(element, Component, start)))
+    mount()
   }
 }

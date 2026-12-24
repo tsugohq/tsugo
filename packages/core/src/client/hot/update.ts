@@ -1,5 +1,6 @@
 import { performReactRefresh } from 'react-refresh/runtime'
 
+import { HOT } from '@tsugo/core/client/events'
 import { changeBody } from '@tsugo/core/client/hot/body'
 import { addToHead } from '@tsugo/core/client/hot/head'
 import { hideError, showError } from '@tsugo/core/client/hot/overlay'
@@ -63,5 +64,6 @@ async function change() {
 
   performReactRefresh()
   hot.mount?.()
+  document.dispatchEvent(new Event(HOT))
   hideError()
 }

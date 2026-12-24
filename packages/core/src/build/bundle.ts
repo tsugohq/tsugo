@@ -50,13 +50,14 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
 
   // The bundler finds the islands in any order, and the names of the shared files depend on it.
   const sorted = [...islands.values()].sort((a, b) => a.name.localeCompare(b.name))
-  const client = await buildClient(root, work, plugins, sorted, isDev)
+  const [client, ofPlugins] = await Promise.all([buildClient(root, work, plugins, sorted, isDev), buildPluginClients(root, work, plugins, isDev)])
 
   const scripts = client.outputs.filter(isScript)
 
   const files = await Promise.all([
     ...server.filter(isPublic).map(fileOf),
     ...scripts.map(async output => ({ ...fileOf(output), content: isDev ? await repairRefresh(output) : output })),
+    ...ofPlugins.outputs.map(fileOf),
   ])
 
   const css = server.filter(output => output.path.endsWith('.css')).map(addressOf)
@@ -69,12 +70,12 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
     throw text ? new TsugoError(`The app does not compile:\n  ${text}`) : error
   })
 
-  return {
-    modules,
-    entry: entry.path,
-    assets: { css, islands: client.scripts },
-    files,
-  }
+  const assets: Assets = { css, islands: client.scripts, scripts: ofPlugins.scripts }
+
+  // Dev changes the open page itself.
+  if (!isDev) assets.scripts = assets.scripts.map(({ src, attributes }) => ({ src, attributes: { ...attributes, 'data-version': versionOf(assets) } }))
+
+  return { modules, entry: entry.path, assets, files }
 }
 
 async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>) {
@@ -152,6 +153,26 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
   }
 
   return { outputs, scripts }
+}
+
+/** Each script is complete in itself. So a change in an island never gives it a new name, and it never runs two times. */
+async function buildPluginClients(root: string, work: string, plugins: Plugin[], isDev: boolean) {
+  const clients = plugins.flatMap(({ client }) => client ?? [])
+
+  const built = await Promise.all(
+    clients.map(async ({ file, attributes }) => {
+      const { outputs } = await run(root, {
+        entrypoints: [file],
+        outdir: join(work, 'client'),
+        target: 'browser',
+        minify: !isDev && process.env.NODE_ENV === 'production',
+      })
+
+      return { output: outputs[0]!, script: { src: addressOf(outputs[0]!), attributes: isDev ? undefined : attributes } }
+    }),
+  )
+
+  return { outputs: built.map(({ output }) => output), scripts: built.map(({ script }) => script) }
 }
 
 /** On the server, the default component of a .client.tsx or .web.tsx file, or of a file with 'use client', becomes an island. */
@@ -278,6 +299,9 @@ async function run(root: string, config: BuildConfig): Promise<BuildOutput> {
 
   throw new TsugoError(`The app does not compile:\n${lines.join('\n')}${help}`)
 }
+
+/** A page of another version of the app needs a normal load, because its scripts have other names. */
+const versionOf = (assets: Assets) => Bun.hash(JSON.stringify(assets)).toString(36)
 
 const entryIn = (work: string) => join(work, 'server.ts')
 

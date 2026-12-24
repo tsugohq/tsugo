@@ -1,6 +1,4 @@
-import type { ComponentType } from 'react'
-
-export type Island = ComponentType<object>
+import type { Island } from '@tsugo/core/client/mount'
 
 /** What the script of the page and the scripts of the islands share. They are different bundles. */
 export type Hot = {

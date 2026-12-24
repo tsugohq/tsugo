@@ -1,5 +1,6 @@
 import { useContext, useMemo, useSyncExternalStore } from 'react'
 
+import { LOCATION } from '@tsugo/core/client/events'
 import { PlaceContext } from '@tsugo/core/runtime/place'
 
 export type Location = { pathname: string; search: string; hash: string }
@@ -9,9 +10,7 @@ type Value = string | number | null | undefined
 /** The names that change. The other names of the address stay, and null removes a name. */
 export type SearchChange = Record<string, Value | Value[]>
 
-/** history.pushState tells nobody, so setSearchParams sends this event to the other islands. */
-const CHANGED = 'tsugo:location'
-const EVENTS = ['popstate', 'hashchange', CHANGED]
+const EVENTS = ['popstate', 'hashchange', LOCATION]
 
 /** The address of the page. A component that uses it renders again when the address changes. */
 export function useLocation(): Location {
@@ -60,7 +59,7 @@ export function setSearchParams(change: SearchChange, { replace = false } = {}):
   if (next.href === location.href) return
 
   history[replace ? 'replaceState' : 'pushState'](history.state, '', next)
-  dispatchEvent(new Event(CHANGED))
+  dispatchEvent(new Event(LOCATION))
 }
 
 const addressNow = () => location.pathname + location.search + location.hash

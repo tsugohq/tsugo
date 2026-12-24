@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { $ } from 'bun'
 
 // Each package is after the package that it needs.
-const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications']
+const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications', '@tsugo/turbo']
 
 const [version = ''] = process.argv.slice(2)
 const folder = mkdtempSync(join(tmpdir(), 'tsugo-release-'))

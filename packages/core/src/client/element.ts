@@ -1,5 +1,5 @@
 import { type ComponentType, createElement, type ReactNode } from 'react'
-import { hydrateRoot, type Root } from 'react-dom/client'
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 
 import { childrenOf } from '@tsugo/core/client/children'
 import { PlaceContext } from '@tsugo/core/runtime/place'
@@ -18,6 +18,8 @@ export function elementOf(element: HTMLElement, Component: ComponentType<object>
 
 /** Connects React to the HTML that the server made. */
 export function startIsland(element: HTMLElement, view: ReactNode): Root {
+  if (element.dataset.copy !== undefined) return startCopy(element, view)
+
   return hydrateRoot(element, view, {
     identifierPrefix: element.dataset.id,
 
@@ -26,4 +28,13 @@ export function startIsland(element: HTMLElement, view: ReactNode): Root {
       if (element.isConnected) reportError(error)
     },
   })
+}
+
+/** The HTML of a copy is from a later moment, so React makes it again. */
+function startCopy(element: HTMLElement, view: ReactNode): Root {
+  const root = createRoot(element, { identifierPrefix: element.dataset.id })
+
+  root.render(view)
+
+  return root
 }

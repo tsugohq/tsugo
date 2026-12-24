@@ -59,11 +59,13 @@ export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ct
   })
 }
 
-/** React moves these links to the <head>. */
+/** React moves these links and scripts to the <head>. */
 function WithAssets({ assets, children }: { assets: Assets; children: ReactNode }) {
   return (
     <AssetsContext value={assets}>
       {assets.css.map(href => <link key={href} rel="stylesheet" href={href} precedence="app" />)}
+
+      {assets.scripts.map(({ src, attributes }) => <script key={src} async type="module" src={src} {...attributes} />)}
 
       {assets.pwa && <PwaTags {...assets.pwa} />}
 

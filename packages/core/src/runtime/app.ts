@@ -15,6 +15,7 @@ import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import type { ActionRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
+import { forVisit } from '@tsugo/core/runtime/visit'
 
 export type AppParts = {
   routes: Routes
@@ -204,7 +205,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return app
   }
 
-  return { fetch: async request => apps[hostArea(request)]!.fetch(request) }
+  return { fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)) }
 }
 
 /** The address without the name of the subdomain. The complete one works too: http uses it, and a page goes to the short one. */
