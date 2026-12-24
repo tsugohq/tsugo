@@ -165,6 +165,8 @@ test('a command in another mode runs in a new process', async () => {
 }, 20000)
 
 test('start serves a static build, and runs an executable', async () => {
+  process.env.NODE_ENV = 'production'
+
   const root = await makeApp(home)
 
   await build(root)

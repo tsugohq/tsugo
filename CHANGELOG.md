@@ -2,6 +2,16 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Fixed
+
+- `tsugo build` and `tsugo start` now read `.env.production` and `.env.production.local`. Before, they read the files of development, so a value of your computer could go into the production site. `tsugo dev` reads `.env.development` and `.env.development.local`. Each command also reads `.env` and `.env.local`, and a value of the shell wins over all the files.
+
+### Changed
+
+- In a new app, Git keeps `.env.example`.
+
 ## 0.7.2 (2026-12-23)
 
 ### Breaking changes

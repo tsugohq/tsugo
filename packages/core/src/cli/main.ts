@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { closeOnSignal, forwardSignals } from '@tsugo/core/adapters/signals'
+import { withoutFiles } from '@tsugo/core/cli/environment'
 import { TsugoError } from '@tsugo/core/errors'
 
 const HELP = `Usage: tsugo <command>
@@ -37,11 +38,11 @@ export async function main(args: string[], root: string, script: string): Promis
   const port = values.port ?? process.env.PORT ?? '3000'
   const [command] = positionals
 
-  /** Bun chooses how it compiles JSX when it starts, so another mode needs a new process. */
+  /** Bun chooses how it compiles JSX, and reads the .env files, when it starts. So another mode needs a new process. */
   const inMode = async (mode: Mode, run: () => Promise<void>) => {
     if (process.env.NODE_ENV === mode) return run()
 
-    const child = Bun.spawn([process.execPath, script, ...args], { cwd: root, env: { ...process.env, NODE_ENV: mode }, stdio: ['inherit', 'inherit', 'inherit'] })
+    const child = Bun.spawn([process.execPath, script, ...args], { cwd: root, env: { ...withoutFiles(process.env, root), NODE_ENV: mode }, stdio: ['inherit', 'inherit', 'inherit'] })
 
     forwardSignals(child)
 
@@ -70,7 +71,7 @@ export async function main(args: string[], root: string, script: string): Promis
       return inMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root, values.target))
 
     case 'start':
-      return (await import('@tsugo/core/cli/start')).runStart(root, port)
+      return inMode('production', async () => (await import('@tsugo/core/cli/start')).runStart(root, port))
 
     case 'routes':
       return (await import('@tsugo/core/cli/routes')).runRoutes(root)
