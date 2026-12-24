@@ -83,7 +83,7 @@ const STANDARD: Record<Standard, [method: string, hasId: boolean]> = {
   destroy: ['DELETE', true],
 }
 
-/** Version 0.8 has "destroy" in place of "del". */
+/** Version 0.7.2 has "destroy" in place of "del". */
 const OLD = {
   del: (path: string, action: string) => {
     throw new TsugoError(`${ROUTES}: "del" is now "destroy". Write: ${lineFor('DELETE', path, action)}`)
