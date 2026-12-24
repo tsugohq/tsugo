@@ -4,6 +4,7 @@ import { basename, relative, resolve } from 'node:path'
 import type { BuildOutput } from 'bun'
 
 import { TsugoError } from '@tsugo/core/errors'
+import { hasUseClient, SERVER } from '@tsugo/core/manifest/suffix'
 
 type Metafile = NonNullable<BuildOutput['metafile']>
 
@@ -27,7 +28,7 @@ type Parts = {
 /** On the server, these do nothing: a value never changes, and an effect never runs. */
 const HOOKS = ['useState', 'useReducer', 'useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useTransition', 'useOptimistic', 'useActionState']
 
-/** A page or a layout has a fixed name, so only a part of it can move to a .client.tsx file. */
+/** A page or a layout has a fixed name, so only a part of it can move to another file. */
 const FIXED = /^app\/views\//
 
 /** React ignores this code on the server without a message, and the person sees a page that does not react. */
@@ -40,10 +41,11 @@ export async function refuseBrowserCode({ root, entry, original, metafile, islan
 
   const found = await Promise.all(
     files.map(async path => {
-      const names = browserCode(await Bun.file(path).text(), isStatic)
+      const source = await Bun.file(path).text()
+      const names = browserCode(source, isStatic)
       const file = relative(folder, path)
 
-      return names.length ? `  ${file}: ${names.join(', ')}\n    ${adviceFor(file)}` : ''
+      return names.length ? `  ${file}: ${names.join(', ')}\n    ${adviceFor(file, hasUseClient(source))}` : ''
     }),
   )
 
@@ -61,13 +63,17 @@ function realOf(path: string): string {
   }
 }
 
-function adviceFor(file: string) {
+function adviceFor(file: string, isMarked: boolean) {
   if (FIXED.test(file)) {
-    const move = 'Move this part to its own file, for example app/components/name.client.tsx, and use it in the page.'
+    const move = 'Move this part to its own file, for example app/components/name.tsx, with \'use client\' at the top, and use it in the page.'
 
     // A layout is always on the server.
     return basename(file).startsWith('_') ? move : `${move}\n    Or make all the page live, if it has no "load": change its name to ${file.replace(/(\.server)?\.tsx$/, '.web.tsx')}.`
   }
+
+  if (isMarked) return "It has 'use client', but a live file must export only a default component. Put the other exports in a different file."
+
+  if (file.endsWith('.tsx') && !SERVER.test(file)) return "Write 'use client' at the top of the file."
 
   return `Change the name of the file to ${file.replace(/(\.server)?\.[jt]sx$/, '.client.tsx')}, and change the imports.`
 }

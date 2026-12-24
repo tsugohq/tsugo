@@ -5,10 +5,11 @@ import type { BuildArtifact, BuildConfig, BuildOutput, BunPlugin } from 'bun'
 
 import { refuseBrowserCode } from '@tsugo/core/build/boundary'
 import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
+import { explainName, explainStart } from '@tsugo/core/build/missing'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
-import { ISLAND, SERVER } from '@tsugo/core/manifest/suffix'
+import { hasUseClient, ISLAND, SERVER } from '@tsugo/core/manifest/suffix'
 import type { Plugin } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { NO_CALL } from '@tsugo/core/runtime/http'
@@ -61,8 +62,15 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   const css = server.filter(output => output.path.endsWith('.css')).map(addressOf)
   const entry = server.find(output => output.kind === 'entry-point')!
 
+  // React and the core stay outside the bundle, so a wrong name in them appears only now.
+  const { modules } = await import(entry.path).catch(async error => {
+    const text = await explainStart(root, String(error?.message), metafile!)
+
+    throw text ? new TsugoError(`The app does not compile:\n  ${text}`) : error
+  })
+
   return {
-    modules: (await import(entry.path)).modules,
+    modules,
     entry: entry.path,
     assets: { css, islands: client.scripts },
     files,
@@ -146,10 +154,9 @@ async function buildClient(root: string, work: string, plugins: Plugin[], island
   return { outputs, scripts }
 }
 
-/** On the server, the default component of a .client.tsx or .web.tsx file, or of a page with 'use client', becomes an island. */
+/** On the server, the default component of a .client.tsx or .web.tsx file, or of a file with 'use client', becomes an island. */
 function islandPlugin(root: string, islands: Map<string, Island>, pages: string[]): BunPlugin {
   const transpiler = new Bun.Transpiler({ loader: 'tsx' })
-  const names = pages.map(file => `/${file.replace(/[^\w/]/g, '\\$&')}$`)
 
   return {
     name: 'tsugo-islands',
@@ -162,10 +169,22 @@ function islandPlugin(root: string, islands: Map<string, Island>, pages: string[
         contents: await Bun.file(path.slice(0, -ORIGINAL.length)).text(),
       }))
 
-      builder.onLoad({ filter: new RegExp([ISLAND.source, ...names].join('|')) }, async ({ path }) => {
+      builder.onLoad({ filter: /\.tsx$/ }, async ({ path }) => {
         const file = relative(root, path)
+        const isNamed = ISLAND.test(path) || pages.includes(file)
+
+        // In app/views, the list of pages decides: a layout is always on the server.
+        if (!isNamed && (/^(\.\.|app\/views)\//.test(file) || path.includes('/node_modules/'))) return undefined
+
         const source = await Bun.file(path).text()
+
+        if (!isNamed && !hasUseClient(source)) return undefined
+
         const { exports } = transpiler.scan(source)
+
+        // An island can import this file with all its exports. On the server it is then a normal file.
+        if (!isNamed && (exports.length !== 1 || exports[0] !== 'default')) return undefined
+
         const other = exports.find(name => name !== 'default')
 
         if (other && pages.includes(file)) {
@@ -248,13 +267,14 @@ async function run(root: string, config: BuildConfig): Promise<BuildOutput> {
   if (result.success) return result
 
   const lines = result.logs.map(({ message, position }) => {
+    const file = position?.file.replace(ORIGINAL, '')
     // An error of a plugin has no position, and its message already names the file.
-    const place = position?.line ? `${relative(root, position.file)}:${position.line}:${position.column}: ` : ''
+    const place = position?.line ? `${relative(root, file!)}:${position.line}:${position.column}: ` : ''
 
-    return `  ${place}${message}`
+    return `  ${place}${explainName(root, message, file)}`
   })
 
-  const help = lines.some(line => line.includes('@tsugo/core/call')) ? `\n\n${NO_CALL}` : ''
+  const help = result.logs.some(({ message }) => message.includes('@tsugo/core/call')) ? `\n\n${NO_CALL}` : ''
 
   throw new TsugoError(`The app does not compile:\n${lines.join('\n')}${help}`)
 }

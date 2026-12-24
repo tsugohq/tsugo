@@ -2,6 +2,16 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.7.1 (2026-12-23)
+
+### Added
+
+- `'use client'` at the top of a component makes it live, with any file name: `app/components/counter.tsx`. Outside `app/views`, the suffixes `.client.tsx` and `.web.tsx` are now optional.
+
+### Changed
+
+- A wrong name gives a clear message, with the nearest correct name: `there is no file "@/components/counter". Did you mean "@/components/counter.web"?`. It is for files, packages, exports, the actions in `config/routes.ts`, and the addresses in `http`.
+
 ## 0.7.0 (2026-12-23)
 
 ### Breaking changes

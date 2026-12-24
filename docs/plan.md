@@ -102,8 +102,10 @@ export default defineConfig({
   can start with `_`.
 - The first layout renders `<html>`. A page renders its own `<title>` and `<meta>`, and React moves
   them to the `<head>`.
-- The server renders the HTML. Only `*.client.tsx` files send JavaScript to the browser.
+- The server renders the HTML. Only live files send JavaScript to the browser: `*.client.tsx`,
+  `*.web.tsx`, or a file with `'use client'` at the top.
 - The props of an island are plain data. Islands do not share a React context.
+- Outside `app/views` no suffix is necessary: `'use client'` is sufficient.
 - The end of the name is only for `.tsx`. In `app/views`, `.web.tsx` is a page that is all live, and
   `.client.tsx` is a component. `'use client'` in a page is the same as `.web.tsx`. `.server.tsx` is the
   same page as `.tsx`, but its code cannot go to the browser.

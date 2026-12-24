@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { AS_LIVE } from '@tsugo/core/build/types'
 import { TsugoError } from '@tsugo/core/errors'
 import { NO_CALL } from '@tsugo/core/runtime/http'
+import { closest, didYouMean } from '@tsugo/core/suggest'
 
 /** Runs TypeScript on the app and on .tsugo/check.ts. A wrong type stops the build. */
 export async function checkTypes(root: string): Promise<void> {
@@ -26,7 +27,7 @@ export async function checkTypes(root: string): Promise<void> {
 
   const lines = out.split('\n').filter(line => line && !/^\S+\.(d\.)?[cm]?tsx?$/.test(line))
 
-  if (code) throw new TsugoError(explain(lines, err, await Bun.file(join(folder, 'check.ts')).text()))
+  if (code) throw new TsugoError(explain(await explainAddresses(root, lines), err, await Bun.file(join(folder, 'check.ts')).text()))
 
   // A check that TypeScript did not read would pass without a check.
   if (!out.includes('.tsugo/check.ts')) throw new Error('TypeScript did not read .tsugo/check.ts')
@@ -45,6 +46,59 @@ async function compilerOf(root: string): Promise<string> {
   const { bin } = (await Bun.file(file).json()) as { bin: Record<string, string> }
 
   return join(dirname(file), bin.tsc ?? bin.tsc6!)
+}
+
+/** TypeScript says that "/order" is not a URL. This says that there is no action with that address. */
+async function explainAddresses(root: string, lines: string[]): Promise<string[]> {
+  const types = await Bun.file(join(root, '.tsugo/types.d.ts')).text()
+
+  // The build writes a GET action as "/orders", and the others as "POST /orders".
+  const actions = [...types.matchAll(/^ +"((?:[A-Z]+ )?\/[^"]*)": /gm)].map(([, name]) => (name!.startsWith('/') ? `GET ${name}` : name!))
+  const result: string[] = []
+  let isExplained = false
+
+  for (const line of lines) {
+    // The lines with a space at the start belong to the error before them.
+    if (isExplained && line.startsWith(' ')) continue
+
+    const text = await addressError(root, line, actions)
+
+    isExplained = text !== undefined
+
+    result.push(text ?? line)
+  }
+
+  return result
+}
+
+async function addressError(root: string, line: string, actions: string[]): Promise<string | undefined> {
+  const [, file, row, column] = /^(.+)\((\d+),(\d+)\): error TS(?:2345|2769):/.exec(line) ?? []
+
+  if (!file) return undefined
+
+  const rows = (await Bun.file(join(root, file)).text()).split('\n').slice(Number(row) - 1)
+  const before = rows[0]!.slice(0, Number(column) - 1)
+  const [, name] = /\bhttp\.(get|post|put|patch|del)\(\s*$/.exec(before) ?? []
+  const [, path] = /^["'`](\/[^"'`]*)["'`]/.exec(rows[0]!.slice(before.length)) ?? []
+
+  if (!name || !path) return undefined
+
+  const wanted = `${name === 'del' ? 'DELETE' : name.toUpperCase()} ${path}`
+
+  if (actions.includes(wanted)) return undefined
+
+  const callOf = (action: string) => {
+    const [method, address] = action.split(' ') as [string, string]
+
+    return `http.${method === 'DELETE' ? 'del' : method.toLowerCase()}('${address}')`
+  }
+
+  const others = actions.filter(action => action.endsWith(` ${path}`))
+  const [method] = wanted.split(' ')
+  const near = closest(path, actions.filter(action => action.startsWith(`${method} `)).map(action => action.split(' ')[1]!)).map(address => `${method} ${address}`)
+  const help = path.includes('?') ? '\n    Put the part after "?" in "query".' : didYouMean((others.length ? others : near).map(callOf))
+
+  return `${file}(${row},${column}): there is no action ${wanted}${help}`
 }
 
 function explain(lines: string[], err: string, check: string): string {
@@ -69,7 +123,7 @@ function hintOf(lines: string[]): string {
 
   const [, live] = new RegExp(`^(app/views/\\S+) ${AS_LIVE}: `, 'm').exec(text) ?? []
 
-  if (live) return `\n\nA person opens a live page by its address, so nobody gives it a value. If ${live} is a component that a page imports, change its name to ${live.replace(/(\.web)?\.tsx$/, '.client.tsx')}.`
+  if (live) return `\n\nA person opens a live page by its address, so nobody gives it a value. If ${live} is a component that a page imports, move it out of app/views, for example to app/components/${basename(live)}.`
 
   const [, missing] = /^app\/actions\/\S+\.tsx?: error TS2322[^]*?Property '(\w+)' is missing/m.exec(text) ?? []
   const [, unknown] = /^app\/actions\/\S+: error TS2339: Property '(\w+)' does not exist on type 'Action[<']/m.exec(text) ?? []

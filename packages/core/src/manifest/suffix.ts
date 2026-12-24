@@ -1,4 +1,4 @@
-/** The code of these files also goes to the browser: report.client.tsx or report.web.tsx. */
+/** The code of these files also goes to the browser: report.client.tsx or report.web.tsx. Another name needs 'use client'. */
 export const ISLAND = /\.(client|web)\.tsx$/
 
 /** A component for the browser. In app/views, it is not a page. */

@@ -6,6 +6,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 import { COMPONENT, hasUseClient, LIVE, withoutServer, withoutSuffix } from '@tsugo/core/manifest/suffix'
+import { closest, didYouMean } from '@tsugo/core/suggest'
 
 export type ViewEntry = {
   path: string
@@ -125,7 +126,11 @@ function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): Action
 
     checkAddress(line.path)
 
-    if (!file) throw new TsugoError(`${ROUTES}: there is no ${ACTIONS}/${action}.ts and no ${ACTIONS}/${action}.go. The actions are: ${[...files.keys()].join(', ') || 'none'}`)
+    if (!file) {
+      const near = didYouMean(closest(action, files.keys()).map(name => `"${name}"`))
+
+      throw new TsugoError(`${ROUTES}: there is no ${ACTIONS}/${action}.ts and no ${ACTIONS}/${action}.go${near || `. The actions are: ${[...files.keys()].join(', ') || 'none'}`}`)
+    }
 
     return entryOf(action, file, line, false)
   })
@@ -249,7 +254,7 @@ function knownOf(files: string[]): Map<string, string> {
     const other = known.get(name)
 
     if (other) {
-      const help = [other, file].some(name => LIVE.test(name)) ? '\n\nA .web.tsx file is a page. A component that a page imports has the name .client.tsx.' : ''
+      const help = [other, file].some(name => LIVE.test(name)) ? '\n\nA .web.tsx file is a page. Put a component that a page imports outside app/views, for example in app/components.' : ''
 
       throw new TsugoError(`Two files are the same view. Keep one of them:\n  ${VIEWS}/${other}\n  ${VIEWS}/${file}${help}`)
     }

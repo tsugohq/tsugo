@@ -50,7 +50,7 @@ const SECRET = 'export const secret = "very-secret"\nexport default () => <b>{se
 
 const refused: Array<[title: string, files: Files, message: string]> = [
   ['two files are the same page', { 'app/views/index.tsx': page('a'), 'app/views/index.server.tsx': page('b') }, 'Two files are the same view. Keep one of them:\n  app/views/index.server.tsx\n  app/views/index.tsx'],
-  ['a page and a live page are the same', { 'app/views/a.tsx': page('a'), 'app/views/a.web.tsx': COUNTER }, 'has the name .client.tsx'],
+  ['a page and a live page are the same', { 'app/views/a.tsx': page('a'), 'app/views/a.web.tsx': COUNTER }, 'for example in app/components'],
   ['a layout is live', { 'app/views/index.tsx': page('a'), 'app/views/_layout.web.tsx': COUNTER }, 'only _layout.tsx'],
   ['a live page has a load', { 'app/views/index.web.tsx': `${COUNTER}\nexport const load = () => ({})` }, 'app/views/index.web.tsx is a live page, and its code goes to the browser. So it cannot export "load"'],
   ['a page with "use client" has a load', { 'app/views/index.tsx': `'use client'\n${COUNTER}\nexport const load = () => ({})` }, 'app/views/index.tsx is a live page'],
