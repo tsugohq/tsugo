@@ -5,6 +5,7 @@ import { areaOf, comparePaths, fillPath, paramsOf, shapeOf } from '@tsugo/core/m
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import { withEtag } from '@tsugo/core/runtime/etag'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
@@ -38,6 +39,9 @@ export type AppParts = {
 export type App = { fetch: (request: Request) => Promise<Response> }
 
 type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session }) => Promise<Response>
+
+/** A proxy or a deploy asks here if the server works. The deps started before the port opened. */
+export const HEALTH = '/up'
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
@@ -90,15 +94,17 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
   const missing = (request: Request) => answer(request, {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
 
-  const page = (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
+  const page = async (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
     Object.assign(ctx, { content, page: route.page ?? null, errors: ctx.session.takeErrors() })
 
-    return runHooks(route.hooks, ctx, async () => {
+    const response = await runHooks(route.hooks, ctx, async () => {
       const response = await render(route, ctx, { assets, status })
 
       // `load` stopped with notFound(): show the page of the app, with the session of this request.
       return response.status === 404 && status !== 404 ? render(notFound, ctx, { assets, status: 404 }) : response
     })
+
+    return withEtag(response)
   }
 
   const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
@@ -127,6 +133,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     ...actions.map(route => ({ path: route.path, method: route.method, formats: route.formats, action: route, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
     ...redirects.map(({ path, to, status, formats }) => ({ path, method: 'GET', formats, run: (request: Request, params: Record<string, string>) => moved(fillPath(to, params), status, request) })),
   ]
+
+  // A static site has no server. An app can have its own page or action with this address.
+  if (sessions && !items.some(({ path }) => path === HEALTH)) items.push({ path: HEALTH, method: 'GET', run: () => new Response('ok') })
 
   const apps = Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area)]))
 

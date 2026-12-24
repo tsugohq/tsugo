@@ -7,6 +7,7 @@ import type { Dep } from '@tsugo/core/runtime/deps'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
 import type { Http } from '@tsugo/core/runtime/http'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { SeoExport } from '@tsugo/core/runtime/seo'
 import type { Session } from '@tsugo/core/runtime/session'
 
 /** What all the functions of the server receive. The deps of the app are here too, by name. */
@@ -84,6 +85,7 @@ export type LayoutModule = {
 export type ViewModule = {
   default: ComponentType
   load?: Loader
+  seo?: SeoExport
   paths?: () => Paths | Promise<Paths>
 }
 

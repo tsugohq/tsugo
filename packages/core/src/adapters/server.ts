@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path'
 
+import { compress, sendFile } from '@tsugo/core/adapters/compress'
 import { findFile } from '@tsugo/core/adapters/files'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { createBridge } from '@tsugo/core/bridge/process'
@@ -7,10 +8,11 @@ import type { GoRoute } from '@tsugo/core/bridge/types'
 import { type LoadedConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
-import { createApp } from '@tsugo/core/runtime/app'
+import { createApp, HEALTH } from '@tsugo/core/runtime/app'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { connect, type Modules } from '@tsugo/core/runtime/connect'
 import { startDeps } from '@tsugo/core/runtime/deps'
+import { isKnown } from '@tsugo/core/runtime/etag'
 import { createSessions } from '@tsugo/core/runtime/session'
 
 /** All that the executable contains. */
@@ -66,10 +68,16 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     if (file) {
       const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
 
-      return new Response(file, { headers: { ...SAFE_HEADERS, 'cache-control': cache } })
+      const headers = { ...SAFE_HEADERS, 'cache-control': cache, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
+
+      return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : sendFile(file, request, headers)
     }
 
-    return withHeaders(await app.fetch(request))
+    const response = withHeaders(await app.fetch(request))
+
+    if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) return new Response(null, { status: 304, headers: response.headers })
+
+    return compress(request, response)
   }
 
   const close = async () => {
@@ -96,6 +104,8 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 
       // The events of an SSE can come hours apart.
       if (response.headers.get('content-type')?.startsWith('text/event-stream')) server.timeout(request, 0)
+
+      if (new URL(request.url).pathname === HEALTH && response.ok) return response
 
       // Only the path: the rest of an address can have a token.
       console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)

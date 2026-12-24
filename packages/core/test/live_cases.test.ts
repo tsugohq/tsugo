@@ -86,7 +86,7 @@ test('a live page on the server has its parameters, its query, its hooks and its
 
   const order = await (await get('https://example.com/orders/42?tab=open')).text()
 
-  expect(order).toContain('<title>Order 42</title></head>')
+  expect(order).toMatch(/<title>Order 42<\/title>.*<\/head>/)
   expect(order).toContain('data-params="{&quot;id&quot;:&quot;42&quot;}"')
   expect(order).toMatch(/42<!-- --> <!-- -->open/)
 

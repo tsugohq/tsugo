@@ -4,6 +4,15 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ## Not released
 
+### Added
+
+- **Tags for search engines and shared links.** From the `<title>` and the description of a page, tsugo makes the canonical address and the OpenGraph and Twitter tags. A tag that you write stays. `seo: false` in the config turns them off.
+- `export const seo` in a page gives its own values: `title`, `description`, `image`, `type`, `canonical` and `index`. It can be a function that receives the data of `load`. With `index: false`, the page is not in the sitemap.
+- `public/share.png` is the image of all the shared links. A page can have another one, also with `image:` in a content file.
+- `GET /up` answers `ok` when the server works, for a proxy or a deploy. An app can have its own `/up`.
+- The server compresses pages, JSON and text files. The build makes a Brotli and a gzip copy of the files, and each part of a stream goes at once.
+- Pages and files have an ETag, so a browser does not download the same content again.
+
 ### Fixed
 
 - `tsugo build` and `tsugo start` now read `.env.production` and `.env.production.local`. Before, they read the files of development, so a value of your computer could go into the production site. `tsugo dev` reads `.env.development` and `.env.development.local`. Each command also reads `.env` and `.env.local`, and a value of the shell wins over all the files.

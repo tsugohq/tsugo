@@ -18,6 +18,8 @@ export function contentView({ default: Text }: ContentModule, page: ContentPage,
   const needsHeading = hasTitle && !page.sections.some(({ depth }) => depth === 1)
 
   return {
+    seo: typeof page.data.image === 'string' ? { image: page.data.image } : undefined,
+
     default: function Content() {
       return (
         <>

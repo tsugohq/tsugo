@@ -9,6 +9,7 @@ import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { createApp } from '@tsugo/core/runtime/app'
+import { hidesFromSearch } from '@tsugo/core/runtime/seo'
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
 
@@ -34,6 +35,7 @@ export async function writeStatic(project: Project, settings: Record<string, str
   const files = new OutputFiles(temporary)
   const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
   const pages: string[] = []
+  const listed: string[] = []
   const redirects: string[] = []
 
   for (const { name, content } of project.files) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
@@ -46,9 +48,13 @@ export async function writeStatic(project: Project, settings: Record<string, str
       if (location) {
         redirects.push(`${path} ${location} ${response.status}`)
       } else if (response.status === 200) {
-        await files.page(path, await response.text())
+        const html = await response.text()
+
+        await files.page(path, html)
 
         pages.push(path)
+
+        if (!hidesFromSearch(html)) listed.push(path)
       } else {
         throw new TsugoError(`${entry.file}: the page ${path} answered ${response.status}`)
       }
@@ -69,7 +75,7 @@ export async function writeStatic(project: Project, settings: Record<string, str
 
   await files.writeDefault('_headers', HEADERS)
   await files.writeDefault('robots.txt', robots(config.url))
-  await files.writeDefault('sitemap.xml', sitemap(config.url, pages))
+  await files.writeDefault('sitemap.xml', sitemap(config.url, listed))
 
   for (const [name, text] of Object.entries(extras)) await files.writeDefault(name, text)
 

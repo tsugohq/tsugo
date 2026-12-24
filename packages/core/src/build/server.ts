@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { compressFiles } from '@tsugo/core/adapters/compress'
 import { OutputFiles } from '@tsugo/core/adapters/output'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { checkTypes } from '@tsugo/core/build/check'
@@ -27,7 +28,7 @@ export async function writeServer(project: Project, target?: string) {
   const output = new OutputFiles(folder)
 
   // A page with a "before" hook is not for a search engine, and a sitemap has only one host.
-  const open = routes.views.filter(({ path, hooks }) => !path.includes(':') && !areaOf(path, manifest.subdomains) && !hooks.before.length).map(({ path }) => path)
+  const open = routes.views.filter(({ path, hooks, view }) => !(typeof view.seo === 'object' && view.seo.index === false) && !path.includes(':') && !areaOf(path, manifest.subdomains) && !hooks.before.length).map(({ path }) => path)
 
   for (const { name, content } of files) await output.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
@@ -35,6 +36,8 @@ export async function writeServer(project: Project, target?: string) {
 
   await output.writeDefault('robots.txt', robots(config.url))
   await output.writeDefault('sitemap.xml', sitemap(config.url, open))
+
+  compressFiles(folder)
 
   const main = join(root, '.tsugo/bundle/main.ts')
   const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes })

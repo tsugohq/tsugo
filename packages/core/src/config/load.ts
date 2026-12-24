@@ -24,6 +24,7 @@ const schema = z.strictObject({
   lang: z.string().min(2).default('en'),
   settings: z.record(z.string(), z.union([z.string(), z.strictObject({ env: z.string().min(1) })])).default({}),
   pwa: z.union([z.literal(false), pwa]).optional(),
+  seo: z.boolean().default(true),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 

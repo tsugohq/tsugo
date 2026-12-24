@@ -5,11 +5,12 @@ import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
 import { type Collected, CollectedContext } from '@tsugo/core/runtime/collect'
 import { toHtml } from '@tsugo/core/runtime/html'
 import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
+import { type Seo, withSeo } from '@tsugo/core/runtime/seo'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
 
 type Options = { assets: Assets; status?: number }
 
-type Ctx = { request: Request; params: Record<string, string> }
+type Ctx = { request: Request; params: Record<string, string>; url?: string }
 
 /** Loads the data of the layouts and of the page in parallel, then renders the HTML. */
 export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ctx, options: Options): Promise<Response> {
@@ -45,7 +46,14 @@ export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ct
   if (!/^(<!doctype html>)?<html[\s>]/i.test(html)) throw new Error('The first layout must render <html>')
 
   // A function, because "$" in the text of a title has a meaning in replace().
-  return new Response(html.replace('</head>', end => [...collected.head].join('') + end), {
+  const complete = html.replace('</head>', end => [...collected.head].join('') + end)
+
+  // An error page and the offline page are not for a search engine or a link.
+  const isPublic = status === 200 && !pathname.startsWith('/_tsugo/')
+  const seo = typeof route.view.seo === 'function' ? (route.view.seo as (data: object) => Seo | false)(props(data.at(-1))) : route.view.seo
+  const text = assets.seo && isPublic ? withSeo(complete, seo, assets.seo, { origin: ctx.url ?? new URL(ctx.request.url).origin, path: pathname }) : complete
+
+  return new Response(text, {
     status,
     headers: { 'content-type': 'text/html; charset=utf-8' },
   })

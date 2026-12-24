@@ -40,6 +40,9 @@ export type Config = {
   /** An app with public/icon.png is a PWA. Use false to stop that. */
   pwa?: PwaConfig | false
 
+  /** tsugo makes the tags for search engines and shared links. With false, only a page that exports "seo" has them. */
+  seo?: boolean
+
   plugins?: Plugin[]
 }
 

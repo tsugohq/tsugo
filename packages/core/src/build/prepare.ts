@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { type Bridge, createBridge } from '@tsugo/core/bridge/process'
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
 import { buildGo, type GoBuild } from '@tsugo/core/build/go'
+import { findShare } from '@tsugo/core/build/share'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
 import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
@@ -51,7 +52,8 @@ export async function prepare(root: string, isDev = false): Promise<Project> {
   await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, go?.routes))
   await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, go?.routes))
 
-  const assets = { ...bundled.assets, pwa: pwa.head }
+  const seo = { name: config.name, isAutomatic: config.seo, share: await findShare(root) }
+  const assets = { ...bundled.assets, pwa: pwa.head, seo }
   const files = [...bundled.files, ...pwa.files]
 
   return { root, config, manifest, routes, assets, files, entry, extras, go }

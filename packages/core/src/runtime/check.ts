@@ -1,6 +1,7 @@
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
-import type { Context, Load } from '@tsugo/core/runtime/types'
+import type { Seo } from '@tsugo/core/runtime/seo'
+import type { Context, Load, Loader, Page } from '@tsugo/core/runtime/types'
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 
@@ -54,6 +55,11 @@ export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & V
 
 /** Go receives JSON, so a Date is text. It can use the values of the hooks, and these of the context. */
 export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url' | 'fullUrl'> & { params: Params }>) => unknown
+
+export type SeoOf<M> = Property<M, 'seo'>
+
+/** The values of a page about itself. A function receives the data of its `load`. */
+export type SeoCheck<M> = undefined | false | Seo | ((data: Page<LoadOf<M> extends infer L extends Loader ? L : () => object>) => Seo | false)
 
 /** A person opens a live page by its address, so nobody gives it a value. */
 export type LiveCheck = (props: object) => unknown

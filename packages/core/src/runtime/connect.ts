@@ -13,6 +13,7 @@ import { defaultLayout } from '@tsugo/core/runtime/document'
 import { type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
+import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
 import type { ActionRoute, LayoutModule, Load, Routes, ViewModule } from '@tsugo/core/runtime/types'
 
 export type Modules = Record<string, object>
@@ -99,10 +100,11 @@ function pluginLayouts(modules: Modules, plugins: PluginParts[], entry: ViewEntr
 }
 
 function viewOf(modules: Modules, file: string): ViewModule {
-  const module = read(modules, file, ['default', 'load', 'paths', ...HOOKS])
+  const module = read(modules, file, ['default', 'load', 'paths', 'seo', ...HOOKS])
 
   requireDefault(module, file)
   checkHooks(module, file)
+  checkSeo(module.seo, file)
 
   return module as ViewModule
 }
@@ -173,6 +175,17 @@ function read(modules: Modules, file: string, allowed: string[]): Record<string,
 
 function requireDefault(module: Record<string, unknown>, file: string) {
   if (typeof module.default !== 'function') throw new TsugoError(`${file} must have a default function`)
+}
+
+/** The data of `load` can change what a function returns, so the page checks that later. */
+function checkSeo(seo: unknown, file: string) {
+  if (seo === undefined || seo === false || typeof seo === 'function') return
+
+  if (typeof seo !== 'object' || seo === null) throw new TsugoError(`${file}: "seo" must be an object, a function, or false`)
+
+  const unknown = unknownSeo(seo)
+
+  if (unknown) throw new TsugoError(`${file}: "seo" has no value "${unknown}". It can have: ${SEO_NAMES.join(', ')}`)
 }
 
 function checkHooks(module: Record<string, unknown>, file: string) {

@@ -54,7 +54,10 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
       continue
     }
 
-    if (!content) add(file, `LoadCheck<${listOf([...hooks, file])}> = null! as LoadOf<${typeOf(file)}>`)
+    if (content) continue
+
+    add(file, `LoadCheck<${listOf([...hooks, file])}> = null! as LoadOf<${typeOf(file)}>`)
+    add(file, `SeoCheck<${typeOf(file)}> = null! as SeoOf<${typeOf(file)}>`)
   }
 
   for (const file of new Set([...manifest.views.flatMap(({ layouts }) => layouts), ...(manifest.notFound?.layouts ?? []), ...(manifest.offline?.layouts ?? [])])) {
@@ -82,7 +85,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LiveCheck, LoadCheck, LoadOf, RunOf } from '@tsugo/core/runtime/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LiveCheck, LoadCheck, LoadOf, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }
