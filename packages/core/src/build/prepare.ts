@@ -26,12 +26,12 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
   extras: Record<string, string>
 }
 
-/** Does all the work that "build" and "dev" share. */
-export async function prepare(root: string, isDev = false): Promise<Project> {
+/** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
+export async function prepare(root: string, isDev = false, folder?: string): Promise<Project> {
   const config = await loadConfig(root)
   const manifest = scan(root, config.output, await loadRoutes(root, config.output))
 
-  const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev), buildGo(root, manifest, isDev)])
+  const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev, folder), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
   const pwa = await buildPwa(root, config, bundled)
 

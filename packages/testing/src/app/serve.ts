@@ -1,0 +1,94 @@
+import { join } from 'node:path'
+
+import { isListed } from '@tsugo/core/adapters/dev'
+import { findFile } from '@tsugo/core/adapters/files'
+import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
+import { prepare } from '@tsugo/core/build/prepare'
+import { readSettings } from '@tsugo/core/config/load'
+import { TsugoError } from '@tsugo/core/errors'
+import { createApp } from '@tsugo/core/runtime/app'
+import { startDeps } from '@tsugo/core/runtime/deps'
+import { createSessions } from '@tsugo/core/runtime/session'
+
+export type Served = {
+  /** Where the server listens. */
+  address: string
+
+  /** The public address of the app, from the config. */
+  site: string
+  close: () => Promise<void>
+}
+
+/** Starts the app of a folder on a free port, with its deps and its Go actions. */
+export async function serve(root: string, env: Record<string, string | undefined>): Promise<Served> {
+  const project = await prepare(root, false, 'test')
+  const { config, routes, assets, files, extras, go } = project
+  const isServer = config.output === 'server'
+  const settings = settingsOf(config, env)
+
+  // As in dev, the app needs no SESSION_SECRET.
+  const sessions = isServer ? await createSessions(crypto.randomUUID() + crypto.randomUUID(), config.url.startsWith('https:')) : undefined
+
+  const { values, stop } = await startDeps(routes.deps, settings)
+
+  const closeApp = async () => {
+    await go?.bridge.close()
+    await stop()
+  }
+
+  // A Go program that does not start must not leave the deps open.
+  await go?.bridge.start().catch(async error => {
+    await closeApp()
+
+    throw error
+  })
+
+  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
+
+  async function fetch(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url)
+    const made = files.find(({ name }) => PUBLIC_PATH + name === pathname)
+
+    if (made) return new Response(made.content)
+
+    const isRead = request.method === 'GET' || request.method === 'HEAD'
+    const file = isRead ? await findFile(join(root, 'public'), pathname) : null
+
+    if (file) return new Response(file)
+
+    const extra = extras[pathname.slice(1)]
+
+    if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
+
+    // A static site has only the pages that paths() lists.
+    if (!isServer && !(await isListed(project, pathname))) return app.fetch(new Request(new URL('/_tsugo/404', request.url)))
+
+    return app.fetch(request)
+  }
+
+  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, fetch })
+
+  const close = async () => {
+    await server.stop(true)
+    await closeApp()
+  }
+
+  return { address: server.url.origin, site: config.url, close }
+}
+
+function settingsOf(...[config, env]: Parameters<typeof readSettings>) {
+  try {
+    return readSettings(config, env)
+  } catch (error) {
+    if (error instanceof TsugoError) error.message += '\nFor the tests, write them in .env.test.'
+
+    throw error
+  }
+}
+
+/** The test shows the status, and the terminal shows the reason. */
+function answerError(error: unknown, request: Request): Response {
+  console.error(`${request.method} ${new URL(request.url).pathname}`, error)
+
+  return Response.json({ ok: false, errors: {} }, { status: 500 })
+}

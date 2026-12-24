@@ -6,6 +6,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
+- **`@tsugo/testing`, a package for the tests of an app.** It brings Vitest, Testing Library and a browser for the components, so an app installs only this package. `await tsugo()` gives the real app: `app.get('/orders')` opens a page, and `app.http.post('/orders')` runs an action in TypeScript or Go. The values for the tests are in `.env.test`.
 - **Tags for search engines and shared links.** From the `<title>` and the description of a page, tsugo makes the canonical address and the OpenGraph and Twitter tags. A tag that you write stays. `seo: false` in the config turns them off.
 - `export const seo` in a page gives its own values: `title`, `description`, `image`, `type`, `canonical` and `index`. It can be a function that receives the data of `load`. With `index: false`, the page is not in the sitemap.
 - `public/share.png` is the image of all the shared links. A page can have another one, also with `image:` in a content file.

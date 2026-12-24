@@ -10,6 +10,9 @@ const MINIMUM = 90
 // Milliseconds for a test or a hook. The 5 seconds of Bun are too few for a build on a slow computer.
 const LIMIT = 60_000
 
+// In "bun test", the name "vitest" is another one for "bun:test". A real Vitest runs these files, in packages/testing/test/vitest.test.ts.
+const ONLY_IN_VITEST = ['src/vitest.ts', 'src/react.ts', 'src/vitest/setup.ts', 'src/vitest/browser.ts']
+
 const root = join(import.meta.dir, '..')
 
 type Count = { file: string; lines: number; linesHit: number; functions: number; functionsHit: number }
@@ -32,7 +35,7 @@ async function measure(folder: string): Promise<boolean> {
 
   const lines = percent(counts, 'linesHit', 'lines')
   const functions = percent(counts, 'functionsHit', 'functions')
-  const missing = filesOf(folder).filter(name => !counts.some(count => count.file === name))
+  const missing = filesOf(folder).filter(name => !counts.some(count => count.file === name) && !(folder.endsWith('/testing') && ONLY_IN_VITEST.includes(name)))
   const isOk = code === 0 && lines >= MINIMUM && functions >= MINIMUM && !missing.length
 
   console.log(`${isOk ? '✓' : '✗'} ${relative(root, folder)}: ${lines.toFixed(1)}% of lines, ${functions.toFixed(1)}% of functions`)

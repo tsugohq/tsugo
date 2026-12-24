@@ -35,6 +35,10 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | `@tsugo/tailwind` | Tailwind CSS 4 |
 | `@tsugo/postcss` | Your own PostCSS plugins |
 
+## Tests
+
+`@tsugo/testing` brings Vitest and Testing Library, and starts the real app for the tests: [how to use it](packages/testing/README.md).
+
 ## Work on this repository
 
 You need Bun 1.4.5, Go 1.27, Node 24 and pnpm.

@@ -237,7 +237,8 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
   return result
 }
 
-async function isListed({ manifest, routes }: Project, pathname: string): Promise<boolean> {
+/** A static build makes only these pages. */
+export async function isListed({ manifest, routes }: Project, pathname: string): Promise<boolean> {
   if (pathname === OFFLINE) return true
 
   const name = safeDecode(pathname)
