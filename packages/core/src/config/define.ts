@@ -21,6 +21,23 @@ export type PwaConfig = {
   statusBar?: 'default' | 'black' | 'black-translucent'
 }
 
+type Sources = string | Secret | Array<string | Secret>
+
+/** Addresses, next to those of the site itself. A text can have more than one, with a comma between them. */
+export type CspConfig = {
+  scripts?: Sources
+  styles?: Sources
+  images?: Sources
+  fonts?: Sources
+
+  /** Where the page can send a request: http.get('https://...'), fetch and WebSocket. */
+  connect?: Sources
+
+  /** Other sites in an <iframe>. */
+  frames?: Sources
+  media?: Sources
+}
+
 export type Config = {
   /** Name of the site or app. */
   name: string
@@ -42,6 +59,9 @@ export type Config = {
 
   /** tsugo makes the tags for search engines and shared links. With false, only a page that exports "seo" has them. */
   seo?: boolean
+
+  /** A browser runs and loads only what comes from the site itself, and from these addresses. The default is false. */
+  csp?: boolean | CspConfig
 
   plugins?: Plugin[]
 }

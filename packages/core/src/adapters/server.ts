@@ -11,6 +11,7 @@ import type { Manifest } from '@tsugo/core/manifest/scan'
 import { createApp, HEALTH } from '@tsugo/core/runtime/app'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { connect, type Modules } from '@tsugo/core/runtime/connect'
+import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { isKnown } from '@tsugo/core/runtime/etag'
 import { createSessions } from '@tsugo/core/runtime/session'
@@ -43,6 +44,7 @@ type Environment = Record<string, string | undefined>
 /** Makes the function of the server, without a port, so that a test can use it. "folder" has public/ and the Go program. */
 export async function createServer({ modules, manifest, config, assets, go }: ServerInput, folder: string, env: Environment) {
   const settings = readSettings(config, env)
+  const policy = policyOf(config, env)
 
   if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
 
@@ -68,12 +70,12 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     if (file) {
       const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
 
-      const headers = { ...SAFE_HEADERS, 'cache-control': cache, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
+      const headers = { ...SAFE_HEADERS, ...(policy && needsPolicy(file.type) ? { [CSP_HEADER]: policy } : {}), 'cache-control': cache, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
 
       return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : sendFile(file, request, headers)
     }
 
-    const response = withHeaders(await app.fetch(request))
+    const response = withHeaders(await app.fetch(request), policy)
 
     if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) return new Response(null, { status: 304, headers: response.headers })
 
@@ -151,12 +153,14 @@ function answerError(error: unknown, request: Request): Response {
   return Response.json({ ok: false, errors: {} }, { status: 500 })
 }
 
-function withHeaders(response: Response): Response {
+function withHeaders(response: Response, policy?: string): Response {
   const result = new Response(response.body, response)
 
   for (const [name, value] of Object.entries(SAFE_HEADERS)) {
     if (!result.headers.has(name)) result.headers.set(name, value)
   }
+
+  addPolicy(result.headers, policy)
 
   if (!result.headers.has('cache-control')) result.headers.set('cache-control', 'private, no-cache')
 

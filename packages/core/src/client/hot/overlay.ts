@@ -11,13 +11,16 @@ export function showError(text: string) {
 
   const element = document.createElement(NAME)
   const root = element.attachShadow({ mode: 'open' })
-  const style = document.createElement('style')
+  const style = new CSSStyleSheet()
   const message = document.createElement('pre')
 
-  style.textContent = STYLE
+  // A <style> would need a permission in the "csp" of the app.
+  style.replaceSync(STYLE)
+  root.adoptedStyleSheets = [style]
+
   message.textContent = text
 
-  root.append(style, message)
+  root.append(message)
   document.documentElement.append(element)
 }
 

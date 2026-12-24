@@ -99,6 +99,7 @@ function configOf(name: string, { server, tailwind, docs }: Options): string {
     `  name: '${name}',`,
     server ? `  url: process.env.APP_URL ?? 'http://localhost:3000',` : `  url: 'https://example.com',`,
     `  output: '${server ? 'server' : 'static'}',`,
+    '  csp: true,',
     plugins.length > 0 && `  plugins: [${plugins.join(', ')}],`,
     '})',
     '',

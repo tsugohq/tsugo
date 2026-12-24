@@ -12,6 +12,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 import { devWorker } from '@tsugo/core/pwa/worker'
 import { type App, createApp } from '@tsugo/core/runtime/app'
+import { addPolicy, CSP_HEADER, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
@@ -20,7 +21,7 @@ const FOLDERS = ['app', 'config', 'content', 'public']
 const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', 'go.mod', 'go.sum', ...FOLDERS])
 const LOCAL = /^(localhost|.+\.localhost|127\.0\.0\.1|\[::1\])$/
 
-type State = { project: Project; app: App; stop: () => Promise<void> } | { error: unknown }
+type State = { project: Project; app: App; policy?: string; stop: () => Promise<void> } | { error: unknown }
 
 export type DevEvent = { file?: string; ms: number; error?: unknown; hint?: string }
 
@@ -162,6 +163,7 @@ async function load(root: string, onHint: (text: string) => void): Promise<State
 
     const { config, routes, assets, go } = project
     const settings = readSettings(config, process.env)
+    const policy = policyOf(config, process.env)
     const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
@@ -179,7 +181,7 @@ async function load(root: string, onHint: (text: string) => void): Promise<State
       throw error
     })
 
-    return { project, app, stop: close }
+    return { project, app, policy, stop: close }
   } catch (error) {
     return { error }
   }
@@ -202,7 +204,7 @@ async function devSecret(root: string): Promise<string> {
   return secret
 }
 
-async function answer({ project, app }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
+async function answer({ project, app, policy }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
   if (pathname.startsWith(PUBLIC_PATH)) {
     const file = project.files.find(({ name }) => PUBLIC_PATH + name === pathname)
 
@@ -212,7 +214,13 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
   const isRead = request.method === 'GET' || request.method === 'HEAD'
   const file = isRead ? await findFile(join(project.root, 'public'), pathname) : null
 
-  if (file) return new Response(file, { headers: { 'cache-control': 'no-cache' } })
+  if (file) {
+    const headers = new Headers({ 'content-type': file.type, 'cache-control': 'no-cache' })
+
+    addPolicy(headers, policy)
+
+    return new Response(file, { headers })
+  }
 
   const extra = project.extras[pathname.slice(1)]
 
@@ -231,6 +239,10 @@ async function answer({ project, app }: Exclude<State, { error: unknown }>, requ
 
   // The copy keeps the other headers, such as the cookie of the session.
   const result = html(await response.text(), response.status)
+
+  const own = response.headers.get(CSP_HEADER)
+
+  addPolicy(result.headers, own ?? policy)
 
   for (const cookie of response.headers.getSetCookie()) result.headers.append('set-cookie', cookie)
 

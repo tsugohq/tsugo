@@ -8,6 +8,7 @@ import { Icon, iconOf } from '@tsugo/docs/icon'
 import { type Group, makeMenu, makeTabs, pagesOf } from '@tsugo/docs/menu'
 import ModeIsland from '@tsugo/docs/mode.client'
 import type { DocsOptions, Labels } from '@tsugo/docs/options'
+import { SAVED_MODE } from '@tsugo/docs/saved_mode'
 import SearchIsland from '@tsugo/docs/search.client'
 
 export { Icon } from '@tsugo/docs/icon'
@@ -30,9 +31,6 @@ export function load({ content, page, options }: Load & { options: Options }) {
 export type DocsData = ReturnType<typeof load>
 
 type With<Name extends keyof DocsData> = Pick<DocsData, Name>
-
-// Before the first paint, so that a page does not start in the other mode.
-const SAVED_MODE = `{ const mode = localStorage.getItem('tsugo-docs-mode'); if (mode) document.documentElement.style.colorScheme = mode }`
 
 /** The box around a template. It has the colors of the theme. */
 export function Frame({ options: { theme, mode }, className, children }: With<'options'> & { className: string; children: ReactNode }) {

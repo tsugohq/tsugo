@@ -9,14 +9,18 @@ import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { createApp } from '@tsugo/core/runtime/app'
+import { policyOf } from '@tsugo/core/runtime/csp'
 import { hidesFromSearch } from '@tsugo/core/runtime/seo'
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
 
-const HEADERS = `/*
+/** Cloudflare drops a longer line, and says nothing. */
+const LONGEST_LINE = 2000
+
+const headersFile = (policy?: string) => `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-
+${policy ? `  Content-Security-Policy: ${policy}\n` : ''}
 ${PUBLIC_PATH}*
   Cache-Control: public, max-age=31536000, immutable
 `
@@ -26,6 +30,10 @@ export async function writeStatic(project: Project, settings: Record<string, str
   const { root, config, manifest, routes, assets, extras } = project
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
+
+  const policy = policyOf(config, process.env)
+
+  if (policy) await checkPolicy(root, policy)
 
   rmSync(temporary, { recursive: true, force: true })
   mkdirSync(temporary, { recursive: true })
@@ -73,7 +81,7 @@ export async function writeStatic(project: Project, settings: Record<string, str
     await files.page(OFFLINE, await offline.text())
   }
 
-  await files.writeDefault('_headers', HEADERS)
+  await files.writeDefault('_headers', headersFile(policy))
   await files.writeDefault('robots.txt', robots(config.url))
   await files.writeDefault('sitemap.xml', sitemap(config.url, listed))
 
@@ -85,6 +93,17 @@ export async function writeStatic(project: Project, settings: Record<string, str
   renameSync(temporary, out)
 
   return { out: relative(root, out), pages, redirects }
+}
+
+/** The policy must arrive at the browser, or the build stops. */
+async function checkPolicy(root: string, policy: string) {
+  if (policy.length > LONGEST_LINE) throw new TsugoError(`csp makes a line of ${policy.length} characters, and Cloudflare accepts ${LONGEST_LINE}. Use fewer addresses.`)
+
+  const own = Bun.file(join(root, 'public/_headers'))
+
+  if ((await own.exists()) && !/^\s+content-security-policy:/im.test(await own.text())) {
+    throw new TsugoError(`public/_headers is yours, so tsugo cannot add "csp" to it. Write this line below "/*":\n\n  Content-Security-Policy: ${policy}\n`)
+  }
 }
 
 function rethrow(error: unknown): never {

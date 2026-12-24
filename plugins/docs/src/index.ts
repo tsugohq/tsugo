@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Plugin } from '@tsugo/core'
 
 import { type DocsOptions, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
+import { SAVED_MODE } from '@tsugo/docs/saved_mode'
 import { makeIndex } from '@tsugo/docs/search'
 
 export type { Brand, DocsOptions, Labels, Link } from '@tsugo/docs/options'
@@ -24,6 +25,7 @@ export function docs(options: DocsOptions = {}): Plugin {
     name: 'docs',
     layouts: [{ path, file: options.layout ?? file(`templates/${template}.tsx`), options: values, ownsTitle: true }],
     components: [file('components.tsx'), ...(options.components ? [options.components] : [])],
+    scripts: [SAVED_MODE],
     files: ({ content }) => ({ [index.slice(1)]: JSON.stringify(makeIndex(content, path)) }),
   }
 }

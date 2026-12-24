@@ -137,6 +137,7 @@ test('a hidden file, the config and the name', async () => {
   expect(files['.gitignore']).toContain('.env*')
   expect(files['gitignore']).toBeUndefined()
   expect(files['tsugo.config.ts']).toContain("plugins: [tailwind(), docs({ brand: { name: 'shop' } })]")
+  expect(files['tsugo.config.ts']).toContain('csp: true')
   expect(files['app/site.css']).toStartWith("@import 'tailwindcss';")
   expect(files['app/views/index.tsx']).toContain('href="/docs"')
   expect(Object.values(files).join('')).not.toMatch(/my-app|RUN_/)

@@ -70,7 +70,7 @@ function refuseHooks(manifest: Manifest, { views }: Routes) {
 
 /** The config without functions: names of secrets, and never their values. */
 export function plainConfig({ plugins, ...config }: LoadedConfig) {
-  return { ...config, plugins: plugins.map(({ name, layouts, components }) => ({ name, layouts, components })) }
+  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts }) => ({ name, layouts, components, scripts })) }
 }
 
 /** An editor reads these files, so they change only when their text changes. */

@@ -20,6 +20,9 @@ export type Plugin = {
   /** JavaScript for the service worker, for example what it does with a push message. The app must be a PWA. */
   worker?: string
 
+  /** The text of each <script> without a file that the plugin puts in a page. With "csp", a browser runs only these. */
+  scripts?: string[]
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }

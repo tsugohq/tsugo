@@ -17,14 +17,20 @@ const pwa = z.strictObject({
   statusBar: z.enum(['default', 'black', 'black-translucent']).default('default'),
 })
 
+const source = z.union([z.string(), z.strictObject({ env: z.string().min(1) })])
+const sources = z.union([source, z.array(source)]).optional()
+
+const csp = z.strictObject({ scripts: sources, styles: sources, images: sources, fonts: sources, connect: sources, frames: sources, media: sources })
+
 const schema = z.strictObject({
   name: z.string().min(1),
   url: z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'),
   output: z.enum(['static', 'server']).default('static'),
   lang: z.string().min(2).default('en'),
-  settings: z.record(z.string(), z.union([z.string(), z.strictObject({ env: z.string().min(1) })])).default({}),
+  settings: z.record(z.string(), source).default({}),
   pwa: z.union([z.literal(false), pwa]).optional(),
   seo: z.boolean().default(true),
+  csp: z.union([z.boolean(), csp]).default(false),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 
