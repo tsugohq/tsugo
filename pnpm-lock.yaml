@@ -112,6 +112,9 @@ importers:
       '@tsugo/testing':
         specifier: workspace:*
         version: link:../testing
+      '@tsugo/turbo':
+        specifier: workspace:*
+        version: link:../../plugins/turbo
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4

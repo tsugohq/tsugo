@@ -1,4 +1,4 @@
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { Glob } from 'bun'
 
@@ -22,10 +22,15 @@ const HIDDEN = ['gitignore', 'dockerignore']
 /** All the files of a new app: name and text. */
 export async function filesOf(name: string, options: Options): Promise<Record<string, string>> {
   const { server, go, tailwind, docs, manager } = options
-  const example = go ? ['go'] : server ? ['server'] : []
+  const example = server ? ['any_server', go ? 'go' : 'server'] : []
 
   // A later folder replaces the files of an earlier one.
   const files = Object.assign({}, ...(await Promise.all(['base', ...example, ...(docs ? ['docs'] : [])].map(readFolder)))) as Record<string, string>
+
+  // Git keeps a folder only if it has a file, so an empty one has .keep.
+  for (const path of Object.keys(files)) {
+    if (basename(path) === '.keep' && Object.keys(files).some(other => other !== path && dirname(other) === dirname(path))) delete files[path]
+  }
 
   if (tailwind) files['app/site.css'] = `@import 'tailwindcss';\n\n${files['app/site.css']}`
 
@@ -75,6 +80,7 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
     dependencies: {
       '@tsugo/core': version,
       ...(docs ? { '@tsugo/docs': version } : {}),
+      ...(server ? { '@tsugo/turbo': version } : {}),
       ...pick('react', 'react-dom', ...(server && !go ? (['zod'] as const) : [])),
     },
 
@@ -88,12 +94,13 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
 }
 
 function configOf(name: string, { server, tailwind, docs }: Options): string {
-  const plugins = [tailwind && 'tailwind()', docs && `docs({ brand: { name: '${name}' } })`].filter(Boolean)
+  const plugins = [server && 'turbo()', tailwind && 'tailwind()', docs && `docs({ brand: { name: '${name}' } })`].filter(Boolean)
 
   return [
     `import { defineConfig } from '@tsugo/core'`,
     docs && `import { docs } from '@tsugo/docs'`,
     tailwind && `import { tailwind } from '@tsugo/tailwind'`,
+    server && `import { turbo } from '@tsugo/turbo'`,
     '',
     'export default defineConfig({',
     `  name: '${name}',`,

@@ -11,7 +11,7 @@ const HELP = `Usage: tsugo new <name> [options]
 
 Makes the folder <name> with an app, and installs its packages. "tsugo new ." uses this folder.
 
-  --server          An app with a server. Without it, the app is a static site
+  --server          An app with a server and Turbo. Without it, the app is a static site
   --go              A server with an action in Go
   --tailwind        Tailwind CSS
   --docs            Documentation pages, in content/docs

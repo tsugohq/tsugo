@@ -136,11 +136,29 @@ test('a hidden file, the config and the name', async () => {
 
   expect(files['.gitignore']).toContain('.env*')
   expect(files['gitignore']).toBeUndefined()
-  expect(files['tsugo.config.ts']).toContain("plugins: [tailwind(), docs({ brand: { name: 'shop' } })]")
+  expect(files['tsugo.config.ts']).toContain("plugins: [turbo(), tailwind(), docs({ brand: { name: 'shop' } })]")
   expect(files['tsugo.config.ts']).toContain('csp: true')
   expect(files['app/site.css']).toStartWith("@import 'tailwindcss';")
   expect(files['app/views/index.tsx']).toContain('href="/docs"')
   expect(Object.values(files).join('')).not.toMatch(/my-app|RUN_/)
+})
+
+test('an empty folder has .keep, and a folder with a file has none', async () => {
+  const kept = async (options: Partial<Options>) => Object.keys(await make(options)).filter(path => path.endsWith('.keep')).sort()
+
+  expect(await kept({})).toEqual(['app/deps/.keep', 'config/initializers/.keep'])
+  expect(await kept({ server: true })).toEqual(['app/channels/.keep', 'app/deps/.keep', 'app/hooks/.keep'])
+  expect(await kept({ server: true, go: true })).toEqual(['app/channels/.keep', 'app/deps/.keep', 'app/hooks/.keep', 'config/initializers/.keep'])
+})
+
+test('a server has Turbo and its config, and a static site has none', async () => {
+  const server = await make({ server: true })
+  const site = await make({})
+
+  expect(server['config/turbo.ts']).toContain("{ name: 'shop' }")
+  expect(JSON.parse(server['package.json']!).dependencies['@tsugo/turbo']).toBe('0.0.0')
+  expect(site['config/turbo.ts']).toBeUndefined()
+  expect(site['package.json']).not.toContain('turbo')
 })
 
 test.each([

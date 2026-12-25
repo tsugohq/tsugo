@@ -35,6 +35,7 @@
     "@tsugo/docs": "workspace:*",
     "@tsugo/tailwind": "workspace:*",
     "@tsugo/testing": "workspace:*",
+    "@tsugo/turbo": "workspace:*",
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
