@@ -37,6 +37,18 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
 | `@tsugo/turbo` | Turbo 8: links and forms without a reload, and live pages |
 
+## Memory
+
+A complete app: pages, sessions, live pages with Redis, Postgres, documentation, Tailwind, and actions in TypeScript and in Go.
+
+| | `docker stats` | RSS of the processes |
+|---|---|---|
+| After the start | 16 MB | 61 MB: 51 for the server, 10 for Go |
+| Under load, 100 connections | 116 to 160 MB | |
+| Without requests, after the load | 65 to 82 MB | 113 to 130 MB: 90 to 106 for the server, 23 for Go |
+
+Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean starts. Postgres and Redis are not in the numbers. An app without a `.go` file has no second process. tsugo has no job queue: a worker is another program, with its own memory.
+
 ## Tests
 
 `@tsugo/testing` starts the real app for the tests in Vitest: [how to use it](packages/testing/README.md).
