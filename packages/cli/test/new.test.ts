@@ -155,7 +155,10 @@ test('a server has Turbo and its config, and a static site has none', async () =
   const server = await make({ server: true })
   const site = await make({})
 
-  expect(server['config/turbo.ts']).toContain("{ name: 'shop' }")
+  // The memory is the default. The other systems are only comments.
+  expect(server['config/turbo.ts']!.split('\n').filter(line => line && !/^\/[/*]/.test(line))).toEqual(['export default undefined'])
+  expect(server['config/turbo.ts']).toContain("// export default Turbo.redis(new RedisClient(), { name: 'shop' })")
+  expect(server['config/turbo.ts']).toContain("// export default Turbo.ndb(Ndb.connect(), { name: 'shop' })")
   expect(JSON.parse(server['package.json']!).dependencies['@tsugo/turbo']).toBe('0.0.0')
   expect(site['config/turbo.ts']).toBeUndefined()
   expect(site['package.json']).not.toContain('turbo')
