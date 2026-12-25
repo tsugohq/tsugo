@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, type Mock, spyOn, test } from 'bun:test'
 
+import Turbo, * as All from '@tsugo/turbo'
 import { type Messenger, messengerOf, startMessenger, WAITS } from '@tsugo/turbo/messenger'
 import { ndb } from '@tsugo/turbo/ndb'
 import { redis } from '@tsugo/turbo/redis'
@@ -241,4 +242,12 @@ test('ndb: all the copies get each text one time, from the moment that they list
 
   ana.stop()
   bia.stop()
+})
+
+test('each way to import gives the same functions', () => {
+  const functions = { broadcast: Turbo.broadcast, ndb, redis }
+
+  expect(Turbo).toEqual(functions)
+  expect(All.Turbo).toBe(Turbo)
+  expect(All).toMatchObject(functions)
 })

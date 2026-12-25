@@ -16,13 +16,12 @@ test('the examples of the README compile', async () => {
   const most = Math.max(...Object.values(versionsOf).map(list => list!.length))
   const versions = Array.from({ length: most }, (_, i) => Object.fromEntries(Object.values(versionsOf).map(list => list![Math.min(i, list!.length - 1)]!)))
 
-  expect(examples).toHaveLength(22)
+  expect(examples).toHaveLength(23)
 
   for (const files of versions) await compile(files)
 })
 
 async function compile(files: Files) {
-
   const root = await makeApp({
     ...files,
     'app/session.d.ts': 'declare namespace Tsugo { interface Session { team: string } }',

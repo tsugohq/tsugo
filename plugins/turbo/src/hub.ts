@@ -7,6 +7,8 @@ import { isJsx, partToHtml } from '@tsugo/core/runtime/jsx'
 import { personRequest } from '@tsugo/core/runtime/person'
 import type { Sealer } from '@tsugo/core/runtime/seal'
 import { messengerOf, startMessenger } from '@tsugo/turbo/messenger'
+import { ndb } from '@tsugo/turbo/ndb'
+import { redis } from '@tsugo/turbo/redis'
 
 /** Milliseconds. After "life", the browser asks again, so the hooks see a session that ended. */
 export const TIMES = { life: 5 * 60_000, ping: 25_000, join: 500 }
@@ -51,7 +53,7 @@ let others: (ReturnType<typeof startMessenger> & { sealer: Sealer }) | undefined
 let incoming = Promise.resolve()
 
 /** Sends a tag to all who listen to the channel. Call it after the transaction. */
-function broadcast(name: string, tag: ReactElement): void {
+export function broadcast(name: string, tag: ReactElement): void {
   if (typeof name !== 'string' || !name) throw new TsugoError('Turbo.broadcast needs the name of a channel: Turbo.broadcast("orders", <turbo-stream action="refresh" />)')
 
   if (!isJsx(tag)) throw new TsugoError(`Turbo.broadcast("${name}", …) needs a <turbo-stream>`)
@@ -69,7 +71,7 @@ function broadcast(name: string, tag: ReactElement): void {
   queues.set(name, work)
 }
 
-export const Turbo = { broadcast }
+export const Turbo = { broadcast, ndb, redis }
 
 /** Turbo gives a number to each request. The browser that has this number ignores the refresh of its own change. */
 function numberOf(request?: Request): string | undefined {

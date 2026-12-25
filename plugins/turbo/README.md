@@ -390,6 +390,16 @@ import { ndb } from '@tsugo/turbo/ndb'
 export default ndb(connect(), { name: 'shop' })
 ```
 
+The same functions are in `Turbo`, if you like a name in front of them. `import Turbo`, `import { Turbo }` and `import * as Turbo` all work, also for `Turbo.broadcast`:
+
+```ts
+// config/turbo.ts
+import * as Ndb from '@thadeu/ndb'
+import Turbo from '@tsugo/turbo'
+
+export default Turbo.ndb(Ndb.connect(), { name: 'shop' })
+```
+
 **All other systems**: write the two functions. This is Postgres, with a direct connection and not through PgBouncer:
 
 ```ts
