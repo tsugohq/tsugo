@@ -1,0 +1,103 @@
+/* part: the top of all the pages */
+.top {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3.5rem;
+  box-sizing: border-box;
+  padding: env(safe-area-inset-top) 1.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.top a {
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.top a:hover,
+.top a[aria-current],
+.top .brand {
+  color: var(--text);
+}
+
+.top .brand {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+/* part: the first page, below the top */
+.hello {
+  min-height: calc(100dvh - 3.5rem);
+}
+
+/* part: the page of the messages. Delete it with the page */
+.messages {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+.messages h1,
+.messages p,
+.messages ul {
+  margin: 0;
+  padding: 0;
+}
+
+.messages h1 {
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.messages p {
+  color: var(--quiet);
+}
+
+.messages form {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.messages input,
+.messages button {
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0 1rem;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+}
+
+.messages input {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.messages button {
+  font-weight: 600;
+  color: var(--page);
+  background: var(--text);
+  border-color: transparent;
+  cursor: pointer;
+}
+
+.messages li {
+  padding: 0.75rem 0;
+  overflow-wrap: anywhere;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}

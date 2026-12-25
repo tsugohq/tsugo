@@ -2,6 +2,12 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- **`tsugo new --server` and `--go` show Turbo.** The layout is a shell with a menu, and links change the page without a reload. The page `/messages` is live: a message in one window shows in all the others. With `--go`, the messages and the action are in Go.
+
 ## 0.11.0 (2026-12-24)
 
 ### Added

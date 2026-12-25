@@ -36,6 +36,8 @@ export async function filesOf(name: string, options: Options): Promise<Record<st
 
   if (docs) files['app/views/index.tsx'] = files['app/views/index.tsx']!.replace('https://tsugo.dev/docs', '/docs')
 
+  if (docs && server) files['app/views/_layout.tsx'] = files['app/views/_layout.tsx']!.replace("title: 'Messages' },\n", "title: 'Messages' },\n  { href: '/docs', title: 'Docs' },\n")
+
   if (server) Object.assign(files, { 'Dockerfile': dockerfile(options), '.dockerignore': 'node_modules\n.tsugo\nout\n.env*\n.git\n' })
 
   // Yarn 2 and later make no node_modules without .yarnrc.yml, and Bun finds the packages there.
