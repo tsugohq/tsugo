@@ -6,6 +6,17 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
+- **A dashboard with boxes.** With `refresh="morph"`, a `<turbo-frame>` keeps its old content until the new one arrives, also when a message on a channel changes only this box. Many changes while a slow box loads become a few requests.
+
+### Fixed
+
+- A `<turbo-frame>` showed "Content missing" when the session ended, or when an action went to a page without this frame, for example after the person removed an item. Now the complete page opens.
+- A `<turbo-frame>` with `src` stayed on its "Loading" when a form in it went back to the page that has the frame.
+
+## 0.10.0 (2026-12-24)
+
+### Added
+
 - **`@tsugo/turbo`.** With `plugins: [turbo()]`, links and forms change the page without a reload, with Turbo 8. Islands start, stop and keep their state, a redirect to a checkout is a normal load, and `csp` stays on. `<turbo-frame>` and `<turbo-stream>` have types.
 - **An action can be a `.tsx` file and return a `<turbo-stream>`**, or more than one. tsugo writes the content type. In a browser without JavaScript, the action goes back to the page. A Go action sends the same tags with `*http.Response`.
 - **A form can use PATCH, PUT and DELETE**, also without JavaScript and without a plugin: `<form method="post">` with `<input type="hidden" name="_method" value="patch" />`. `tsugo dev` says when the field is missing.

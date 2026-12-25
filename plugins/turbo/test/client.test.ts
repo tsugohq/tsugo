@@ -165,7 +165,7 @@ test('a form with errors changes only the different parts, one time', () => {
   const answer = (headers: Record<string, string>) => send('turbo:before-fetch-response', { fetchResponse: { response: new Response(null, { headers }) } })
 
   const renderOf = () => {
-    const detail: { render?: unknown } = {}
+    const detail: { newFrame: Element; render?: unknown } = { newFrame: elementFrom('<turbo-frame></turbo-frame>') }
 
     send('turbo:before-frame-render', detail, find('turbo-frame'))
 
@@ -226,6 +226,74 @@ test('a form in a frame says the address of the frame', () => {
   }
 
   expect([from('#in', 'POST'), from('#out', 'POST'), from('#in', 'GET')]).toEqual(['http://localhost/notes/1/edit', location.href, undefined])
+})
+
+test('a redirect to a page without the frame opens the page, and a mistake stays', () => {
+  document.body.innerHTML = '<turbo-frame id="a" src="/first" disabled></turbo-frame>'
+
+  const visits: unknown[] = []
+  const visit = (address: string, { action }: { action: string }) => void visits.push([address, action])
+
+  const answer = (url: string, redirected: boolean) => send('turbo:frame-missing', { response: { url, redirected }, visit }, find('#a'))
+
+  expect(answer('http://localhost/enter', false)).toBe(false)
+  expect(find('#a').hasAttribute('src')).toBe(true)
+
+  expect(answer('http://localhost/enter', true)).toBe(true)
+  expect(answer(location.href, true)).toBe(true)
+
+  expect(visits).toEqual([['http://localhost/enter', 'advance'], [location.href, 'replace']])
+  expect(find('#a').hasAttribute('src')).toBe(false)
+})
+
+test('a frame of a complete page brings only its address', async () => {
+  document.body.innerHTML = '<turbo-frame id="a" src="/first" disabled><b>old</b></turbo-frame>'
+
+  const frame = find<HTMLElement & { src: string }>('#a')
+
+  const render = (html: string) => {
+    const detail: { newFrame: Element; render?: (old: Element, next: Element) => void } = { newFrame: elementFrom(html) }
+
+    send('turbo:before-frame-render', detail, frame)
+    detail.render?.(frame, detail.newFrame)
+
+    return Boolean(detail.render)
+  }
+
+  expect(render('<turbo-frame id="a">new</turbo-frame>')).toBe(false)
+  expect(render('<turbo-frame id="a" src="/first">Loading</turbo-frame>')).toBe(false)
+  expect(render('<turbo-frame id="a" src="/box">Loading</turbo-frame>')).toBe(true)
+
+  await Bun.sleep(5)
+
+  expect(frame.getAttribute('src')).toBe('/box')
+  expect(frame.textContent).toBe('old')
+})
+
+test('a frame in a morph loads again one time, after the request that waits', async () => {
+  document.body.innerHTML = '<turbo-frame id="a" src="/box" refresh="morph" disabled></turbo-frame><turbo-frame id="b" src="/box" disabled></turbo-frame>'
+
+  const frame = find<HTMLElement & { reload: () => Promise<void> }>('#a')
+  const reload = spyOn(frame, 'reload').mockResolvedValue()
+
+  // Without refresh="morph", with another address, and without an address, the new frame replaces the old one.
+  expect(change(find('#b'), elementFrom('<turbo-frame id="b" src="/box"></turbo-frame>'))).toBe(false)
+  expect(change(frame, elementFrom('<turbo-frame id="a" src="/other"></turbo-frame>'))).toBe(false)
+  expect(change(frame, elementFrom('<turbo-frame id="a">text</turbo-frame>'))).toBe(false)
+
+  frame.setAttribute('busy', '')
+
+  for (let i = 0; i < 3; i++) expect(change(frame, elementFrom('<turbo-frame id="a" src="http://localhost/box"></turbo-frame>'))).toBe(true)
+
+  await Bun.sleep(200)
+
+  expect(reload).toHaveBeenCalledTimes(0)
+
+  frame.removeAttribute('busy')
+
+  await Bun.sleep(200)
+
+  expect(reload).toHaveBeenCalledTimes(1)
 })
 
 test('the server knows why Turbo asks for a page', () => {

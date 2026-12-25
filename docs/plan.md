@@ -552,8 +552,8 @@ The repository is public since 2026-12-22.
 ## 11. Live pages with Turbo
 
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
-its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh, forms
-and channels are built (`plugins/turbo`, 2026-12-24). The database and WebSocket are not.
+its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh, forms,
+channels and frames are built (`plugins/turbo`, 2026-12-24). The database and WebSocket are not.
 
 ### The idea
 
@@ -790,7 +790,8 @@ turbo.Broadcast(c, "team:42", `<turbo-stream action="refresh"></turbo-stream>`)
 - Call `Turbo.broadcast` after the transaction. Before that, a page that loads again reads the old data.
 - The person who made the change does not get the `refresh` of that change: the message has the number of
   the request.
-- If the session ends in a frame, the complete page goes to the sign-in.
+- If the session ends in a frame, the complete page goes to the sign-in. It is the same for each redirect to a page without
+  the frame. Without a redirect, the message of Turbo stays, because the `id` is wrong.
 
 ### Channels
 
@@ -841,6 +842,8 @@ in happy-dom for the CI.
 | An island in a frame or a stream has no script, because they have no `<head>` | Each island has the address of its script, and the plugin loads it |
 | A form with errors loses its text | `X-Tsugo-Errors` says that the page has errors, and only the different parts change |
 | Turbo ignores a `refresh` while a page loads, and a `refresh` stops a form that waits | The plugin does the refresh itself, after the page and the form |
+| `reload()` of a frame stops the request that waits, so a slow box with many changes never shows one | The plugin waits, and then loads the last one |
+| A form in a box goes back to the page, and the box stays on its "Loading" | The plugin gives the box the `src` that the page has for it |
 | `flash` disappears in a page that loads early | `X-Tsugo-Visit` says `page`, `frame` or `prefetch`, and only `page` uses the message |
 | `csp` stops the style of the progress bar | The plugin gives the text, and the policy has its hash |
 | "Back" after `setSearchParams` loads the page | The entry has the number of the same page, so Turbo does not get the event |

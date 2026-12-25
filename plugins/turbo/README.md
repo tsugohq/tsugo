@@ -117,7 +117,7 @@ type Props = { id: string; text: string }
 
 export function Message({ id, text }: Props) {
   return (
-    <turbo-frame id={`message_${id}`}>
+    <turbo-frame id={`message_${id}`} refresh="morph">
       <p>{text}</p>
       <a href={`/messages/${id}/edit`}>Edit</a>
     </turbo-frame>
@@ -364,12 +364,116 @@ turbo-channel:not([connected])::after {
 }
 ```
 
+## Example: a dashboard with boxes
+
+The page opens immediately. A slow box arrives later, and a box at the end of the page loads only when the person sees it.
+
+```tsx
+// app/views/dashboard/index.tsx
+export default function Dashboard() {
+  return (
+    <main>
+      <title>Dashboard</title>
+
+      <turbo-channel name="dashboard" />
+
+      <turbo-frame id="sales" src="/dashboard/sales" refresh="morph">Loading…</turbo-frame>
+
+      <turbo-frame id="stock" src="/dashboard/stock" refresh="morph" loading="lazy">Loading…</turbo-frame>
+    </main>
+  )
+}
+```
+
+A box is a normal page that has a frame with the same `id`. The hooks of `/dashboard` protect it too.
+
+```tsx
+// app/views/dashboard/sales.tsx
+import type { Load, Page } from '@tsugo/core'
+
+import { salesOf } from '@/models/sale'
+
+export async function load({ session }: Load) {
+  return { total: await salesOf(session.get('team')) }
+}
+
+export default function Sales({ total }: Page<typeof load>) {
+  return (
+    <turbo-frame id="sales">
+      <h2>Sales</h2>
+      <p>{total}</p>
+    </turbo-frame>
+  )
+}
+```
+
+```tsx
+// app/views/dashboard/stock.tsx
+import type { Page } from '@tsugo/core'
+
+import { countStock } from '@/models/stock'
+
+export async function load() {
+  return { count: await countStock() }
+}
+
+export default function Stock({ count }: Page<typeof load>) {
+  return (
+    <turbo-frame id="stock">
+      <h2>Stock</h2>
+      <p>{count}</p>
+    </turbo-frame>
+  )
+}
+```
+
+```ts
+// app/channels/dashboard.ts
+export default function dashboard() {
+  return 'dashboard'
+}
+```
+
+After a sale, only the box of the sales loads again. The message has no data, so each person gets the box from their own session:
+
+```tsx
+// app/actions/sales/create.tsx
+import { type Action, redirect } from '@tsugo/core'
+import { Turbo } from '@tsugo/turbo'
+import { z } from 'zod'
+
+import { createSale } from '@/models/sale'
+
+export const schema = z.object({ price: z.coerce.number().positive() })
+
+export default async function create({ input, session }: Action<typeof schema>) {
+  await createSale(session.get('team'), input.price)
+
+  Turbo.broadcast(
+    'dashboard',
+
+    <turbo-stream action="replace" method="morph" target="sales">
+      <template><turbo-frame id="sales" src="/dashboard/sales" refresh="morph" /></template>
+    </turbo-stream>,
+  )
+
+  return redirect('/dashboard', 303)
+}
+```
+
+- **`refresh="morph"`** keeps the old content of the box until the new one arrives. It also keeps the text that a person writes in it. Without it, the box shows "Loading…" again.
+- Put it also on a frame without `src` that can open a form, as `Message` above. Then a refresh of the page does not close the form.
+- Many changes together become a few requests, and the box always shows the last one.
+- If all the people can see the same data, send the content in the `<template>`, without `src`. Then no browser makes a request.
+- The server makes the complete page of a box, with its layout, and the browser uses only the frame.
+
 ## What it adds to Turbo
 
 | Part | What occurs |
 |---|---|
 | Islands | They start on a new page, a frame and a stream, and stop when they go. After "back", they start again from their props |
 | Forms | A form with errors keeps its text, and a second click does not send it again |
+| Frames | If the session ends, or a redirect goes to a page without the frame, the complete page opens. With only a wrong `id`, the frame shows "Content missing" and the console has the reason |
 | Refresh with `morph` | An island gets its new props and keeps its state. The text that a person writes stays, and so does an open modal |
 | Redirect to another site | It is a normal load, for example a checkout or a sign-in. The action runs one time |
 | Messages of `flash` | They wait for the page that the person sees. A page that only loads early does not use them |

@@ -3,6 +3,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { createDev } from '@tsugo/core/adapters/dev'
 
 import { type Files, FILES, makeApp, removeApps, serve, writeFiles } from '@test/app'
+import { BOARD } from '@test/board'
 import { LIVE } from '@test/live'
 
 afterAll(removeApps)
@@ -95,7 +96,7 @@ inBrowser('links, back and forward change the page without a load, and the islan
   await read('scrollTo(0, 900)')
   await until('scrollY === 900')
   await click('#to-orders-below')
-  await until(`${text('main .count')} === 'page two 0' && ${started}`)
+  await until(`${text('main .count')} === 'page two 0' && ${started} && life.length === 5`)
 
   expect(await read<object>(`({ isSame, title: document.title, path: location.pathname, y: scrollY, menu: ${text('#menu-button')}, life })`)).toEqual({
     isSame: true,
@@ -556,6 +557,178 @@ inBrowser('a slow page shows the last of many changes, with few loads', async ()
 
   expect(loads() - before).toBeLessThan(6)
   expect(await ana.state()).toEqual(GOOD)
+
+  ana.view.close()
+})
+
+type Board = { total: number; wait: number; tasks: Record<string, string> }
+
+/** The dashboard, with all that its boxes show from now on. */
+async function openBoard(app: Awaited<ReturnType<typeof start>>, team: string, values: Partial<Board> = {}) {
+  const board = (globalThis as unknown as { board: Board }).board
+
+  Object.assign(board, { total: 1, wait: 0, tasks: {}, ...values })
+
+  const person = await join(app.server.url.href, team)
+
+  await person.read(`Turbo.visit('/chat/board')`)
+  await person.until(`document.title === 'Board' && document.querySelector('turbo-channel').hasAttribute('connected')`)
+
+  await person.read(`(() => {
+    window.seen = {}
+    const look = () => document.querySelectorAll('turbo-frame').forEach(({ id, textContent }) => { const all = seen[id] ??= []; if (all.at(-1) !== textContent) all.push(textContent) })
+    look()
+    new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true })
+  })()`)
+
+  return { ...person, board, post: (path: string) => person.read(`fetch('${path}', { method: 'POST' }).then(() => true)`) }
+}
+
+const loaded = `document.querySelector('#sales[complete]') && ${started}`
+
+inBrowser('a page opens before its slow frame, and a lazy frame loads when the person sees it', async () => {
+  using app = await start(BOARD)
+
+  const ana = await openBoard(app, 'frames', { wait: 500 })
+
+  expect(await ana.read<string>(text('#sales'))).toBe('Loading')
+
+  await ana.until(loaded)
+  await ana.click('#sales .star')
+  await ana.until(`${text('#sales .star')} === 'sales on'`)
+
+  // The hooks of the chat gave the team. The frame below is not on the screen.
+  expect(await ana.read<string>(text('#sales b'))).toBe('frames 1')
+  expect(app.requests).not.toContain('/chat/below frame')
+
+  await ana.read(`document.querySelector('#below').scrollIntoView()`)
+  await ana.until(`${text('#below')} === 'below 1'`)
+
+  expect(app.requests.filter(line => line === '/chat/below frame')).toHaveLength(1)
+  expect(await ana.read<object>('({ isSame, errors })')).toEqual({ isSame: true, errors: [] })
+
+  ana.view.close()
+})
+
+inBrowser('a message changes only one box, and the box keeps its old content until the new one arrives', async () => {
+  using app = await start(BOARD)
+
+  const people = [await openBoard(app, 'box'), await openBoard(app, 'box')]
+  const [ana, bia] = people as [typeof people[0], typeof people[0]]
+
+  for (const { until, click, read } of people) {
+    await until(loaded)
+    await read(`document.querySelector('#other').value = 'writing'`)
+    await click('#page .star')
+    await click('#sales .star')
+    await until(`${text('#sales .star')} === 'sales on'`)
+  }
+
+  app.requests.length = 0
+
+  Object.assign(ana.board, { total: 2, wait: 300 })
+
+  await ana.post('/chat/sales')
+
+  for (const { until } of people) await until(`${text('#sales b')} === 'box 2'`)
+
+  // Nobody loads the page.
+  expect(app.requests).toEqual(['/chat/sales', '/chat/sales frame', '/chat/sales frame'])
+
+  for (const { read, state } of people) {
+    expect((await read<string[]>('seen.sales')).slice(-2)).toEqual(['box 1sales onAgain', 'box 2sales onAgain'])
+    expect(await read<string>(text('#page .star'))).toBe('page on')
+    expect(await state()).toEqual(GOOD)
+  }
+
+  // Many changes while the box loads: it always shows the last one.
+  for (let total = 3; total <= 20; total++) {
+    ana.board.total = total
+
+    await ana.post('/chat/sales')
+    await Bun.sleep(30)
+  }
+
+  for (const { until } of people) await until(`${text('#sales b')} === 'box 20'`)
+
+  expect(app.requests.filter(line => line === '/chat/sales frame').length).toBeLessThan(14)
+  expect(await bia.state()).toEqual(GOOD)
+
+  ana.view.close()
+  bia.view.close()
+})
+
+inBrowser('a refresh of the page keeps the boxes, and the form that is open in a frame', async () => {
+  using app = await start(BOARD)
+
+  const ana = await openBoard(app, 'refresh', { tasks: { a: 'first' } })
+  const field = `document.querySelector('#task_a input[name=text]')`
+
+  await ana.until(loaded)
+  await ana.click('#task_a a')
+  await ana.until(field)
+  await ana.read(`${field}.value = 'typing'`)
+
+  Object.assign(ana.board, { total: 2, wait: 200 })
+
+  await ana.post('/chat/reload')
+  await ana.until(`${text('#sales b')} === 'refresh 2' && !document.querySelector('turbo-frame[busy]')`)
+
+  expect(await ana.read<object>(`({ sales: seen.sales.slice(-2), below: seen.below, field: ${field}.value })`)).toEqual({ sales: ['refresh 1sales offAgain', 'refresh 2sales offAgain'], below: ['Loading'], field: 'typing' })
+
+  await ana.click('#task_a button')
+  await ana.until(`${text('#task_a p')} === 'typing'`)
+
+  expect(ana.board.tasks).toEqual({ a: 'typing' })
+  expect(await ana.read<object>('({ isSame, errors })')).toEqual({ isSame: true, errors: [] })
+
+  ana.view.close()
+})
+
+inBrowser('a redirect to a page without the frame opens the complete page', async () => {
+  using app = await start(BOARD)
+
+  const ana = await openBoard(app, 'leave', { tasks: { a: 'first', b: 'second' } })
+
+  await ana.until(loaded)
+  await ana.read(`document.querySelector('#other').value = 'writing'`)
+
+  // The list is the same page, without the item, and only its different parts change.
+  await ana.click('#task_a button')
+  await ana.until(`!document.querySelector('#task_a') && ${text('#notice')} === 'Removed'`)
+
+  expect(await ana.state()).toEqual(GOOD)
+  expect(await ana.read<string>(text('#task_b p'))).toBe('second')
+
+  // A form in a box goes to the page of the box. There the box has only "Loading".
+  ana.board.total = 2
+
+  await ana.until(`document.querySelector('#again button')`)
+  await ana.click('#again button')
+  await ana.until(`${text('#sales b')} === 'leave 2'`)
+
+  expect(await ana.read<string>('location.pathname')).toBe('/chat/board')
+
+  // The session ended, for example in another tab.
+  await ana.post('/leave')
+  await ana.click('#task_b a')
+  await ana.until(`document.title === 'Enter' && location.pathname === '/enter'`)
+
+  expect(await ana.read<object>(`({ isSame, errors, missing: JSON.stringify(seen).includes('missing') })`)).toEqual({ isSame: true, errors: [], missing: false })
+
+  ana.view.close()
+})
+
+inBrowser('a wrong id in a frame shows the mistake', async () => {
+  using app = await start(BOARD)
+
+  const ana = await openBoard(app, 'wrong')
+
+  await ana.click('#wrong a')
+  await ana.until(`${text('#wrong')} === 'Content missing'`)
+
+  expect(await ana.read<string>('errors.join()')).toContain('did not contain the expected <turbo-frame id="wrong">')
+  expect(await ana.read<string>('location.pathname')).toBe('/chat/board')
 
   ana.view.close()
 })

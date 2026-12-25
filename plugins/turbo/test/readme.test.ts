@@ -14,7 +14,7 @@ test('the examples of the README compile', async () => {
   // The last example changes files of an earlier one, and both must compile.
   const versions = [examples.toReversed(), examples].map(list => Object.fromEntries(list))
 
-  expect(examples).toHaveLength(14)
+  expect(examples).toHaveLength(19)
 
   for (const files of versions) await compile(files)
 })
@@ -25,6 +25,8 @@ async function compile(files: Files) {
     ...files,
     'app/session.d.ts': 'declare namespace Tsugo { interface Session { team: string } }',
     'app/models/order.ts': 'export const findOrders = async (text: string) => [{ id: 1, name: text }]',
+    'app/models/sale.ts': 'export const salesOf = async (team?: string) => team ? 1 : 0; export const createSale = async (team: string | undefined, price: number) => void [team, price]',
+    'app/models/stock.ts': 'export const countStock = async () => 1',
     'app/models/message.ts': `
       type Message = { id: string; text: string }
       export const listMessages = async (): Promise<Message[]> => []
