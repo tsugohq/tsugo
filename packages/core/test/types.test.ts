@@ -50,6 +50,7 @@ const base: Files = {
       return { by: user.id, size: input.size, at: new Date() }
     }
   `,
+  'config/initializers/watch.ts': 'import type { Initializer } from "@tsugo/core"\nexport default function watch({ store, settings }: Initializer) {\n  const timer = setInterval(() => store.get(settings.key)?.toFixed(), 1000)\n  return () => clearInterval(timer)\n}',
   'app/actions/items/remove.ts': 'export default ({ params }: { params: Record<string, string> }) => ({ gone: params.id })',
   'app/actions/items/list.ts': 'import type { Action } from "@tsugo/core"\nimport { z } from "zod"\nexport const schema = z.object({ page: z.coerce.number<string>() })\nexport default ({ input }: Action<typeof schema>) => ({ page: input.page })',
   'config/routes.ts': routesFile("post('/account/save', 'account/save')", "destroy('/items/:id', 'items/remove')"),
@@ -123,6 +124,9 @@ const refused: Array<[string, Files, string]> = [
   ['an action reads the input next to "input"', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ month }: Action) => month' }, 'return input.month'],
   ['an action writes a message with another name', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ flash }: Action) => flash.success("a")' }, "'success'"],
   ['a page writes a message', { 'app/views/open.tsx': page('export const load = ({ flash }: Load) => flash.notice("a")') }, 'not callable'],
+  ['an initializer asks for a dep that is not there', { 'config/initializers/watch.ts': 'import type { Initializer } from "@tsugo/core"\nexport default ({ queue }: Initializer) => queue' }, "'queue' does not exist"],
+  ['an initializer has its own type for a dep', { 'config/initializers/watch.ts': 'export default ({ store }: { store: string }) => store' }, 'it receives only the settings and the deps'],
+  ['an initializer without a function', { 'config/initializers/watch.ts': 'export const watch = 1' }, 'An initializer must have a default function'],
   ['a session value that the app did not declare', { 'app/actions/x.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => session.set("role", "admin")' }, '"role"'],
 ]
 

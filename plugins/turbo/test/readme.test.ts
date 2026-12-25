@@ -16,7 +16,7 @@ test('the examples of the README compile', async () => {
   const most = Math.max(...Object.values(versionsOf).map(list => list!.length))
   const versions = Array.from({ length: most }, (_, i) => Object.fromEntries(Object.values(versionsOf).map(list => list![Math.min(i, list!.length - 1)]!)))
 
-  expect(examples).toHaveLength(23)
+  expect(examples).toHaveLength(25)
 
   for (const files of versions) await compile(files)
 })

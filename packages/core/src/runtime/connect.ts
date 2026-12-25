@@ -80,17 +80,18 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     if (receive) go?.receive(name!, receive)
   }
 
-  const configOf = (file?: string) => (file ? (modules[file] as { config: () => Promise<unknown> } | undefined)?.config : undefined)
+  const loaderOf = (file: string) => (modules[file] as { load: () => Promise<unknown> } | undefined)?.load
 
   return {
     views,
     actions,
     ofPlugins,
-    plugins: plugins.flatMap(({ server }) => (server ? { server: modules[server.file] as PluginServer, config: configOf(server.config) } : [])),
+    plugins: plugins.flatMap(({ server }) => (server ? { server: modules[server.file] as PluginServer, config: loaderOf(server.config ?? '') } : [])),
     jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,
     deps: Object.fromEntries(manifest.deps.map(({ name, file }) => [name, depOf(modules, file)])),
+    initializers: manifest.initializers.map(file => ({ file, load: loaderOf(file)! })),
     content: [...pages.values()].sort(compareContent),
     notFound: special(manifest.notFound, defaultNotFound),
     offline: special(manifest.offline, defaultOffline),

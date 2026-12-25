@@ -7,6 +7,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 ### Added
 
 - **Live pages with more than one copy of the server**, for example three containers. The file `config/turbo.ts` gives a messenger: `redis(new RedisClient(), { name: "shop" })` from `@tsugo/turbo/redis`, `ndb(connect(), { name: "shop" })` from `@tsugo/turbo/ndb`, or your own `publish` and `subscribe`. `Turbo.redis` and `Turbo.ndb` are the same functions. The app makes the client, so tsugo brings no library. Without the file, the messages stay in the memory, as before.
+- `config/turbo.ts` can export a function, which gets the deps and the settings: `export default ({ ndb }: Initializer) => Turbo.ndb(ndb, { name: "shop" })`. So the app has one client for all.
+- **`config/initializers/`.** Each file has a function that runs one time when the server starts, in the order of the names, after the deps: start a timer or a queue, fill a cache, or set up a library. It gets the deps and the settings, and can return a function that runs when the server stops. `tsugo console` does not run them.
 - Another program can update the open pages: it sends the name of a channel to the messenger, for example from a trigger of Postgres.
 - A plugin can use a file of the app, with `config` in `server`. It runs only when the server starts.
 - **A dashboard with boxes.** With `refresh="morph"`, a `<turbo-frame>` keeps its old content until the new one arrives, also when a message on a channel changes only this box. Many changes while a slow box loads become a few requests.

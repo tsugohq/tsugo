@@ -68,6 +68,7 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
   }
 
   await app.ready.catch(async error => {
+    await app.close()
     await close()
 
     throw error
@@ -123,9 +124,10 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
   })
 
   const close = async () => {
-    leave()
+    const left = leave()
 
     await server.stop()
+    await left
     await stop()
   }
 

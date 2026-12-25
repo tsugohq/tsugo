@@ -53,6 +53,7 @@ Go changes its imports. We accept this until version 1.0.
 ```text
 tsugo.config.ts      name, url, output, settings, plugins
 config/routes.ts     the method and the address of the actions
+config/initializers/ functions that run when the server starts, after the deps
 
 app/
 ├── views/           pages, _layout.tsx, .client.tsx islands

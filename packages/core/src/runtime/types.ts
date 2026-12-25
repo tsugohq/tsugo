@@ -8,6 +8,7 @@ import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash, Messages } from '@tsugo/core/runtime/flash'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
 import type { Http } from '@tsugo/core/runtime/http'
+import type { InitializerFile } from '@tsugo/core/runtime/initializers'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
 import type { SeoExport } from '@tsugo/core/runtime/seo'
 import type { Session } from '@tsugo/core/runtime/session'
@@ -31,6 +32,18 @@ export type Context = {
   /** Sends a request to an action of the app as the same user: await http.get('/orders'). Its hooks run too. */
   http: Http
 } & Tsugo.Deps
+
+/**
+ * What a function in config/initializers receives: the settings, and the deps of the app by name.
+ *
+ * @example
+ * export default function watch({ db }: Initializer) {
+ *   const timer = setInterval(() => checkServices(db).catch(console.error), 60_000)
+ *
+ *   return () => clearInterval(timer)
+ * }
+ */
+export type Initializer = Pick<Context, 'settings'> & Tsugo.Deps
 
 type Area = keyof Tsugo.Areas
 
@@ -127,6 +140,7 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   actions: ActionRoute[]
   ofPlugins: PluginRoute[]
   plugins: Array<{ server: PluginServer; config?: () => Promise<unknown> }>
+  initializers: InitializerFile[]
 
   /** The content type of the JSX that an action returns, from a plugin. */
   jsxType?: string

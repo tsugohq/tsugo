@@ -8,7 +8,7 @@ import type { Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE } from '@tsugo/core/pwa/head'
-import { createApp } from '@tsugo/core/runtime/app'
+import { type App, createApp } from '@tsugo/core/runtime/app'
 import { policyOf } from '@tsugo/core/runtime/csp'
 import { hidesFromSearch } from '@tsugo/core/runtime/seo'
 
@@ -27,6 +27,20 @@ ${PUBLIC_PATH}*
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
 export async function writeStatic(project: Project, settings: Record<string, string>, deps: Record<string, unknown>): Promise<StaticResult> {
+  const { config, routes, assets } = project
+  const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
+
+  try {
+    await app.ready
+
+    return await writePages(project, app)
+  } finally {
+    // A timer of an initializer would keep the build open.
+    await app.close()
+  }
+}
+
+async function writePages(project: Project, app: App): Promise<StaticResult> {
   const { root, config, manifest, routes, assets, extras } = project
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
@@ -41,10 +55,6 @@ export async function writeStatic(project: Project, settings: Record<string, str
   if (existsSync(join(root, 'public'))) cpSync(join(root, 'public'), temporary, { recursive: true })
 
   const files = new OutputFiles(temporary)
-  const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
-
-  await app.ready
-
   const pages: string[] = []
   const listed: string[] = []
   const redirects: string[] = []
@@ -113,7 +123,7 @@ function rethrow(error: unknown): never {
   throw error
 }
 
-async function ask(app: ReturnType<typeof createApp>, url: string, path: string, file: string): Promise<Response> {
+async function ask(app: App, url: string, path: string, file: string): Promise<Response> {
   try {
     return await app.fetch(new Request(url + path))
   } catch (cause) {

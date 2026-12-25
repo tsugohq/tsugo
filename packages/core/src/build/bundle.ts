@@ -44,7 +44,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
-  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, configsOf(root, plugins, output === 'static'))
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers])
 
   await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
@@ -78,7 +78,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   return { modules, entry: entry.path, assets, files }
 }
 
-async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, configs: string[]) {
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, lazy: string[]) {
   const files = [
     ...new Set([
       ...manifest.views.flatMap(filesOf),
@@ -91,7 +91,9 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
 
   const names = [
     ...files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`),
-    ...configs.map(file => `  ${JSON.stringify(file)}: { config: async () => (await import(${JSON.stringify(resolve(root, file))})).default },`),
+
+    // They run only when the server starts, and not when the build reads the modules.
+    ...lazy.map(file => `  ${JSON.stringify(file)}: { load: async () => (await import(${JSON.stringify(resolve(root, file))})).default },`),
   ]
 
   const entry = entryIn(work)
@@ -109,7 +111,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
   })
 }
 
-/** The files of the app for its plugins. They run only when the server starts. */
+/** The files of the app for its plugins. */
 function configsOf(root: string, plugins: Plugin[], isStatic: boolean): string[] {
   const files = plugins.flatMap(({ server }) => server?.config ?? []).filter(file => existsSync(join(root, file)))
 

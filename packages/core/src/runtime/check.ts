@@ -4,7 +4,7 @@ import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash } from '@tsugo/core/runtime/flash'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
 import type { Seo } from '@tsugo/core/runtime/seo'
-import type { Context, Load, Loader, Page } from '@tsugo/core/runtime/types'
+import type { Context, Initializer, Load, Loader, Page } from '@tsugo/core/runtime/types'
 
 type IsAny<T> = 0 extends 1 & T ? true : false
 
@@ -58,6 +58,9 @@ export type ActionCheck<Files extends readonly unknown[], M> = (ctx: Context & V
 
 /** Go receives JSON, so a Date is text. It can use the values of the hooks, and these of the context. */
 export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Values<Files> & Pick<Context, 'settings' | 'url' | 'fullUrl'> & { params: Params }>) => unknown
+
+/** A function in config/initializers. */
+export type InitializerCheck = (ctx: Initializer) => unknown
 
 /** A function in the folder of a plugin, for example app/channels. */
 export type PluginCheck<Files extends readonly unknown[]> = (ctx: Context & Values<Files>) => unknown

@@ -63,6 +63,9 @@ export type Manifest = {
   subdomains: string[]
   hooks: HookEntry[]
   deps: DepEntry[]
+
+  /** The files of config/initializers, in the order of their names. */
+  initializers: string[]
   notFound: SpecialEntry | null
   offline: SpecialEntry | null
 }
@@ -72,6 +75,7 @@ const CONTENT = 'content'
 const ACTIONS = 'app/actions'
 const HOOKS = 'app/hooks'
 const DEPS = 'app/deps'
+const INITIALIZERS = 'config/initializers'
 
 /** Names that the context already has. */
 const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
@@ -112,7 +116,7 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, redirects, subdomains, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */

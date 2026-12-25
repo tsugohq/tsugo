@@ -111,7 +111,8 @@ function explain(lines: string[], err: string, check: string): string {
   const named = lines.map(line => line.replace(/^\.tsugo\/check\.ts\((\d+),\d+\)/, (_, at: string) => comments[Number(at) - 2]!.slice(3)))
 
   const isLive = named.some(line => line.includes(` ${AS_LIVE}: `))
-  const title = isLive ? 'A live page asks for a value that nobody gives:' : isHooks ? 'A function asks for a value that its hooks do not give:' : 'The types are not correct:'
+  const isBoot = isHooks && named.some(line => line.startsWith('config/initializers/'))
+  const title = isLive ? 'A live page asks for a value that nobody gives:' : isBoot ? 'An initializer must have a default function, and it receives only the settings and the deps:' : isHooks ? 'A function asks for a value that its hooks do not give:' : 'The types are not correct:'
 
   return `${title}\n  ${named.join('\n  ') || err}${hintOf(named)}`
 }

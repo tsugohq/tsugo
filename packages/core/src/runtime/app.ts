@@ -9,6 +9,7 @@ import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
+import { createInitializers } from '@tsugo/core/runtime/initializers'
 import { isForm } from '@tsugo/core/runtime/input'
 import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
@@ -17,7 +18,7 @@ import { withPerson } from '@tsugo/core/runtime/person'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
-import type { ActionRoute, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
+import type { ActionRoute, Initializer, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
 import { ERRORS, forVisit, visitOf } from '@tsugo/core/runtime/visit'
 
 export type AppParts = {
@@ -44,10 +45,10 @@ export type AppParts = {
 export type App = {
   fetch: (request: Request) => Promise<Response>
 
-  /** Ends the connections of the plugins. The other requests can finish. */
-  close: () => void
+  /** Stops the initializers, and then the connections of the plugins. The other requests can finish. */
+  close: () => Promise<void>
 
-  /** The plugins started. Without this, the app must not answer. */
+  /** The plugins and the initializers started. Without this, the app must not answer. */
   ready: Promise<unknown>
 }
 
@@ -58,7 +59,7 @@ export const HEALTH = '/up'
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
-  const { views, actions, ofPlugins, plugins, redirects, subdomains, notFound, offline, content, jsxType } = routes
+  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, offline, content, jsxType } = routes
   const base = url && new URL(url)
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
 
@@ -249,17 +250,34 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return app
   }
 
-  const ready = Promise.all(plugins.map(async ({ server, config }) => server.start?.({ assets, config, sealer: sessions?.sealer })))
+  const boot = { ...deps, settings } as Initializer
+  const running = createInitializers(initializers, boot)
 
-  const close = () => {
+  async function start() {
+    await Promise.all(plugins.map(async ({ server, config }) => server.start?.({ assets, config: config && (() => valueOf(config, boot)), sealer: sessions?.sealer })))
+
+    // They come last, so they can already use the plugins.
+    await running.start()
+  }
+
+  const close = async () => {
+    await running.stop()
+
     for (const { server } of plugins) server.stop?.()
   }
 
   return {
     fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
     close,
-    ready,
+    ready: start(),
   }
+}
+
+/** The file of a plugin gives its value, or a function that makes it from the deps. */
+async function valueOf(load: () => Promise<unknown>, boot: Initializer): Promise<unknown> {
+  const value = await load()
+
+  return typeof value === 'function' ? value(boot) : value
 }
 
 /** The address without the name of the subdomain. The complete one works too: http uses it, and a page goes to the short one. */

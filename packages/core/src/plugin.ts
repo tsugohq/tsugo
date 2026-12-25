@@ -22,7 +22,10 @@ export type PluginServer = {
 export type PluginStart = {
   assets: Assets
 
-  /** Runs the file of the app that "config" names, and gives its default export. Undefined if the app does not have the file. */
+  /**
+   * Runs the file of the app that "config" names, and gives its default export. If that is a function, it gets the settings and
+   * the deps, and this gives its result. Undefined if the app does not have the file.
+   */
   config?: () => Promise<unknown>
 
   /** Encrypts values that only the copies of this app can read, with SESSION_SECRET. A static site has none. */

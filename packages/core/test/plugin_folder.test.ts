@@ -84,6 +84,18 @@ test('the file of the app for a plugin runs only when the server starts, and an 
 
   await stop()
 
+  // A function gets the deps, so the app has one client for both.
+  const other = await prepare(await makeApp({ ...FILES, 'app/deps/db.ts': 'export default { start: () => "client" }', 'config/feeds.ts': 'export default async ({ db, settings }) => `${db} ${typeof settings}`' }))
+
+  life.length = 0
+
+  const second = await createServer({ modules: (await import(other.entry)).modules, manifest: other.manifest, assets, config: other.config }, root, { SESSION_SECRET: 'a-secret-of-32-characters-or-more!' })
+
+  expect(life).toEqual(['config client object 39', 'start true'])
+
+  await second.leave()
+  await second.stop()
+
   // Dev shows the error, and works after the correction.
   process.env.NO_FEEDS = '1'
 

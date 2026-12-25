@@ -400,6 +400,24 @@ import Turbo from '@tsugo/turbo'
 export default Turbo.ndb(Ndb.connect(), { name: 'shop' })
 ```
 
+If your app already has the client in `app/deps`, export a function. It gets the deps and the settings, so there is only one client:
+
+```ts
+// app/deps/ndb.ts
+import * as Ndb from '@thadeu/ndb'
+import { dep } from '@tsugo/core'
+
+export default dep({ start: () => Ndb.connect() })
+```
+
+```ts
+// config/turbo.ts
+import type { Initializer } from '@tsugo/core'
+import Turbo from '@tsugo/turbo'
+
+export default ({ ndb }: Initializer) => Turbo.ndb(ndb, { name: 'shop' })
+```
+
 **All other systems**: write the two functions. This is Postgres, with a direct connection and not through PgBouncer:
 
 ```ts

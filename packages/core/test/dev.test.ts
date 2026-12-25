@@ -210,6 +210,7 @@ test('an app with a server: actions, session, deps, and a new version after a ch
   const { dev, change, root } = await start({
     'tsugo.config.ts': SERVER,
     'app/deps/db.ts': 'export default { start: () => { devLog.push("start"); return 1 }, stop: () => { devLog.push("stop") } }',
+    'config/initializers/a.ts': 'export default ({ db }) => { devLog.push("start " + db); return () => { devLog.push("stop " + db) } }',
     'config/routes.ts': routesFile("post('/in', 'in')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana"); return { ok: true } }',
     'app/views/index.tsx': 'export const load = ({ session, db }) => ({ id: session.get("id"), db })\nexport default ({ id, db }) => <p>one {id} {db}</p>',
@@ -231,11 +232,11 @@ test('an app with a server: actions, session, deps, and a new version after a ch
 
   expect(await (await again.fetch(new Request('http://localhost/', { headers: { cookie: cookie.split(';')[0]! } }))).text()).toContain('two <!-- -->ana')
 
-  // There can be more builds than changes, but never two versions of a dep at the same time.
+  // There can be more builds than changes, but never two versions of a dep or of an initializer at the same time.
   await again.close()
 
-  expect(log.length).toBeGreaterThanOrEqual(6)
-  expect(log).toEqual(log.map((_, i) => (i % 2 ? 'stop' : 'start')))
+  expect(log.length).toBeGreaterThanOrEqual(12)
+  expect(log).toEqual(log.map((_, i) => ['start', 'start 1', 'stop 1', 'stop'][i % 4]!))
 })
 
 test('gives each hint one time, until the next change', async () => {
