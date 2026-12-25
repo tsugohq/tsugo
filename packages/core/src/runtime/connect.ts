@@ -6,7 +6,7 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import { METHODS } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ActionEntry, Manifest, SpecialEntry, ViewEntry } from '@tsugo/core/manifest/scan'
-import type { Plugin } from '@tsugo/core/plugin'
+import type { Plugin, PluginServer } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
@@ -14,14 +14,14 @@ import { type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
 import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
-import type { ActionRoute, LayoutModule, Load, Routes, ViewModule } from '@tsugo/core/runtime/types'
+import type { ActionRoute, LayoutModule, Load, PluginRoute, Routes, ViewModule } from '@tsugo/core/runtime/types'
 
 export type Modules = Record<string, object>
 
-type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'>
+type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<Pick<Plugin, 'name' | 'server'>>
 
 /** The actions of the Go program, and the function that calls it. */
-export type Go = { routes: GoRoute[]; send: GoSend }
+export type Go = { routes: GoRoute[]; send: GoSend; receive: (plugin: string, get: (message: unknown) => void) => void }
 
 const HOOKS = ['before', 'after', 'around'] as const
 
@@ -64,9 +64,27 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
 
   const actions = manifest.actions.map(entry => actionOf(modules, entry, hooksOf, go))
 
+  const ofPlugins = manifest.ofPlugins.map(({ path, file, folder, hooks }) => {
+    const { answer } = modules[plugins.find(({ server }) => server?.folder === folder)!.server!.file] as PluginServer
+    const module = read(modules, file, ['default', ...HOOKS])
+
+    requireDefault(module, file)
+    checkHooks(module, file)
+
+    return { path, file, folder, answer, run: module.default as PluginRoute['run'], hooks: hooksOf(hooks, module) }
+  })
+
+  for (const { name, server } of plugins) {
+    const { receive } = (server ? modules[server.file] : {}) as Partial<PluginServer>
+
+    if (receive) go?.receive(name!, receive)
+  }
+
   return {
     views,
     actions,
+    ofPlugins,
+    plugins: plugins.flatMap(({ server }) => (server ? (modules[server.file] as PluginServer) : [])),
     jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,

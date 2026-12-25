@@ -170,6 +170,8 @@ async function load(root: string, onHint: (text: string) => void): Promise<State
     const app = createApp({ routes, settings, assets, sessions, deps: values, onError: rethrow, onHint })
 
     const close = async () => {
+      app.close()
+
       await go?.bridge.close()
       await stop()
     }

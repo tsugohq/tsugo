@@ -83,7 +83,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     ...new Set([
       ...manifest.views.flatMap(filesOf),
       ...[manifest.notFound, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
-      ...[...manifest.actions, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
+      ...[...manifest.actions, ...manifest.ofPlugins, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
       ...plugins.flatMap(filesOfPlugin),
     ]),
   ]
@@ -307,7 +307,7 @@ const entryIn = (work: string) => join(work, 'server.ts')
 
 const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...layouts, file]
 
-const filesOfPlugin = ({ layouts = [], components = [] }: Plugin) => [...layouts.map(({ file }) => file), ...components]
+const filesOfPlugin = ({ layouts = [], components = [], server }: Plugin) => [...layouts.map(({ file }) => file), ...components, ...(server ? [server.file] : [])]
 
 const bundlerOf = ({ bundler = [] }: Plugin) => bundler
 

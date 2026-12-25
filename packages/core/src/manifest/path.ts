@@ -33,6 +33,9 @@ export function pathOf(file: string, folder = 'app/views'): string {
   return `/${segments.join('/')}`
 }
 
+/** The address of a function that belongs to a plugin: app/channels/orders.ts is /_channels/orders. No page can start with "_". */
+export const pluginPath = (folder: string, path: string) => `/_${folder}${path === '/' ? '' : path}`
+
 /** An address that a developer writes, for example /orders/:id, or /files/*path for all that comes after /files/. The names with "_" are for tsugo. */
 export function isAddress(path: string): boolean {
   const [first, ...parts] = path.split('/')

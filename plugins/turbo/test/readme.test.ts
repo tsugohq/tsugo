@@ -3,16 +3,27 @@ import { afterAll, expect, test } from 'bun:test'
 import { prepare } from '@tsugo/core/build/prepare'
 import { checkTypes } from '@tsugo/core/build/check'
 
-import { FILES, makeApp, removeApps } from '@test/app'
+import { type Files, FILES, makeApp, removeApps } from '@test/app'
 
 afterAll(removeApps)
 
 test('the examples of the README compile', async () => {
   const text = await Bun.file(`${import.meta.dir}/../README.md`).text()
-  const files = Object.fromEntries([...text.matchAll(/```tsx?\n\/\/ (\S+)\n([^]*?)```/g)].map(([, name, code]) => [name!, code!]))
+  const examples = [...text.matchAll(/```tsx?\n\/\/ (\S+)\n([^]*?)```/g)].map(([, name, code]) => [name!, code!] as const)
+
+  // The last example changes files of an earlier one, and both must compile.
+  const versions = [examples.toReversed(), examples].map(list => Object.fromEntries(list))
+
+  expect(examples).toHaveLength(14)
+
+  for (const files of versions) await compile(files)
+})
+
+async function compile(files: Files) {
 
   const root = await makeApp({
     ...files,
+    'app/session.d.ts': 'declare namespace Tsugo { interface Session { team: string } }',
     'app/models/order.ts': 'export const findOrders = async (text: string) => [{ id: 1, name: text }]',
     'app/models/message.ts': `
       type Message = { id: string; text: string }
@@ -24,8 +35,6 @@ test('the examples of the README compile', async () => {
 
   await Promise.all(Object.keys(FILES).filter(name => name.startsWith('app/') && !(name in files)).map(name => Bun.file(`${root}/${name}`).delete()))
 
-  expect(Object.keys(files)).toHaveLength(11)
-
   await prepare(root)
   await checkTypes(root)
-})
+}

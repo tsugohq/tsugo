@@ -1,6 +1,6 @@
 # @tsugo/turbo
 
-[Turbo 8](https://turbo.hotwired.dev) for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app: links and forms change the page without a reload. It works on a server and on a static site.
+[Turbo 8](https://turbo.hotwired.dev) for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app: links and forms change the page without a reload, and an open page changes when the data changes. Links also work on a static site.
 
 The [handbook of Turbo](https://turbo.hotwired.dev/handbook/introduction) is correct for tsugo too. This package connects Turbo to the islands, the sessions, `csp` and the hot reload.
 
@@ -23,7 +23,7 @@ export default defineConfig({
 })
 ```
 
-Each link and each form now uses Turbo. A page gets one script of 27 kB (gzip). Without the plugin, a page without islands sends no JavaScript.
+Each link and each form now uses Turbo. A page gets one script of 29 kB (gzip). Without the plugin, a page without islands sends no JavaScript.
 
 ## Example: a list with a live filter
 
@@ -243,6 +243,127 @@ HTML has only `get` and `post`, so the field `_method` gives the form the method
 
 A Go action sends the same tags with `*http.Response` and the content type `text/vnd.turbo-stream.html`. Use `html.EscapeString` or `html/template` for each value of a person.
 
+## Example: all the people see the change
+
+`return` is for the person who clicked. `Turbo.broadcast` is for all the people who have the page open.
+
+This function says who can listen, and to what. The name of its file is the name in `<turbo-channel>`. It gets the same context as a page, and `app/hooks/messages.ts` protects it as it protects `/messages`.
+
+```ts
+// app/channels/messages.ts
+import type { Channel } from '@tsugo/turbo'
+
+export default function messages({ session }: Channel) {
+  return `team:${session.get('team')}`
+}
+```
+
+The page of the last example gets one more tag:
+
+```tsx
+// app/views/messages/index.tsx
+import type { Load, Page } from '@tsugo/core'
+
+import { Message } from '@/components/message'
+import { NewMessage } from '@/components/new_message'
+import { listMessages } from '@/models/message'
+
+export async function load({ errors }: Load) {
+  return { messages: await listMessages(), error: errors.text?.[0] }
+}
+
+export default function Messages({ messages, error }: Page<typeof load>) {
+  return (
+    <main>
+      <title>Messages</title>
+
+      <turbo-channel name="messages" />
+
+      <div id="messages">
+        {messages.map(message => <Message key={message.id} {...message} />)}
+      </div>
+
+      <NewMessage error={error} />
+    </main>
+  )
+}
+```
+
+The action sends the message to the team, and an empty form to the person:
+
+```tsx
+// app/actions/messages/create.tsx
+import type { Action } from '@tsugo/core'
+import { Turbo } from '@tsugo/turbo'
+import { z } from 'zod'
+
+import { Message } from '@/components/message'
+import { NewMessage } from '@/components/new_message'
+import { createMessage } from '@/models/message'
+
+export const schema = z.object({ text: z.string().trim().min(3) })
+
+export default async function create({ input, session }: Action<typeof schema>) {
+  const message = await createMessage(input.text)
+
+  Turbo.broadcast(
+    `team:${session.get('team')}`,
+
+    <turbo-stream action="append" target="messages">
+      <template><Message {...message} /></template>
+    </turbo-stream>,
+  )
+
+  return (
+    <turbo-stream action="replace" target="new_message">
+      <template><NewMessage /></template>
+    </turbo-stream>
+  )
+}
+```
+
+In Go, the tag is text. This one updates the page of all who listen to `orders`:
+
+```go
+// app/actions/orders/sync.go
+package orders
+
+import (
+	"go.tsugo.dev/sdk"
+	"go.tsugo.dev/sdk/turbo"
+)
+
+func Sync(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
+	return tsugo.None{}, turbo.Broadcast(c, "orders", `<turbo-stream action="refresh"></turbo-stream>`)
+}
+```
+
+### Which tag to send
+
+- **`refresh`** is the simplest. Each browser loads its own page again, with its own session, and changes only the different parts. The text that a person writes stays. Use it for a dashboard. Many refreshes together become a few page loads, and the person who made the change does not get it.
+- **`append`, `replace` and the others** send the HTML, with no page load. All get the same HTML, so do not put in it something that only one person can see. An element that `append` adds must have an `id`.
+
+### The connection
+
+- A hidden tab has no connection. When the person looks at it again, the page updates itself. After a lost connection it does the same.
+- Each 5 minutes the browser asks again, so the hooks run again. If the session ended, the page goes to the sign-in.
+- Call `Turbo.broadcast` after the transaction. Before that, a page that loads again reads the old data.
+- **For now, a message goes only to the people on the same copy of the server.** With two or more copies, the others do not get it.
+- With HTTP/1.1, a browser opens about 6 connections to a site, and each `<turbo-channel>` uses one. Put a proxy with HTTP/2 in front of the app if a page has more than one or two.
+
+The tag has the attribute `connected` while it listens. This CSS tells the person that the data can be old:
+
+```css
+turbo-channel:not([connected])::after {
+  content: 'No connection. The data can be old.';
+  animation: turbo-channel-late 0s 3s both;
+}
+
+@keyframes turbo-channel-late {
+  from { visibility: hidden }
+}
+```
+
 ## What it adds to Turbo
 
 | Part | What occurs |
@@ -261,9 +382,8 @@ A Go action sends the same tags with `*http.Response` and the content type `text
 ## Good to know
 
 - `data-turbo="false"` on a link, a form or a part of the page gives the normal behavior.
-- The two `<meta>` tags of the layout above are from Turbo. Without them, a refresh replaces the complete page.
+- The two `<meta>` tags of the layout above are from Turbo. Without them, a form that goes back to its page replaces the complete page. A `refresh` changes only the different parts, also without them.
 - An island that must stay from page to page goes in an element with an `id` and `data-turbo-permanent`.
 - Use `window.Turbo` in an island. An import of `@hotwired/turbo` there starts a second copy.
 - `Message` and `NewMessage` above are components of the server. Put `'use client'` in a file only if it needs React in the browser.
 - Without JavaScript, the browser loads the page again after an error, and the text in the form is lost.
-- Live updates for all the people on a page come later.

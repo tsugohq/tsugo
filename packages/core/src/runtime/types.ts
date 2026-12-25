@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
 
 import type { ContentPage } from '@tsugo/core/content/types'
-import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
+import type { ActionEntry, Manifest, PluginEntry } from '@tsugo/core/manifest/scan'
+import type { PluginServer } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash, Messages } from '@tsugo/core/runtime/flash'
@@ -34,6 +35,9 @@ export type Context = {
 type Area = keyof Tsugo.Areas
 
 type FromArea<A extends Area> = [A] extends [never] ? unknown : Tsugo.Areas[A]
+
+/** What a function in the folder of a plugin receives: the context, and what the hooks of the address return. */
+export type InArea<A extends Area = never> = Context & FromArea<A>
 
 /** What `load` receives. Load<'/account'> also has what the hooks of /account return. */
 export type Load<A extends Area = never> = Context & {
@@ -112,9 +116,17 @@ export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefa
   hooks: HookSet
 }
 
+export type PluginRoute = Pick<PluginEntry, 'path' | 'file' | 'folder'> & {
+  run: Loader
+  hooks: HookSet
+  answer: PluginServer['answer']
+}
+
 export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   views: ViewRoute[]
   actions: ActionRoute[]
+  ofPlugins: PluginRoute[]
+  plugins: PluginServer[]
 
   /** The content type of the JSX that an action returns, from a plugin. */
   jsxType?: string

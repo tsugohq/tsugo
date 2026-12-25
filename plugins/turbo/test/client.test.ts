@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, type Mock, spyOn, test } from 'bun:test'
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
@@ -298,4 +298,216 @@ test('a screen reader gets the title of a new page, but not of the first one or 
   send('turbo:before-cache')
 
   expect(announcer()).toBeNull()
+})
+
+type Turbo = { visit: (address: string, options: { refresh: object }) => void; recentRequests: Set<string>; navigator: { currentVisit?: object } }
+
+let turbo: Turbo
+let visits: Mock<Turbo['visit']>
+
+const encoder = new TextEncoder()
+const oldFetch = globalThis.fetch
+
+type Connection = { path: string; send: (event: string, data?: string, id?: string) => void; end: () => void; isStopped: () => boolean }
+
+let connections: Connection[] = []
+let answer: (() => Response) | undefined
+
+/** The server, without a network. */
+const serverFetch = ((path: string, { signal }: { signal: AbortSignal }) => {
+  if (answer) return Promise.resolve(answer())
+
+  let controller: ReadableStreamDefaultController<Uint8Array>
+
+  const body = new ReadableStream<Uint8Array>({
+    start(own) {
+      controller = own
+    },
+  })
+
+  signal.addEventListener('abort', () => controller.error(signal.reason))
+
+  connections.push({
+    path,
+    send: (event, data = '', id = '') => controller.enqueue(encoder.encode(`event: ${event}\nid: ${id}\ndata: ${data}\n\n`)),
+    end: () => controller.close(),
+    isStopped: () => signal.aborted,
+  })
+
+  return Promise.resolve({ ok: true, status: 200, type: 'basic', body } as Response)
+}) as unknown as typeof fetch
+
+const times = (life = 60_000, ping = 60_000) => JSON.stringify({ life, ping })
+const channel = () => document.querySelector('turbo-channel')!
+const isConnected = () => channel().hasAttribute('connected')
+const append = (text: string) => `<turbo-stream action="append" target="list"><template><p>${text}</p></template></turbo-stream>`
+const list = () => [...document.querySelectorAll('#list p')].map(({ textContent }) => textContent)
+
+async function open(name = 'orders', life?: number, ping?: number) {
+  document.body.innerHTML = `<div id="list"></div><turbo-channel name="${name}"></turbo-channel>`
+
+  await Bun.sleep(5)
+
+  connections[0]!.send('open', times(life, ping))
+
+  await Bun.sleep(5)
+}
+
+describe('channels', () => {
+  beforeAll(() => {
+    turbo = (window as unknown as { Turbo: { session: Turbo } }).Turbo.session
+    visits = spyOn(turbo, 'visit').mockImplementation(() => {})
+    globalThis.fetch = serverFetch
+  })
+
+  afterEach(async () => {
+    document.body.innerHTML = ''
+
+    await Bun.sleep(10)
+
+    connections = []
+    answer = undefined
+
+    visits.mockClear()
+  })
+
+  afterAll(() => {
+    globalThis.fetch = oldFetch
+
+    visits.mockRestore()
+  })
+
+  test('it listens while it is on the page', async () => {
+    await open('rooms/7')
+
+    expect([connections[0]!.path, isConnected(), visits.mock.calls.length]).toEqual(['/_channels/rooms/7', true, 0])
+
+    connections[0]!.send('message', append('one'), 'x-1')
+    await Bun.sleep(20)
+
+    expect(list()).toEqual(['one'])
+
+    // A refresh changes the page to the HTML of the server, and Turbo moves an element for a moment.
+    const element = channel()
+
+    element.removeAttribute('connected')
+    expect(isConnected()).toBe(true)
+
+    element.remove()
+    document.body.append(element)
+    await Bun.sleep(10)
+
+    expect([connections.length, connections[0]!.isStopped()]).toEqual([1, false])
+
+    element.setAttribute('name', 'rooms/8')
+    await Bun.sleep(10)
+
+    expect(connections.map(({ path, isStopped }) => [path, isStopped()])).toEqual([['/_channels/rooms/7', true], ['/_channels/rooms/8', false]])
+
+    element.remove()
+    await Bun.sleep(10)
+
+    expect(connections[1]!.isStopped()).toBe(true)
+  })
+
+  test('it asks for a new connection before the old one ends, and shows each message one time', async () => {
+    await open('orders', 30)
+    await Bun.sleep(50)
+
+    expect(connections).toHaveLength(2)
+
+    const [old, next] = connections as [Connection, Connection]
+
+    next.send('open', times())
+    await Bun.sleep(5)
+
+    for (const connection of [old, next]) connection.send('message', append('one'), 'x-1')
+
+    old.send('message', append('two'), 'x-2')
+    await Bun.sleep(20)
+    old.end()
+    await Bun.sleep(170)
+
+    expect(list()).toEqual(['one', 'two'])
+    expect([isConnected(), visits.mock.calls.length]).toEqual([true, 0])
+  })
+
+  test('after silence or an error of the server, it tries again and updates the page', async () => {
+    await open('orders', 60_000, 10)
+    await Bun.sleep(40)
+
+    expect([connections[0]!.isStopped(), isConnected()]).toEqual([true, false])
+
+    answer = () => new Response(null, { status: 503 })
+    dispatchEvent(new Event('online'))
+    await Bun.sleep(10)
+
+    answer = undefined
+    dispatchEvent(new Event('online'))
+    await Bun.sleep(10)
+
+    connections[1]!.send('open', times())
+    await Bun.sleep(200)
+
+    expect(isConnected()).toBe(true)
+    expect(visits.mock.calls).toEqual([[location.href, { action: 'replace', shouldCacheSnapshot: false, refresh: { method: 'morph', scroll: 'preserve' } }] as never])
+  })
+
+  test('it stops after a refusal, and the page loads again only if it listened before', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {})
+
+    answer = () => new Response(null, { status: 404 })
+    document.body.innerHTML = '<turbo-channel name="nothing"></turbo-channel>'
+    await Bun.sleep(170)
+
+    expect(log.mock.calls).toEqual([['<turbo-channel name="nothing"> cannot listen: 404']])
+    expect(visits).not.toHaveBeenCalled()
+
+    answer = undefined
+    await open()
+    answer = () => ({ ok: false, status: 0, type: 'opaqueredirect', body: null }) as Response
+    connections[0]!.end()
+    await Bun.sleep(5)
+    dispatchEvent(new Event('online'))
+    await Bun.sleep(200)
+
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(visits).toHaveBeenCalledTimes(1)
+
+    log.mockRestore()
+  })
+
+  test('a refresh waits for the page and for a form, and the browser ignores its own', async () => {
+    const refresh = async (attributes = '') => {
+      document.body.insertAdjacentHTML('beforeend', `<turbo-stream action="refresh" ${attributes}></turbo-stream>`)
+
+      await Bun.sleep(170)
+    }
+
+    turbo.recentRequests.add('own')
+    await refresh('request-id="own"')
+
+    expect(visits).not.toHaveBeenCalled()
+
+    turbo.navigator.currentVisit = {}
+    await refresh('request-id="other"')
+    await refresh()
+
+    expect(visits).not.toHaveBeenCalled()
+
+    turbo.navigator.currentVisit = undefined
+    document.body.innerHTML = '<form aria-busy="true"></form>'
+    await Bun.sleep(70)
+
+    expect(visits).not.toHaveBeenCalled()
+
+    document.body.innerHTML = '<meta name="turbo-refresh-method" content="replace">'
+    await Bun.sleep(70)
+
+    expect(visits.mock.calls.map(([, { refresh }]) => refresh)).toEqual([{ method: 'replace', scroll: 'preserve' }])
+
+    await refresh('method="morph" scroll="reset"')
+
+    expect(visits.mock.calls[1]![1].refresh).toEqual({ method: 'morph', scroll: 'reset' })
+  })
 })

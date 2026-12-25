@@ -34,11 +34,15 @@ type Stream = {
   'children'?: ReactNode
 }
 
+/** Listens to a function in app/channels: app/channels/rooms/[id].ts is name="rooms/7". It has the attribute "connected" while it listens. */
+type ChannelTag = Attributes & { name: string }
+
 declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {
       'turbo-frame': Frame
       'turbo-stream': Stream
+      'turbo-channel': ChannelTag
     }
   }
 }

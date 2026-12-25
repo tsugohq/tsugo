@@ -50,7 +50,7 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
 
   const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'))
   const bridge = go && createBridge(join(folder, 'actions'), env)
-  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, send: bridge!.send })
+  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, ...bridge! })
 
   await bridge?.start()
 
@@ -87,12 +87,12 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     await stop()
   }
 
-  return { fetch, stop: close }
+  return { fetch, leave: app.close, stop: close }
 }
 
 /** Opens the port. Gives the address, and the function that closes the server and the deps. */
 export async function openServer(input: ServerInput, folder: string, env: Environment) {
-  const { fetch, stop } = await createServer(input, folder, env)
+  const { fetch, leave, stop } = await createServer(input, folder, env)
 
   const server = Bun.serve({
     port: Number(env.PORT ?? 3000),
@@ -117,6 +117,8 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
   })
 
   const close = async () => {
+    leave()
+
     await server.stop()
     await stop()
   }

@@ -69,6 +69,8 @@ export async function serve(root: string, env: Record<string, string | undefined
   const server = Bun.serve({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, fetch })
 
   const close = async () => {
+    app.close()
+
     await server.stop(true)
     await closeApp()
   }

@@ -10,6 +10,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - **An action can be a `.tsx` file and return a `<turbo-stream>`**, or more than one. tsugo writes the content type. In a browser without JavaScript, the action goes back to the page. A Go action sends the same tags with `*http.Response`.
 - **A form can use PATCH, PUT and DELETE**, also without JavaScript and without a plugin: `<form method="post">` with `<input type="hidden" name="_method" value="patch" />`. `tsugo dev` says when the field is missing.
 - With Turbo, a form with errors keeps its text, and a second click does not send it again.
+- **Live pages.** `<turbo-channel name="orders" />` listens, the function in `app/channels/orders.ts` says who can listen and to what, and `Turbo.broadcast("orders", <turbo-stream action="refresh" />)` changes the page of all who listen. In Go: `turbo.Broadcast(c, "orders", tag)`, from `go.tsugo.dev/sdk/turbo`. The hooks protect a channel as they protect a page. After a lost connection, the page updates itself. For now, a message goes only to the people who are on the same copy of the server.
+- A plugin can have its own folder in `app/`, with `server`: each file is a function with an address, and the hooks of that address protect it.
 - A plugin can add a script to each page, with `client`, and name the styles that the script adds, with `styles`.
 - `tsugo dev` shows a warning when the answer of an action has the settings or the session, for example after `return ctx`.
 

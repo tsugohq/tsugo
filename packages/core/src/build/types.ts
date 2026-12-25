@@ -82,10 +82,12 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
     add(file, `ActionCheck<${listOf([...hooks, file])}, ${typeOf(file)}> = null! as RunOf<${typeOf(file)}>`)
   }
 
+  for (const { file, hooks } of manifest.ofPlugins) add(file, `PluginCheck<${listOf([...hooks, file])}> = null! as RunOf<${typeOf(file)}>`)
+
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LiveCheck, LoadCheck, LoadOf, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, LiveCheck, LoadCheck, LoadOf, PluginCheck, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }

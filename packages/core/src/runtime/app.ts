@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 
 import { fileFor, type Formats, METHODS } from '@tsugo/core/config/routes'
-import { areaOf, comparePaths, fillPath, paramsOf, shapeOf } from '@tsugo/core/manifest/path'
+import { areaOf, comparePaths, fillPath, paramsOf, pluginPath, shapeOf } from '@tsugo/core/manifest/path'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
@@ -13,10 +13,11 @@ import { isForm } from '@tsugo/core/runtime/input'
 import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere } from '@tsugo/core/runtime/origin'
+import { withPerson } from '@tsugo/core/runtime/person'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
-import type { ActionRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
+import type { ActionRoute, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
 import { ERRORS, forVisit, visitOf } from '@tsugo/core/runtime/visit'
 
 export type AppParts = {
@@ -40,7 +41,12 @@ export type AppParts = {
   onHint?: (text: string) => void
 }
 
-export type App = { fetch: (request: Request) => Promise<Response> }
+export type App = {
+  fetch: (request: Request) => Promise<Response>
+
+  /** Ends the connections of the plugins. The other requests can finish. */
+  close: () => void
+}
 
 type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session; flash: Flash }) => Promise<Response>
 
@@ -49,7 +55,7 @@ export const HEALTH = '/up'
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
-  const { views, actions, redirects, subdomains, notFound, offline, content, jsxType } = routes
+  const { views, actions, ofPlugins, plugins, redirects, subdomains, notFound, offline, content, jsxType } = routes
   const base = url && new URL(url)
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
 
@@ -91,7 +97,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
     const toApp = toAppAs(request)
-    const response = await handler({ ...deps, request, params, query: searchParams, settings, session, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp })
+    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
 
     return sessions ? sessions.save(session, response) : response
   }
@@ -146,13 +152,27 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     })
   }
 
+  const ofPlugin = ({ run, hooks, answer: answerOf, file }: PluginRoute, request: Request, params: Record<string, string>) => {
+    if (!isFromHere(request, urlOf(request))) return new Response(null, { status: 403 })
+
+    return answer(request, params, ctx =>
+      runHooks(hooks, ctx, async () => {
+        const value = await run(ctx)
+
+        return value instanceof Response ? value : answerOf(value, ctx, file)
+      }),
+    )
+  }
+
   type Run = (request: Request, params: Record<string, string>) => Response | Promise<Response>
 
-  type Item = { path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute }
+  /** The address of a plugin does not start with the name of its subdomain, so "area" has it. */
+  type Item = { area?: string; path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute }
 
   const items: Item[] = [
     ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, params, ctx => page(route, ctx)) })),
     ...actions.map(route => ({ path: route.path, method: route.method, formats: route.formats, action: route, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
+    ...ofPlugins.map(route => ({ area: areaOf(route.path, subdomains), path: pluginPath(route.folder, route.path), method: 'GET', run: (request: Request, params: Record<string, string>) => ofPlugin(route, request, params) })),
     ...redirects.map(({ path, to, status, formats }) => ({ path, method: 'GET', formats, run: (request: Request, params: Record<string, string>) => moved(fillPath(to, params), status, request) })),
   ]
 
@@ -168,8 +188,8 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     // The worker of the browser asks for it one time, and keeps it.
     if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
-    const own = items.filter(({ path }) => areaOf(path, subdomains) === area)
-    const all = (area ? own.flatMap(item => inArea(item, area)) : own).sort((a, b) => comparePaths(a.path, b.path))
+    const own = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
+    const all = (area ? own.flatMap(item => (item.area ? item : inArea(item, area))) : own).sort((a, b) => comparePaths(a.path, b.path))
 
     // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
     for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
@@ -226,7 +246,16 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return app
   }
 
-  return { fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)) }
+  for (const { start } of plugins) start?.({ assets })
+
+  const close = () => {
+    for (const { stop } of plugins) stop?.()
+  }
+
+  return {
+    fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
+    close,
+  }
 }
 
 /** The address without the name of the subdomain. The complete one works too: http uses it, and a page goes to the short one. */

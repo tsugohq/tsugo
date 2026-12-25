@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"go.tsugo.dev/sdk/internal/app"
 )
 
 const closeTime = 10 * time.Second
@@ -97,7 +99,7 @@ func serve(socket string, parent io.Reader, routes []Route) error {
 	return <-closed
 }
 
-func handler(routes []Route, app *http.Client) http.Handler {
+func handler(routes []Route, client *http.Client) http.Handler {
 	byName := make(map[string]Route, len(routes))
 
 	for _, route := range routes {
@@ -115,8 +117,8 @@ func handler(routes []Route, app *http.Client) http.Handler {
 		} else if err := json.UnmarshalRead(r.Body, &call); err != nil {
 			result = failure(err)
 		} else {
-			call.http = HTTP{ctx: r.Context(), app: app, call: r.Header.Get(callHeader)}
-			result = route.run(r.Context(), call)
+			call.http = HTTP{ctx: r.Context(), app: client, call: r.Header.Get(callHeader)}
+			result = route.run(app.With(r.Context(), senderOf(client, r.Header.Get(callHeader))), call)
 		}
 
 		if result.response != nil {

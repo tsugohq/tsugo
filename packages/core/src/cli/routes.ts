@@ -1,11 +1,12 @@
 import { loadConfig, loadRoutes } from '@tsugo/core/config/load'
-import { areaOf } from '@tsugo/core/manifest/path'
+import { areaOf, pluginPath } from '@tsugo/core/manifest/path'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
+import { foldersOf } from '@tsugo/core/plugin'
 
 export async function runRoutes(root: string) {
-  const { output } = await loadConfig(root)
-  const manifest = scan(root, output, await loadRoutes(root, output))
-  const rows = [...pagesOf(manifest), ...actionsOf(manifest), ...redirectsOf(manifest)]
+  const { output, plugins } = await loadConfig(root)
+  const manifest = scan(root, output, await loadRoutes(root, output), foldersOf(plugins))
+  const rows = [...pagesOf(manifest), ...actionsOf(manifest), ...functionsOf(manifest), ...redirectsOf(manifest)]
 
   if (manifest.notFound) rows.push(['GET', '404', manifest.notFound.file, ''])
 
@@ -19,6 +20,8 @@ export async function runRoutes(root: string) {
 const pagesOf = ({ views, subdomains }: Manifest) => views.map(({ path, file, hooks }) => ['GET', shown(path, subdomains), file, shortNames(hooks)])
 
 const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, hooks }) => [method, shown(path, subdomains), file, shortNames(hooks)])
+
+const functionsOf = ({ ofPlugins }: Manifest) => ofPlugins.map(({ folder, path, file, hooks }) => ['GET', pluginPath(folder, path), file, shortNames(hooks)])
 
 const redirectsOf = ({ redirects, subdomains }: Manifest) => redirects.map(({ path, to, status }) => ['GET', shown(path, subdomains), `${status} to ${to}`, ''])
 

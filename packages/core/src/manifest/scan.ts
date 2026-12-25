@@ -42,6 +42,9 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
   go?: string
 }
 
+/** A function in the folder of a plugin, for example app/channels/orders.ts. Its "path" is /orders, as for its hooks. */
+export type PluginEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> & { folder: string }
+
 export type HookEntry = { area: string; file: string }
 
 export type DepEntry = { name: string; file: string }
@@ -53,6 +56,7 @@ export type SpecialEntry = Pick<ViewEntry, 'file' | 'layouts'>
 export type Manifest = {
   views: ViewEntry[]
   actions: ActionEntry[]
+  ofPlugins: PluginEntry[]
   redirects: RedirectLine[]
 
   /** The first folders that are a subdomain, and not an address of the main site. */
@@ -75,8 +79,8 @@ const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', '
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }): Manifest {
-  if (output === 'static') refuseServerFolders(root)
+export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }, folders: string[] = []): Manifest {
+  if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...folders.map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
   const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !COMPONENT.test(file))
@@ -95,6 +99,7 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
     .sort((a, b) => comparePaths(a.path, b.path))
 
   const actions = actionsIn(root, hooks, lines)
+  const ofPlugins = folders.flatMap(folder => functionsIn(root, folder, hooks))
 
   if (!views.length && !actions.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
 
@@ -103,11 +108,11 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
   checkRedirects(redirects, views)
   refuseEmptySubdomains(subdomains, [...views, ...actions, ...redirects])
   refuseTwoReads(views, actions)
-  refuseUselessHooks(hooks, [...views, ...actions])
+  refuseUselessHooks(hooks, [...views, ...actions, ...ofPlugins])
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, redirects, subdomains, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, redirects, subdomains, hooks, deps: depsIn(root), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -143,6 +148,20 @@ function actionsIn(root: string, hooks: HookEntry[], lines: RouteLine[]): Action
   })
 
   return [...written, ...others].sort((a, b) => comparePaths(a.path, b.path))
+}
+
+function functionsIn(root: string, folder: string, hooks: HookEntry[]): PluginEntry[] {
+  const name = `app/${folder}`
+
+  const entries = codeIn(root, name).map(short => {
+    const path = pathOf(short, name)
+
+    return { folder, path, file: `${name}/${short}`, params: paramsOf(path), hooks: hooksOf(path, hooks) }
+  })
+
+  refuseConflicts(entries)
+
+  return entries.sort((a, b) => comparePaths(a.path, b.path))
 }
 
 function checkAddress(path: string) {
@@ -329,8 +348,8 @@ function refuseUnknownSpecials(files: string[]) {
 }
 
 /** Static files have no server, so an action or a hook would never run. */
-function refuseServerFolders(root: string) {
-  for (const folder of [ACTIONS, HOOKS]) {
+function refuseServerFolders(root: string, folders: string[]) {
+  for (const folder of folders) {
     const [first] = codeIn(root, folder)
 
     if (first) throw new TsugoError(`${folder}/${first} needs a server, but the output is "static"`)

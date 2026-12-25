@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/turbo",
   "version": "0.0.0",
-  "description": "Turbo 8 for a tsugo app: links and forms without a reload, frames and streams.",
+  "description": "Turbo 8 for a tsugo app: links and forms without a reload, and pages that change for all the people who have them open.",
   "license": "MIT",
   "repository": {
     "type": "git",

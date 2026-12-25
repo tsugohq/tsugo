@@ -35,7 +35,7 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | `@tsugo/tailwind` | Tailwind CSS 4 |
 | `@tsugo/postcss` | Your own PostCSS plugins |
 | `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
-| `@tsugo/turbo` | Turbo 8: links and forms without a reload |
+| `@tsugo/turbo` | Turbo 8: links and forms without a reload, and live pages |
 
 ## Tests
 

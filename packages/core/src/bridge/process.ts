@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
+import { keepPerson } from '@tsugo/core/runtime/person'
 
 const START_TIME = 10_000
 
@@ -10,8 +11,18 @@ export type Bridge = {
   /** Starts the program now, and not with the first request. */
   start: () => Promise<void>
   send: GoSend
+
+  /** The function that gets the messages of the Go program to a plugin. */
+  receive: (plugin: string, get: Receive) => void
   close: () => Promise<void>
 }
+
+type Receive = (message: unknown) => void
+
+/** A request that waits for its answer from Go. */
+type Call = { toApp?: ToApp; asPerson: ReturnType<typeof keepPerson> }
+
+type App = { calls: Map<string, Call>; receivers: Map<string, Receive> }
 
 type Program = { socket: string; stopped: Promise<void>; stop: () => Promise<void> }
 
@@ -24,7 +35,7 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   let closed = false
 
   /** The Go function knows only the key of its request. The cookie of the user stays here. */
-  const calls = new Map<string, ToApp>()
+  const app: App = { calls: new Map(), receivers: new Map() }
 
   function open(): Promise<Program> {
     if (closed) return Promise.reject(new Error('The Go program is closed'))
@@ -36,7 +47,7 @@ export function createBridge(binary: string, env: Record<string, string | undefi
       if (current === program) current = undefined
     }
 
-    const program = startProgram(binary, env, calls, forget).catch(error => {
+    const program = startProgram(binary, env, app, forget).catch(error => {
       forget()
 
       throw error
@@ -52,9 +63,9 @@ export function createBridge(binary: string, env: Record<string, string | undefi
 
     async send(name, body, signal, toApp) {
       const key = crypto.randomUUID()
-      const end = () => void calls.delete(key)
+      const end = () => void app.calls.delete(key)
 
-      if (toApp) calls.set(key, toApp)
+      app.calls.set(key, { toApp, asPerson: keepPerson() })
 
       // The answer can be compressed already, and goes to the browser as it is.
       const post = async ({ socket }: Program) => {
@@ -93,6 +104,8 @@ export function createBridge(binary: string, env: Record<string, string | undefi
       }
     },
 
+    receive: (plugin, get) => void app.receivers.set(plugin, get),
+
     async close() {
       closed = true
 
@@ -130,14 +143,19 @@ function withEnd(body: ReadableStream<Uint8Array>, onEnd: () => void): ReadableS
   })
 }
 
-/** Receives the requests of c.HTTP to the actions of the app. */
-function openApp(socket: string, calls: Map<string, ToApp>) {
+/** Receives the requests of c.HTTP to the actions of the app, and the messages to a plugin. */
+function openApp(socket: string, { calls, receivers }: App) {
   return Bun.serve({
     unix: socket,
     idleTimeout: 0,
 
-    fetch(request) {
-      const toApp = calls.get(request.headers.get('x-tsugo-call') ?? '')
+    async fetch(request) {
+      const call = calls.get(request.headers.get('x-tsugo-call') ?? '')
+      const plugin = request.headers.get('x-tsugo-plugin')
+
+      if (plugin) return receive(plugin, await request.json(), call)
+
+      const toApp = call?.toApp
 
       if (!toApp) return Response.json({ errors: { input: ['The request of this function already ended'] } }, { status: 410 })
 
@@ -149,19 +167,31 @@ function openApp(socket: string, calls: Map<string, ToApp>) {
       // Without a name in the options of Go, the action receives the host of the user.
       if (headers.get('host') === 'app') headers.delete('host')
 
-      return toApp(pathname + search, { method: request.method, headers, body: request.body, signal: request.signal })
+      return call.asPerson(() => toApp(pathname + search, { method: request.method, headers, body: request.body, signal: request.signal }))
     },
 
     error: () => Response.json({ errors: {} }, { status: 500 }),
   })
+
+  /** A message can also come after the answer, from a goroutine. Then nobody knows the person. */
+  function receive(plugin: string, message: unknown, call?: Call): Response {
+    const get = receivers.get(plugin)
+
+    if (!get) return new Response(`the app does not have the plugin in tsugo.config.ts`, { status: 404 })
+
+    if (call) call.asPerson(() => get(message))
+    else get(message)
+
+    return new Response(null, { status: 204 })
+  }
 }
 
-async function startProgram(binary: string, env: Record<string, string | undefined>, calls: Map<string, ToApp>, onStop: () => void): Promise<Program> {
+async function startProgram(binary: string, env: Record<string, string | undefined>, parts: App, onStop: () => void): Promise<Program> {
   // Only this user can open the folder, and so the socket.
   const folder = mkdtempSync(join(tmpdir(), 'tsugo-'))
   const socket = join(folder, 's')
   const appSocket = join(folder, 'app')
-  const app = openApp(appSocket, calls)
+  const app = openApp(appSocket, parts)
 
   // The Go program does not need the key of the sessions.
   const child = Bun.spawn([binary], {

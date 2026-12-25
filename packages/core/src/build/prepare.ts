@@ -9,6 +9,7 @@ import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/lo
 import { llmsText } from '@tsugo/core/content/llms'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
+import { foldersOf } from '@tsugo/core/plugin'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
 import type { Routes } from '@tsugo/core/runtime/types'
@@ -29,7 +30,7 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 /** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
 export async function prepare(root: string, isDev = false, folder?: string): Promise<Project> {
   const config = await loadConfig(root)
-  const manifest = scan(root, config.output, await loadRoutes(root, config.output))
+  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins))
 
   const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev, folder), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
@@ -38,7 +39,7 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   if (manifest.offline && !pwa.head) throw new TsugoError(`${manifest.offline.file} is for a PWA, and this app is not one. Add public/icon.png.`)
 
   const go = built ? { ...built, bridge: createBridge(built.binary, process.env) } : undefined
-  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go.routes, send: go.bridge.send })
+  const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go.routes, ...go.bridge })
 
   if (config.output === 'static') refuseHooks(manifest, routes)
 
@@ -70,7 +71,7 @@ function refuseHooks(manifest: Manifest, { views }: Routes) {
 
 /** The config without functions: names of secrets, and never their values. */
 export function plainConfig({ plugins, ...config }: LoadedConfig) {
-  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType }) => ({ name, layouts, components, scripts, styles, jsxType })) }
+  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType, server }) => ({ name, layouts, components, scripts, styles, jsxType, server })) }
 }
 
 /** An editor reads these files, so they change only when their text changes. */

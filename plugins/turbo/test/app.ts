@@ -266,7 +266,7 @@ export const writeFiles = (root: string, files: Files) => Promise.all(Object.ent
 export async function serve(root: string) {
   const project = await prepare(root)
   const { config, manifest, assets, entry, files } = project
-  const { fetch } = await createServer({ modules: (await import(entry)).modules, manifest, assets, config }, root, { SESSION_SECRET: 'a-secret-of-32-characters-or-more!' })
+  const { fetch, leave } = await createServer({ modules: (await import(entry)).modules, manifest, assets, config }, root, { SESSION_SECRET: 'a-secret-of-32-characters-or-more!' })
   const own = new Map(files.map(({ name, content }) => [`/_tsugo/${name}`, content]))
 
   const answer = (request: Request) => {
@@ -276,5 +276,5 @@ export async function serve(root: string) {
     return file ? new Response(file) : fetch(request)
   }
 
-  return { ...project, answer }
+  return { ...project, answer, leave }
 }

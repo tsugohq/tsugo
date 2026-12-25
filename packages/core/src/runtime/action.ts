@@ -39,7 +39,7 @@ export async function runAction({ schema, run, name, method, path }: ActionRoute
   if (isJsx(value)) {
     if (!jsxType) throw new TsugoError(`${method} ${path} returns JSX. That needs a plugin that knows what to do with it in the browser, for example turbo() from @tsugo/turbo.`)
 
-    return new Response(await partToHtml(value, ctx, assets), { headers: { 'content-type': `${jsxType}; charset=utf-8` } })
+    return new Response(await partToHtml(value, { params: ctx.params, address: pageOf(ctx.request) ?? undefined }, assets), { headers: { 'content-type': `${jsxType}; charset=utf-8` } })
   }
 
   if (onHint) {

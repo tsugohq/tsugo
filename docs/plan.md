@@ -552,8 +552,8 @@ The repository is public since 2026-12-22.
 ## 11. Live pages with Turbo
 
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
-its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh and forms
-are built (`plugins/turbo`, 2026-12-24). The channels and the database are not.
+its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh, forms
+and channels are built (`plugins/turbo`, 2026-12-24). The database and WebSocket are not.
 
 ### The idea
 
@@ -572,7 +572,7 @@ part that Turbo leaves to the server: who listens, and how a message goes to the
 The rule to remember: `return` is for the person who clicked, and `Turbo.broadcast` is for all the people
 in the channel.
 
-Without the plugin, a page continues to send no JavaScript. The script has 27 kB (gzip), with Turbo.
+Without the plugin, a page continues to send no JavaScript. The script has 29 kB (gzip), with Turbo.
 
 ### A complete example
 
@@ -818,7 +818,11 @@ For the two:
 - A hidden tab closes its connection. When the person looks at it again, it connects and does one `refresh`.
 - After a lost connection it does the same, because the messages of that time are lost. The attribute
   `connected` lets the CSS show that there is no network.
-- The connection ends when the session ends, and when the server stops.
+- The connection ends when the server stops. Each 5 minutes the browser opens a new one, before the old one ends, so the
+  hooks run again and see a session that ended. The server ends each connection after 6 minutes.
+- The first `refresh` goes out at once, and the next ones wait half a second, so 100 changes become a few page loads.
+- A change between the HTML of a page and its connection does not show until the next message. Turbo in Rails has the same
+  limit.
 
 A WebSocket needs its own check of the origin, because a browser lets another site open one.
 
@@ -836,6 +840,7 @@ in happy-dom for the CI.
 | A redirect to another host fails in `fetch` | The request has `X-Tsugo-Visit`. The server answers 204 with `X-Tsugo-Go`, and the browser goes there. The action runs one time |
 | An island in a frame or a stream has no script, because they have no `<head>` | Each island has the address of its script, and the plugin loads it |
 | A form with errors loses its text | `X-Tsugo-Errors` says that the page has errors, and only the different parts change |
+| Turbo ignores a `refresh` while a page loads, and a `refresh` stops a form that waits | The plugin does the refresh itself, after the page and the form |
 | `flash` disappears in a page that loads early | `X-Tsugo-Visit` says `page`, `frame` or `prefetch`, and only `page` uses the message |
 | `csp` stops the style of the progress bar | The plugin gives the text, and the policy has its hash |
 | "Back" after `setSearchParams` loads the page | The entry has the number of the same page, so Turbo does not get the event |
@@ -848,7 +853,8 @@ Not tested: an iPhone.
 
 ### What the core needs
 
-- A plugin can add a folder with routes, so that `app/channels` exists only with this plugin.
+- Done: a plugin can have a folder of the app (`server` in the plugin), so `app/channels` exists only with this plugin. A Go
+  action can send a message to a plugin.
 - Done: a plugin can add a script for the browser, and start and update the islands from outside. An action can be `.tsx`.
 
 ### Database

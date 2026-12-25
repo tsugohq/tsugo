@@ -2,7 +2,8 @@ import { afterAll, expect, test } from 'bun:test'
 
 import { createDev } from '@tsugo/core/adapters/dev'
 
-import { FILES, makeApp, removeApps, serve, writeFiles } from '@test/app'
+import { type Files, FILES, makeApp, removeApps, serve, writeFiles } from '@test/app'
+import { LIVE } from '@test/live'
 
 afterAll(removeApps)
 
@@ -46,9 +47,9 @@ async function open(address: string) {
 const started = `[...document.querySelectorAll('tsugo-island')].every(element => Object.keys(element).some(key => key.startsWith('__reactContainer')))`
 const text = (name: string) => `document.querySelector(${JSON.stringify(name)})?.textContent`
 
-async function start() {
-  const root = await makeApp()
-  const { answer } = await serve(root)
+async function start(files: Files = {}) {
+  const root = await makeApp(files)
+  const { answer, leave } = await serve(root)
   const visits: string[] = []
 
   const outside = Bun.serve({
@@ -67,6 +68,7 @@ async function start() {
   const server = Bun.serve({
     port: 0,
     hostname: 'localhost',
+    idleTimeout: 0,
 
     fetch(request) {
       requests.push([new URL(request.url).pathname, request.headers.get('x-tsugo-visit') ?? []].flat().join(' '))
@@ -79,7 +81,7 @@ async function start() {
 
   Object.assign(shop, { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: outside.url.origin, notes: [] })
 
-  return { server, shop, visits, requests, [Symbol.dispose]: () => void [server, outside].map(one => one.stop(true)) }
+  return { server, shop, visits, requests, leave, [Symbol.dispose]: () => void [server, outside].map(one => one.stop(true)) }
 }
 
 inBrowser('links, back and forward change the page without a load, and the islands work', async () => {
@@ -445,4 +447,115 @@ inBrowser('the hot reload of dev works on a page that Turbo opened', async () =>
   server.stop(true)
 
   await dev.close()
+})
+
+const chat = ((globalThis as unknown as { chat?: Record<string, string[]> }).chat ??= {})
+
+/** A person of a team, with the chat open. */
+async function join(address: string, team: string) {
+  const page = await open(`${address}enter`)
+
+  await page.read(`fetch('/enter', { method: 'POST', body: new URLSearchParams({ team: '${team}' }) }).then(() => { Turbo.visit('/chat') })`)
+  await page.until(`document.querySelector('turbo-channel')?.hasAttribute('connected') && ${started}`)
+  await page.read(`document.querySelector('#other').value = 'writing'`)
+
+  const count = () => page.read<number>(`document.querySelectorAll('#messages li').length`)
+  const state = () => page.read<object>(`({ isSame, errors, other: document.querySelector('#other').value, isConnected: document.querySelector('turbo-channel').hasAttribute('connected') })`)
+
+  return { ...page, count, state }
+}
+
+const GOOD = { isSame: true, errors: [], other: 'writing', isConnected: true }
+
+inBrowser('a message shows for the two people who have the page open', async () => {
+  using app = await start(LIVE)
+
+  const address = app.server.url.href
+  const [ana, bia] = await Promise.all([join(address, 'two'), join(address, 'two')])
+
+  await ana.read(`(() => { document.querySelector('#new input').value = 'hello'; document.querySelector('#new button').click() })()`)
+  await Promise.all([ana, bia].map(({ until }) => until(`${text('#message_0 .star')} === 'hello off' && ${started}`)))
+  await bia.click('#message_0 .star')
+  await bia.until(`${text('#message_0 .star')} === 'hello on'`)
+  await ana.until(`document.querySelector('#new input').value === ''`)
+
+  expect([await ana.count(), await ana.state()]).toEqual([1, GOOD])
+  expect([await bia.count(), await bia.state()]).toEqual([1, GOOD])
+
+  // The page changes, and its element leaves.
+  await ana.read(`Turbo.visit('/enter')`)
+  await ana.until(`document.title === 'Enter'`)
+  await bia.read(`(() => { document.querySelector('#new input').value = 'again'; document.querySelector('#new button').click() })()`)
+  await bia.until(`${text('#message_1 .star')} === 'again off'`)
+
+  expect(await ana.read<string[]>('errors')).toEqual([])
+  expect(await bia.read<string>(text('#message_0 .star'))).toBe('hello on')
+
+  ana.view.close()
+  bia.view.close()
+})
+
+inBrowser('after a lost connection or a hidden tab, the page has the new data', async () => {
+  using app = await start(LIVE)
+
+  const ana = await join(app.server.url.href, 'lost')
+  const connected = `document.querySelector('turbo-channel').hasAttribute('connected')`
+
+  // For example a deploy.
+  app.leave()
+  chat.lost!.push('while it was away')
+
+  await ana.until(`${text('#message_0 .star')} === 'while it was away off' && ${connected}`)
+
+  expect(await ana.state()).toEqual(GOOD)
+
+  const show = (state: string) => ana.read(`(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => '${state}' }); document.dispatchEvent(new Event('visibilitychange')) })()`)
+
+  await show('hidden')
+  await ana.until(`!${connected}`)
+
+  chat.lost!.push('while it was hidden')
+
+  await Bun.sleep(700)
+
+  expect(await ana.count()).toBe(1)
+
+  await show('visible')
+  await ana.until(`${text('#message_1 .star')} === 'while it was hidden off' && ${connected}`)
+
+  expect(await ana.state()).toEqual(GOOD)
+
+  ana.view.close()
+})
+
+inBrowser('when the session ends, the page goes to the sign-in', async () => {
+  using app = await start(LIVE)
+
+  const ana = await join(app.server.url.href, 'end')
+
+  // For example in another tab.
+  await ana.read(`fetch('/leave', { method: 'POST' }).then(() => true)`)
+  app.leave()
+  await ana.until(`document.title === 'Enter' && location.pathname === '/enter'`)
+
+  expect(await ana.read<object>(`({ isSame, errors, path: location.pathname })`)).toEqual({ isSame: true, errors: [], path: '/enter' })
+
+  ana.view.close()
+})
+
+inBrowser('a slow page shows the last of many changes, with few loads', async () => {
+  using app = await start(LIVE)
+
+  const ana = await join(app.server.url.href, 'full')
+  const loads = () => app.requests.filter(request => request === '/chat page').length
+  const before = loads()
+
+  // Each load takes 400 milliseconds, so many refreshes arrive while the page loads.
+  await ana.read(`fetch('/chat/many', { method: 'POST' }).then(() => true)`)
+  await ana.until(`document.querySelectorAll('#messages li').length === 100`)
+
+  expect(loads() - before).toBeLessThan(6)
+  expect(await ana.state()).toEqual(GOOD)
+
+  ana.view.close()
 })

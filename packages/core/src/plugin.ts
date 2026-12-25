@@ -1,6 +1,20 @@
 import type { BunPlugin } from 'bun'
 
 import type { ContentPage } from '@tsugo/core/content/types'
+import type { Assets } from '@tsugo/core/runtime/assets'
+
+/** The part of a plugin that runs with the server. Each name is an export of its file. */
+export type PluginServer = {
+  /** Makes the answer from the value that a function of the folder returned. */
+  answer: (value: unknown, ctx: { request: Request }, file: string) => Response
+
+  /** Gets a message that a Go action sent to the plugin. */
+  receive?: (message: unknown) => void
+  start?: (app: { assets: Assets }) => void
+
+  /** Ends the connections that stay open. A server cannot stop before that. */
+  stop?: () => void
+}
 
 export type Site = { name: string; url: string; content: ContentPage[] }
 
@@ -32,6 +46,15 @@ export type Plugin = {
   /** The content type of the JSX that an action returns. A form in a browser that does not accept it goes back to its page. */
   jsxType?: string
 
+  /**
+   * A folder of the app that only this plugin uses, and the code that answers for it. With `folder: 'channels'`, the function
+   * in app/channels/orders.ts has the address /_channels/orders, and the hooks of /orders protect it. `file` is an absolute
+   * path, and its module is a PluginServer.
+   */
+  server?: { folder: string; file: string }
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }
+
+export const foldersOf = (plugins: Plugin[]) => plugins.flatMap(({ server }) => server?.folder ?? [])
