@@ -42,6 +42,9 @@ export async function writeStatic(project: Project, settings: Record<string, str
 
   const files = new OutputFiles(temporary)
   const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
+
+  await app.ready
+
   const pages: string[] = []
   const listed: string[] = []
   const redirects: string[] = []

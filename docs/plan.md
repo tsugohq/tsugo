@@ -523,7 +523,7 @@ not here.
 | M8: forms | An action returns a `<turbo-stream>`, and a form shows its result or its errors in the same place |
 | M9: live | `app/channels` and `Turbo.broadcast`: all the open pages of a channel change, with SSE |
 | M10: frames | A part of the page changes alone |
-| M11: database | A change in Postgres from any program updates the pages |
+| M11: copies | Live pages with many copies of the server, and changes from any program |
 | M12: proof | A dashboard with two browsers in the tests, the memory, and a guide |
 | M13: WebSocket | It replaces SSE, and no app changes |
 
@@ -553,7 +553,8 @@ The repository is public since 2026-12-22.
 
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
 its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh, forms,
-channels and frames are built (`plugins/turbo`, 2026-12-24). The database and WebSocket are not.
+channels and frames are built (`plugins/turbo`, 2026-12-24), also for more than one copy of
+the server. WebSocket is not.
 
 ### The idea
 
@@ -862,18 +863,18 @@ Not tested: an iPhone.
 
 ### Database
 
-First, a message stays in one process. Then Postgres sends it, so that it works with two or more servers, and
-with changes that do not come from tsugo:
+Decided by the user on 2026-12-24: the messages stay in the memory, and tsugo has no code of a database. With two or
+more copies of the server, `config/turbo.ts` gives a messenger with `publish` and `subscribe`:
 
-- A trigger sends the name of a channel with `NOTIFY`, and never the data of the row. tsugo then sends a
-  `refresh` to that channel. Postgres sends it only after the transaction.
-- The app adds the trigger in its own migration, for the tables that it chooses. Another project can
-  own the database, for example a Rails app.
-- `LISTEN` needs a direct connection. It does not work through PgBouncer in transaction mode.
-- Postgres does not keep the messages. After a lost connection, all the open pages do one `refresh`.
+- `@tsugo/turbo/redis` and `@tsugo/turbo/ndb` make one from a client. The app makes the client, so tsugo has no such
+  dependency. Each one declares only the methods that it uses, so the typecheck of the app finds a change of the library.
+- For all other systems, the app writes the two functions. The README has the example for Postgres.
+- A copy sends a change first to its own people, and then to the messenger. It is encrypted with `SESSION_SECRET`, because
+  others can write to the same Redis. A text that is not encrypted can only be the name of a channel, for a `refresh`.
+- After a lost connection, all the open pages do one `refresh`, because Redis does not keep the messages.
+- The file runs only when the server starts, so `tsugo build` needs no database.
 
 ### Open decisions
 
 | Decision | Note |
 |---|---|
-| The trigger for Postgres | Its name, and how it makes the name of the channel |

@@ -1,8 +1,10 @@
 import { afterEach, expect, spyOn, test } from 'bun:test'
 
 import { withPerson } from '@tsugo/core/runtime/person'
+import { createSealer } from '@tsugo/core/runtime/seal'
 import { readSse, type SseEvent } from '@tsugo/core/runtime/sse'
 import { listenersOf, TIMES, Turbo } from '@tsugo/turbo/hub'
+import type { Messenger } from '@tsugo/turbo/messenger'
 import { answer, receive, start, stop } from '@tsugo/turbo/server'
 
 const usual = { ...TIMES }
@@ -139,6 +141,63 @@ test('a mistake has a clear message', async () => {
 
   expect(log.mock.calls[0]![0]).toBe('Turbo.broadcast("a", …)')
   expect(page.messages()).toEqual([])
+
+  log.mockRestore()
+})
+
+test('with other copies, each change goes out encrypted, and a text from outside is the name of a channel', async () => {
+  const log = spyOn(console, 'error').mockImplementation(() => {})
+  const sent: string[] = []
+  let get: Parameters<Messenger['subscribe']>
+
+  const messenger: Messenger = { publish: text => sent.push(text), subscribe: (...values) => void (get = values) }
+  const sealer = (purpose: string) => createSealer('a-secret-of-32-characters-or-more!', purpose)
+  const [mine, wrong] = await Promise.all([sealer('tsugo turbo 1'), sealer('other')])
+  const change = { name: 'a', html: '<b>two</b>', id: 'other-1' }
+
+  await start({ assets: { css: [], islands: {}, scripts: [] }, config: async () => messenger, sealer })
+
+  const page = read(listen('a'))
+
+  // From Go, and for a channel that nobody listens to here.
+  receive({ name: 'a', html: '<b>one</b>' })
+  Turbo.broadcast('b', <i>secret</i>)
+
+  await Bun.sleep(20)
+
+  expect(page.messages()).toEqual(['<b>one</b>'])
+  expect(sent).toHaveLength(2)
+  expect(sent.join()).not.toContain('secret')
+  expect(await mine.open(sent[1]!.replace('tsugo1.', ''))).toMatchObject({ name: 'b', html: '<i>secret</i>' })
+
+  // Its own text, one of another copy, one with another secret, a trigger, and a new connection.
+  for (const text of [sent[0]!, `tsugo1.${await mine.seal(change)}`, `tsugo1.${await wrong.seal(change)}`, 'a', '<b>evil</b>']) get![0](text)
+
+  await Bun.sleep(20)
+
+  expect(page.messages()).toEqual(['<b>one</b>', '<b>two</b>', '<turbo-stream action="refresh"></turbo-stream>'])
+  expect(page.events.at(-2)!.id).toBe('other-1')
+  expect(log.mock.calls.map(([text]) => text)).toEqual(['A copy of the server with another SESSION_SECRET sent a live change. This copy cannot read it.'])
+
+  // A long message of Go does not go out after a short one.
+  receive({ name: 'b', html: 'long'.repeat(500_000) })
+  receive({ name: 'b', html: 'short' })
+
+  await Bun.sleep(100)
+
+  expect(sent.slice(2).map(text => text.length > 100_000)).toEqual([true, false])
+
+  get![1]()
+  await Bun.sleep(TIMES.join + 50)
+
+  expect(page.messages()).toHaveLength(4)
+
+  // Development can have no messenger.
+  await start({ assets: { css: [], islands: {}, scripts: [] }, config: async () => undefined, sealer })
+  receive({ name: 'a', html: '<b>alone</b>' })
+  await Bun.sleep(20)
+
+  expect(sent).toHaveLength(4)
 
   log.mockRestore()
 })

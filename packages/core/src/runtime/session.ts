@@ -1,6 +1,6 @@
 import type { Messages } from '@tsugo/core/runtime/flash'
 import type { Errors } from '@tsugo/core/runtime/input'
-import { createSealer } from '@tsugo/core/runtime/seal'
+import { createSealer, type Sealer } from '@tsugo/core/runtime/seal'
 
 const DAY = 24 * 60 * 60 * 1000
 const LIFE = 14 * DAY
@@ -99,6 +99,9 @@ export class Session {
 export type Sessions = {
   open: (request: Request) => Promise<Session>
   save: (session: Session, response: Response) => Promise<Response>
+
+  /** Another key from the same secret. */
+  sealer: (purpose: string) => Promise<Sealer>
 }
 
 export async function createSessions(secret: string, secure: boolean): Promise<Sessions> {
@@ -109,6 +112,8 @@ export async function createSessions(secret: string, secure: boolean): Promise<S
   const flags = `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
 
   return {
+    sealer: purpose => createSealer(secret, purpose),
+
     async open(request) {
       const text = cookieOf(request, name)
 

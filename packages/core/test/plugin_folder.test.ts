@@ -2,6 +2,7 @@ import { afterAll, expect, spyOn, test } from 'bun:test'
 import { join } from 'node:path'
 
 import { createDev } from '@tsugo/core/adapters/dev'
+import { createServer } from '@tsugo/core/adapters/server'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
 import { runRoutes } from '@tsugo/core/cli/routes'
@@ -15,12 +16,15 @@ const FILES: Files = {
 
   'tsugo.config.ts': `
     import { join } from 'node:path'
-    export default { name: 'My app', url: 'https://example.com', output: 'server', plugins: [{ name: 'feeds', server: { folder: 'feeds', file: join(import.meta.dir, 'plugin.ts') } }] }`,
+    export default { name: 'My app', url: 'https://example.com', output: 'server', plugins: [{ name: 'feeds', server: { folder: 'feeds', file: join(import.meta.dir, 'plugin.ts'), config: 'config/feeds.ts' } }] }`,
 
   'plugin.ts': `
     const life = ((globalThis as unknown as { life?: string[] }).life ??= [])
     export const answer = (value: unknown, { request }: { request: Request }, file: string) => Response.json({ value, file, path: new URL(request.url).pathname })
-    export const start = ({ assets }: { assets: object }) => void life.push('start ' + ('islands' in assets))
+    export async function start({ assets, config, sealer }: { assets: object; config?: () => Promise<unknown>; sealer: (purpose: string) => Promise<{ seal: (value: unknown) => Promise<string> }> }) {
+      if (config) life.push('config ' + await config() + ' ' + (await (await sealer('a')).seal(1)).length)
+      life.push('start ' + ('islands' in assets))
+    }
     export const stop = () => void life.push('stop')`,
 
   'config/routes.ts': "import { routes } from '@tsugo/core'\n\nexport default routes(({ subdomain }) => { subdomain('admin') })",
@@ -57,6 +61,43 @@ test('a plugin answers for a folder of the app, and the hooks of the same addres
   expect(life.filter(text => text === 'stop')).toHaveLength(life.length / 2)
 
   await checkTypes(root)
+})
+
+test('the file of the app for a plugin runs only when the server starts, and an error stops the start', async () => {
+  const life = ((globalThis as unknown as { life?: string[] }).life ??= [])
+  const config = `const life = (globalThis as unknown as { life: string[] }).life\nlife.push('file')\nif (process.env.NO_FEEDS) throw new Error('no address')\nexport default 7`
+  const root = await makeApp({ ...FILES, 'config/feeds.ts': config })
+
+  life.length = 0
+
+  const { assets, config: settings, entry, manifest } = await prepare(root)
+
+  expect(life).toEqual([])
+
+  const start = async () => createServer({ modules: (await import(entry)).modules, manifest, assets, config: settings }, root, { SESSION_SECRET: 'a-secret-of-32-characters-or-more!' })
+
+  const { stop, leave } = await start()
+
+  expect(life).toEqual(['file', 'config 7 39', 'start true'])
+
+  leave()
+
+  await stop()
+
+  // Dev shows the error, and works after the correction.
+  process.env.NO_FEEDS = '1'
+
+  const dev = await createDev(root, () => {})
+  const response = await dev.fetch(new Request('http://localhost/', { headers: { host: 'localhost' } }))
+
+  delete process.env.NO_FEEDS
+
+  await dev.close()
+
+  expect(response.status).toBe(500)
+  expect(await response.text()).toContain('no address')
+
+  await expect(prepare(await makeApp({ 'app/views/index.tsx': page('home'), 'plugin.ts': FILES['plugin.ts']!, 'tsugo.config.ts': FILES['tsugo.config.ts']!.replace("'server', plugins", "'static', plugins"), 'config/feeds.ts': config }))).rejects.toThrow('config/feeds.ts needs a server')
 })
 
 test('tsugo routes shows them', async () => {

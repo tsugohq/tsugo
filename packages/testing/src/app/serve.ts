@@ -31,19 +31,21 @@ export async function serve(root: string, env: Record<string, string | undefined
 
   const { values, stop } = await startDeps(routes.deps, settings)
 
+  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
+
   const closeApp = async () => {
     await go?.bridge.close()
     await stop()
   }
 
-  // A Go program that does not start must not leave the deps open.
-  await go?.bridge.start().catch(async error => {
+  // A Go program or a plugin that does not start must not leave the deps open.
+  await Promise.all([go?.bridge.start(), app.ready]).catch(async error => {
+    app.close()
+
     await closeApp()
 
     throw error
   })
-
-  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
 
   async function fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)

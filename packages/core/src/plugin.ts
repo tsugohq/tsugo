@@ -2,6 +2,7 @@ import type { BunPlugin } from 'bun'
 
 import type { ContentPage } from '@tsugo/core/content/types'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { Sealer } from '@tsugo/core/runtime/seal'
 
 /** The part of a plugin that runs with the server. Each name is an export of its file. */
 export type PluginServer = {
@@ -10,10 +11,22 @@ export type PluginServer = {
 
   /** Gets a message that a Go action sent to the plugin. */
   receive?: (message: unknown) => void
-  start?: (app: { assets: Assets }) => void
+
+  /** The app waits for it. An error here stops the start. */
+  start?: (app: PluginStart) => void | Promise<void>
 
   /** Ends the connections that stay open. A server cannot stop before that. */
   stop?: () => void
+}
+
+export type PluginStart = {
+  assets: Assets
+
+  /** Runs the file of the app that "config" names, and gives its default export. Undefined if the app does not have the file. */
+  config?: () => Promise<unknown>
+
+  /** Encrypts values that only the copies of this app can read, with SESSION_SECRET. A static site has none. */
+  sealer?: (purpose: string) => Promise<Sealer>
 }
 
 export type Site = { name: string; url: string; content: ContentPage[] }
@@ -49,9 +62,10 @@ export type Plugin = {
   /**
    * A folder of the app that only this plugin uses, and the code that answers for it. With `folder: 'channels'`, the function
    * in app/channels/orders.ts has the address /_channels/orders, and the hooks of /orders protect it. `file` is an absolute
-   * path, and its module is a PluginServer.
+   * path, and its module is a PluginServer. `config` is a file that the app can have, for example "config/turbo.ts". It runs
+   * only when the server starts, so a build needs no database.
    */
-  server?: { folder: string; file: string }
+  server?: { folder: string; file: string; config?: string }
 
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]

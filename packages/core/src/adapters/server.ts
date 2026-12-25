@@ -62,6 +62,17 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
 
   const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
 
+  const close = async () => {
+    await bridge?.close()
+    await stop()
+  }
+
+  await app.ready.catch(async error => {
+    await close()
+
+    throw error
+  })
+
   async function fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
     const isRead = request.method === 'GET' || request.method === 'HEAD'
@@ -80,11 +91,6 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) return new Response(null, { status: 304, headers: response.headers })
 
     return compress(request, response)
-  }
-
-  const close = async () => {
-    await bridge?.close()
-    await stop()
   }
 
   return { fetch, leave: app.close, stop: close }

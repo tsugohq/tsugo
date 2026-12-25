@@ -46,6 +46,9 @@ export type App = {
 
   /** Ends the connections of the plugins. The other requests can finish. */
   close: () => void
+
+  /** The plugins started. Without this, the app must not answer. */
+  ready: Promise<unknown>
 }
 
 type Handler = (ctx: Record<string, unknown> & { request: Request; params: Record<string, string>; session: Session; flash: Flash }) => Promise<Response>
@@ -246,15 +249,16 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return app
   }
 
-  for (const { start } of plugins) start?.({ assets })
+  const ready = Promise.all(plugins.map(async ({ server, config }) => server.start?.({ assets, config, sealer: sessions?.sealer })))
 
   const close = () => {
-    for (const { stop } of plugins) stop?.()
+    for (const { server } of plugins) server.stop?.()
   }
 
   return {
     fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
     close,
+    ready,
   }
 }
 

@@ -1,4 +1,4 @@
-import { rmSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 
 import type { BuildArtifact, BuildConfig, BuildOutput, BunPlugin } from 'bun'
@@ -44,7 +44,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
-  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands)
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, configsOf(root, plugins, output === 'static'))
 
   await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
@@ -78,7 +78,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   return { modules, entry: entry.path, assets, files }
 }
 
-async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>) {
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, configs: string[]) {
   const files = [
     ...new Set([
       ...manifest.views.flatMap(filesOf),
@@ -88,7 +88,12 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     ]),
   ]
   const imports = files.map((file, i) => `import * as m${i} from ${JSON.stringify(resolve(root, file))}`)
-  const names = files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`)
+
+  const names = [
+    ...files.map((file, i) => `  ${JSON.stringify(file)}: m${i},`),
+    ...configs.map(file => `  ${JSON.stringify(file)}: { config: async () => (await import(${JSON.stringify(resolve(root, file))})).default },`),
+  ]
+
   const entry = entryIn(work)
 
   await Bun.write(entry, `${imports.join('\n')}\n\nexport const modules = {\n${names.join('\n')}\n}\n`)
@@ -102,6 +107,15 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     metafile: true,
     plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
   })
+}
+
+/** The files of the app for its plugins. They run only when the server starts. */
+function configsOf(root: string, plugins: Plugin[], isStatic: boolean): string[] {
+  const files = plugins.flatMap(({ server }) => server?.config ?? []).filter(file => existsSync(join(root, file)))
+
+  if (isStatic && files.length) throw new TsugoError(`${files[0]} needs a server, but the output is "static"`)
+
+  return files
 }
 
 async function buildClient(root: string, work: string, plugins: Plugin[], islands: Island[], isDev: boolean) {

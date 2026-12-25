@@ -126,7 +126,7 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   views: ViewRoute[]
   actions: ActionRoute[]
   ofPlugins: PluginRoute[]
-  plugins: PluginServer[]
+  plugins: Array<{ server: PluginServer; config?: () => Promise<unknown> }>
 
   /** The content type of the JSX that an action returns, from a plugin. */
   jsxType?: string

@@ -348,7 +348,7 @@ func Sync(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
 - A hidden tab has no connection. When the person looks at it again, the page updates itself. After a lost connection it does the same.
 - Each 5 minutes the browser asks again, so the hooks run again. If the session ended, the page goes to the sign-in.
 - Call `Turbo.broadcast` after the transaction. Before that, a page that loads again reads the old data.
-- **For now, a message goes only to the people on the same copy of the server.** With two or more copies, the others do not get it.
+- With two or more copies of the server, for example three containers, add [one file](#more-than-one-copy-of-the-server).
 - With HTTP/1.1, a browser opens about 6 connections to a site, and each `<turbo-channel>` uses one. Put a proxy with HTTP/2 in front of the app if a page has more than one or two.
 
 The tag has the attribute `connected` while it listens. This CSS tells the person that the data can be old:
@@ -363,6 +363,71 @@ turbo-channel:not([connected])::after {
   from { visibility: hidden }
 }
 ```
+
+## More than one copy of the server
+
+With one copy, you need nothing: the messages stay in the memory. With two or more, each copy knows only its own people. The file `config/turbo.ts` gives them a messenger. All the rest of the app stays the same, also the Go actions.
+
+Your app makes the client, and tsugo only uses it. So you choose the library and its version.
+
+**Redis**, with the client of Bun, which reads `REDIS_URL`:
+
+```ts
+// config/turbo.ts
+import { redis } from '@tsugo/turbo/redis'
+import { RedisClient } from 'bun'
+
+export default redis(new RedisClient(), { name: 'shop' })
+```
+
+**[ndb](https://ndb.clowk.in)**, with `pnpm add @thadeu/ndb`, which reads `NDB_URL`:
+
+```ts
+// config/turbo.ts
+import { connect } from '@thadeu/ndb'
+import { ndb } from '@tsugo/turbo/ndb'
+
+export default ndb(connect(), { name: 'shop' })
+```
+
+**All other systems**: write the two functions. This is Postgres, with a direct connection and not through PgBouncer:
+
+```ts
+// config/turbo.ts
+import type { Messenger } from '@tsugo/turbo'
+import { sql } from 'bun'
+
+export default {
+  publish: text => sql.notify('shop_live', text),
+  subscribe: (receive, connected) => sql.listen('shop_live', receive, connected),
+} satisfies Messenger
+```
+
+Postgres refuses a text of 8,000 bytes or more. So send a `refresh` there, or HTML of less than about 5 kB.
+
+- **`name`**: each app needs its own, and staging too. Two apps with the same name on one Redis or ndb get the messages of the other.
+- **`SESSION_SECRET`** must be the same in all the copies. tsugo encrypts the messages with it.
+- `subscribe` calls `connected` each time that its connection works, and the open pages then update. If it throws an error, tsugo calls it again after a second.
+- If the messenger does not work, the app continues. A change then goes only to the people on the same copy.
+- Each copy sends its own changes first to its own people. So two changes at the same moment, on two copies, can have a different order.
+- The file runs only when the server starts, and not in `tsugo build`. Without a database in development, export nothing: `export default process.env.REDIS_URL ? redis(…) : undefined`.
+
+### A change from another program
+
+Send only the name of a channel, for example `team:42`, to the messenger. Each page that listens to it then updates. No data goes with it, so this is safe from a trigger too:
+
+```sql
+CREATE FUNCTION orders_changed() RETURNS trigger AS $$
+BEGIN
+  PERFORM pg_notify('shop_live', 'team:' || COALESCE(NEW.team_id, OLD.team_id));
+  RETURN NULL;
+END $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER orders_changed AFTER INSERT OR UPDATE OR DELETE ON orders
+FOR EACH ROW EXECUTE FUNCTION orders_changed();
+```
+
+With Redis, the command is `PUBLISH turbo:shop team:42`. With ndb, append `{ "text": "team:42" }` to the stream `turbo_shop`.
 
 ## Example: a dashboard with boxes
 

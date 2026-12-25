@@ -11,10 +11,12 @@ test('the examples of the README compile', async () => {
   const text = await Bun.file(`${import.meta.dir}/../README.md`).text()
   const examples = [...text.matchAll(/```tsx?\n\/\/ (\S+)\n([^]*?)```/g)].map(([, name, code]) => [name!, code!] as const)
 
-  // The last example changes files of an earlier one, and both must compile.
-  const versions = [examples.toReversed(), examples].map(list => Object.fromEntries(list))
+  // Some examples change a file of an earlier one, and each version must compile.
+  const versionsOf = Object.groupBy(examples, ([name]) => name)
+  const most = Math.max(...Object.values(versionsOf).map(list => list!.length))
+  const versions = Array.from({ length: most }, (_, i) => Object.fromEntries(Object.values(versionsOf).map(list => list![Math.min(i, list!.length - 1)]!)))
 
-  expect(examples).toHaveLength(19)
+  expect(examples).toHaveLength(22)
 
   for (const files of versions) await compile(files)
 })

@@ -80,11 +80,13 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     if (receive) go?.receive(name!, receive)
   }
 
+  const configOf = (file?: string) => (file ? (modules[file] as { config: () => Promise<unknown> } | undefined)?.config : undefined)
+
   return {
     views,
     actions,
     ofPlugins,
-    plugins: plugins.flatMap(({ server }) => (server ? (modules[server.file] as PluginServer) : [])),
+    plugins: plugins.flatMap(({ server }) => (server ? { server: modules[server.file] as PluginServer, config: configOf(server.config) } : [])),
     jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,

@@ -121,9 +121,18 @@ test('dev answers, shows each change, and stops', async () => {
 
   await writeFiles(root, { 'app/views/index.tsx': page('changed') })
 
-  for (let i = 0; i < 300 && !lines.some(line => line.startsWith('↻ app/views/index.tsx')); i++) await Bun.sleep(10)
+  let html = ''
 
-  expect(lines.join('\n')).toContain('↻ app/views/index.tsx')
+  for (let i = 0; i < 300 && !html.includes('changed'); i++) {
+    await Bun.sleep(10)
+
+    html = await (await fetch(url)).text()
+  }
+
+  expect(html).toContain('changed')
+
+  // Just after the start, macOS sometimes gives only the name of the folder.
+  expect(lines.join('\n')).toContain('↻ app')
   expect(await stop('SIGINT')).toEqual([0])
   await expect(fetch(url)).rejects.toThrow()
 })

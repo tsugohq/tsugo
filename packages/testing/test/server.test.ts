@@ -87,6 +87,23 @@ test('a setting without a value names .env.test', async () => {
   expect(serve(root, {})).rejects.toThrow('.env.test')
 })
 
+test('a plugin that does not start gives its error, and the deps stop', async () => {
+  const plugin = `import { join } from 'node:path'
+
+const feeds = { name: 'feeds', server: { folder: 'feeds', file: join(import.meta.dir, 'feeds.ts') } }`
+
+  const root = await makeApp({
+    ...SERVER,
+    'feeds.ts': `export const answer = () => new Response()\n\nexport const start = async () => { throw new Error('no messenger') }`,
+    'app/deps/store.ts': `export default { start: () => 41, stop: () => { Object.assign(globalThis, { isStopped: true }) } }`,
+    'tsugo.config.ts': `${plugin}\n${configFile("output: 'server', pwa: false, plugins: [feeds]")}`,
+  })
+
+  await expect(serve(root, {})).rejects.toThrow('no messenger')
+
+  expect((globalThis as { isStopped?: boolean }).isStopped).toBe(true)
+})
+
 describe('the starter', () => {
   const closing: Array<() => Promise<void>> = []
 

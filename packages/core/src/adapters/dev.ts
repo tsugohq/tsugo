@@ -176,8 +176,8 @@ async function load(root: string, onHint: (text: string) => void): Promise<State
       await stop()
     }
 
-    // A Go program that does not start must not leave the deps open.
-    await go?.bridge.start().catch(async error => {
+    // A Go program or a plugin that does not start must not leave the deps open.
+    await Promise.all([go?.bridge.start(), app.ready]).catch(async error => {
       await close()
 
       throw error
