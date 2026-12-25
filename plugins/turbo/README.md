@@ -349,7 +349,29 @@ func Sync(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {
 - Each 5 minutes the browser asks again, so the hooks run again. If the session ended, the page goes to the sign-in.
 - Call `Turbo.broadcast` after the transaction. Before that, a page that loads again reads the old data.
 - With two or more copies of the server, for example three containers, add [one file](#more-than-one-copy-of-the-server).
-- With HTTP/1.1, a browser opens about 6 connections to a site, and each `<turbo-channel>` uses one. Put a proxy with HTTP/2 in front of the app if a page has more than one or two.
+- Each tab has one WebSocket for all its channels, on the same port as the app. It stays open when Turbo opens another page. You start no other server.
+- The browser only listens. To send, use a form or an action.
+
+A proxy in front of the app must let the WebSocket pass. Caddy does this without configuration. For nginx, write:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  location / {
+    proxy_pass http://app;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+  }
+}
+```
+
+Without this, the channels work too, but over HTTP with one connection for each `<turbo-channel>`. With HTTP/1.1, a browser opens only about 6 to a site. The proxy must send the `Host` of the browser, or the address in `url` must be the address of the site. If not, tsugo refuses the WebSocket, as one from another site, and the channels use HTTP.
 
 The tag has the attribute `connected` while it listens. This CSS tells the person that the data can be old:
 

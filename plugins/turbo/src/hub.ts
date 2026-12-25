@@ -6,25 +6,15 @@ import type { Assets } from '@tsugo/core/runtime/assets'
 import { isJsx, partToHtml } from '@tsugo/core/runtime/jsx'
 import { personRequest } from '@tsugo/core/runtime/person'
 import type { Sealer } from '@tsugo/core/runtime/seal'
+import { closeAll, isHeard, type Message, namesOfAll, sendToAll, TIMES } from '@tsugo/turbo/listeners'
 import { messengerOf, startMessenger } from '@tsugo/turbo/messenger'
 import { ndb } from '@tsugo/turbo/ndb'
 import { redis } from '@tsugo/turbo/redis'
-
-/** Milliseconds. After "life", the browser asks again, so the hooks see a session that ended. */
-export const TIMES = { life: 5 * 60_000, ping: 25_000, join: 500 }
-
-/** The browser opens the new connection first. This one is for a browser that does not do it. */
-const EXTRA_LIFE = 60_000
-
-/** Messages that wait for one slow browser. After that it must connect again. */
-const MOST_WAITING = 200
+import { closeSockets, PURPOSE, socket, ticketFor, useSealer } from '@tsugo/turbo/socket'
+import { eventsOf } from '@tsugo/turbo/sse'
 
 const REFRESH = /^\s*<turbo-stream(?=[^>]*\saction=["']?refresh\b)[^>]*>\s*(?:<template>\s*<\/template>\s*)?<\/turbo-stream>\s*$/
 const REFRESH_TAG = /<turbo-stream(?=[^>]*\saction=["']?refresh\b)(?![^>]*\srequest-id=)/g
-
-type Listener = { send: (event: string) => void; close: () => void }
-
-type Message = { name: string; html: string; person?: string; id: string }
 
 /** The start of a message of tsugo between two copies of the server. All other texts are the name of a channel. */
 const SEALED = 'tsugo1.'
@@ -37,8 +27,6 @@ let count = 0
 const nextId = () => `${start}-${++count}`
 
 let assets: Assets = { css: [], islands: {}, scripts: [] }
-
-const channels = new Map<string, Set<Listener>>()
 
 /** The work of each channel, so that a slow component does not change the order. */
 const queues = new Map<string, Promise<void>>()
@@ -59,7 +47,7 @@ export function broadcast(name: string, tag: ReactElement): void {
   if (!isJsx(tag)) throw new TsugoError(`Turbo.broadcast("${name}", …) needs a <turbo-stream>`)
 
   // Nobody sees it, so the server does not make the HTML. It does not know who listens to the other copies.
-  if (!channels.has(name) && !others) return
+  if (!isHeard(name) && !others) return
 
   const person = numberOf(personRequest())
 
@@ -103,7 +91,7 @@ async function receiveText(text: string, sealer: Sealer) {
 function deliver(message: Message) {
   const { name, html, person } = message
 
-  if (!channels.has(name)) return
+  if (!isHeard(name)) return
 
   if (!REFRESH.test(html)) return send(message)
 
@@ -131,63 +119,9 @@ function endOfWait(name: string) {
 
 function send({ name, html, person, id }: Message) {
   const text = person ? html.replace(REFRESH_TAG, tag => `${tag} request-id="${person}"`) : html
-  const event = eventOf('message', text, id)
 
-  for (const listener of channels.get(name) ?? []) listener.send(event)
+  sendToAll(name, text, id)
 }
-
-const eventOf = (name: string, data: string, id?: string) => `event: ${name}\n${id ? `id: ${id}\n` : ''}${data.split(/\r\n|\r|\n/).map(line => `data: ${line}\n`).join('')}\n`
-
-/** One open page. */
-function listen(name: string): Response {
-  const encoder = new TextEncoder()
-  let listener: Listener
-  let timers: Array<ReturnType<typeof setTimeout>>
-
-  const leave = () => {
-    const all = channels.get(name)
-
-    timers.forEach(clearTimeout)
-    all?.delete(listener)
-
-    if (!all?.size) channels.delete(name)
-  }
-
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const close = () => {
-        leave()
-
-        // A phone without a network does not read. The server would wait for it before it stops.
-        if (controller.desiredSize! < 1) controller.error(new Error('The browser does not read'))
-        else controller.close()
-      }
-
-      const send = (event: string) => {
-        if (controller.desiredSize! < -MOST_WAITING) return close()
-
-        controller.enqueue(encoder.encode(event))
-      }
-
-      listener = { send, close }
-
-      // A proxy closes a silent connection, and the browser uses it to find a dead one.
-      timers = [setInterval(send, TIMES.ping, eventOf('ping', '')), setTimeout(close, TIMES.life + EXTRA_LIFE)]
-
-      if (!channels.has(name)) channels.set(name, new Set())
-
-      channels.get(name)!.add(listener)
-      send(eventOf('open', JSON.stringify(TIMES)))
-    },
-
-    cancel: leave,
-  })
-
-  return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' } })
-}
-
-/** How many pages listen to a channel in this process. */
-export const listenersOf = (name: string) => channels.get(name)?.size ?? 0
 
 async function connectCopies(config: NonNullable<PluginStart['config']>, sealer: Sealer) {
   const messenger = messengerOf(await config())
@@ -200,18 +134,20 @@ async function connectCopies(config: NonNullable<PluginStart['config']>, sealer:
 
   // Texts can be lost before this, so the open pages update.
   const refreshAll = () => {
-    for (const name of channels.keys()) deliver({ name, html: REFRESH_ALL, id: nextId() })
+    for (const name of namesOfAll()) deliver({ name, html: REFRESH_ALL, id: nextId() })
   }
 
   others = { ...startMessenger(messenger, receive, refreshAll), sealer }
 }
 
 export const server: Required<PluginServer> = {
-  answer(name, _, file) {
-    if (typeof name === 'string' && name) return listen(name)
+  answer(name, { request }, file) {
+    if (typeof name !== 'string' || !name) throw new TsugoError(`${file} must return the name of the channel, for example "orders", or a Response such as notFound()`)
 
-    throw new TsugoError(`${file} must return the name of the channel, for example "orders", or a Response such as notFound()`)
+    return request.headers.get('accept')?.startsWith('application/json') ? ticketFor(name) : eventsOf(name)
   },
+
+  socket,
 
   /** From go.tsugo.dev/sdk/turbo. */
   receive(message) {
@@ -224,6 +160,8 @@ export const server: Required<PluginServer> = {
     assets = app.assets
     others = undefined
 
+    useSealer(await app.sealer?.(PURPOSE))
+
     if (app.config && app.sealer) await connectCopies(app.config, await app.sealer('tsugo turbo 1'))
   },
 
@@ -234,6 +172,7 @@ export const server: Required<PluginServer> = {
 
     joined.clear()
 
-    for (const listener of [...channels.values()].flatMap(all => [...all])) listener.close()
+    closeSockets()
+    closeAll()
   },
 }

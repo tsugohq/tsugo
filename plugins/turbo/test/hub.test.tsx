@@ -3,7 +3,8 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { withPerson } from '@tsugo/core/runtime/person'
 import { createSealer } from '@tsugo/core/runtime/seal'
 import { readSse, type SseEvent } from '@tsugo/core/runtime/sse'
-import { listenersOf, TIMES, Turbo } from '@tsugo/turbo/hub'
+import { Turbo } from '@tsugo/turbo/hub'
+import { listenersOf, TIMES } from '@tsugo/turbo/listeners'
 import type { Messenger } from '@tsugo/turbo/messenger'
 import { answer, receive, start, stop } from '@tsugo/turbo/server'
 
@@ -18,7 +19,7 @@ afterEach(() => {
 const request = new Request('http://localhost/')
 const own = new Request('http://localhost/', { headers: { 'x-turbo-request-id': 'own-1' } })
 
-const listen = (name: string) => answer(name, { request }, 'app/channels/a.ts')
+const listen = (name: string) => answer(name, { request }, 'app/channels/a.ts') as Response
 
 /** The events that arrived until now. */
 function read(response: Response) {

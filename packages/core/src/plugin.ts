@@ -7,7 +7,14 @@ import type { Sealer } from '@tsugo/core/runtime/seal'
 /** The part of a plugin that runs with the server. Each name is an export of its file. */
 export type PluginServer = {
   /** Makes the answer from the value that a function of the folder returned. */
-  answer: (value: unknown, ctx: { request: Request }, file: string) => Response
+  answer: (value: unknown, ctx: { request: Request }, file: string) => Response | Promise<Response>
+
+  /**
+   * Gets each WebSocket that a page of the app opens at the address of the folder, for example /_channels. It uses the port of
+   * the app. The hooks do not run for it, because its cookie stays the same for as long as it is open. So give nothing to
+   * a connection before it shows a value that `answer` made, for example one that `sealer` encrypted.
+   */
+  socket?: SocketEvents
 
   /** Gets a message that a Go action sent to the plugin. */
   receive?: (message: unknown) => void
@@ -15,8 +22,18 @@ export type PluginServer = {
   /** The app waits for it. An error here stops the start. */
   start?: (app: PluginStart) => void | Promise<void>
 
-  /** Ends the connections that stay open. A server cannot stop before that. */
+  /** Ends the connections that stay open, also each WebSocket. A server cannot stop before that. */
   stop?: () => void
+}
+
+/** One WebSocket. It is the same object in all the events. After its end, the two functions do nothing. */
+export type Socket = { send: (text: string) => void; close: () => void }
+
+/** An error in one of them goes to the log, and closes only this connection. */
+export type SocketEvents = {
+  open: (socket: Socket) => void | Promise<void>
+  message: (socket: Socket, text: string) => void | Promise<void>
+  close: (socket: Socket) => void | Promise<void>
 }
 
 export type PluginStart = {

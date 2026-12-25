@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, type Mock
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 import { HOT, ISLANDS, KEEP, LOCATION, PAGE } from '@tsugo/core/client/events'
+import { blockLine } from '@tsugo/turbo/client/line'
 import { PROGRESS_BAR } from '@tsugo/turbo/progress_bar'
 
 /** Sends an event as Turbo does, and tells if the plugin stopped it. */
@@ -421,8 +422,231 @@ async function open(name = 'orders', life?: number, ping?: number) {
   await Bun.sleep(5)
 }
 
-describe('channels', () => {
+type Line = { address: string; sent: string[]; say: (text: string) => void; end: () => void }
+
+let lines: Line[] = []
+let isRefused = false
+
+/** A WebSocket without a network. A proxy can refuse it. */
+class TestSocket {
+  static readonly OPEN = 1
+
+  readyState = 1
+  readonly sent: string[] = []
+  readonly #listeners = new Map<string, (event: object) => void>()
+
+  constructor(address: URL) {
+    const line = { address: address.href, sent: this.sent, say: (text: string) => this.#listeners.get('message')?.({ data: text }), end: () => this.close() }
+
+    lines.push(line)
+    setTimeout(() => (isRefused ? this.close() : line.say('open 60000 60000')))
+  }
+
+  send(text: string) {
+    this.sent.push(text)
+  }
+
+  close() {
+    if (this.readyState === 3) return
+
+    this.readyState = 3
+    this.#listeners.get('close')?.({})
+  }
+
+  addEventListener(name: string, listener: (event: object) => void) {
+    this.#listeners.set(name, listener)
+  }
+
+  removeEventListener(name: string) {
+    this.#listeners.delete(name)
+  }
+}
+
+describe('channels with a WebSocket', () => {
+  const oldSocket = globalThis.WebSocket
+  let asked: string[] = []
+
+  const ticketFetch = ((path: string, { headers }: { headers: { accept: string } }) => {
+    asked.push(`${path} ${headers.accept}`)
+
+    if (answer) return Promise.resolve(answer())
+
+    return Promise.resolve(Response.json({ ticket: `for-${path.split('/').at(-1)}` }))
+  }) as unknown as typeof fetch
+
+  const show = (state: string) => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state })
+    send('visibilitychange')
+  }
+
+  const page = async (...names: string[]) => {
+    document.body.innerHTML = `<div id="list"></div>${names.map(name => `<turbo-channel name="${name}"></turbo-channel>`).join('')}`
+
+    await Bun.sleep(10)
+  }
+
+  const states = () => [...document.querySelectorAll('turbo-channel')].map(element => element.hasAttribute('connected'))
+
+  /** The server accepts all the tickets that it did not see. */
+  const accept = (line: Line, life?: number) => {
+    if (life) line.say(`open ${life} 60000`)
+
+    for (const text of line.sent) if (text.startsWith('listen ')) line.say(`listening ${text.split(' ')[1]}`)
+  }
+
   beforeAll(() => {
+    turbo = (window as unknown as { Turbo: { session: Turbo } }).Turbo.session
+    visits = spyOn(turbo, 'visit').mockImplementation(() => {})
+    globalThis.fetch = ticketFetch
+    globalThis.WebSocket = TestSocket as unknown as typeof WebSocket
+  })
+
+  afterEach(async () => {
+    document.body.innerHTML = ''
+
+    await Bun.sleep(5)
+    lines.at(-1)?.end()
+
+    lines = []
+    asked = []
+    answer = undefined
+
+    visits.mockClear()
+  })
+
+  afterAll(() => {
+    globalThis.fetch = oldFetch
+    globalThis.WebSocket = oldSocket
+
+    visits.mockRestore()
+  })
+
+  test('all the channels of the tab use one connection, also after the page changes', async () => {
+    await page('orders', 'rooms/7')
+
+    const [line] = lines as [Line]
+
+    expect(line.address).toBe('ws://localhost/_channels')
+    expect(asked).toEqual(['/_channels/orders application/json', '/_channels/rooms/7 application/json'])
+    expect(states()).toEqual([false, false])
+
+    accept(line)
+
+    const keys = line.sent.map(text => text.split(' ')[1]!)
+
+    expect(line.sent).toEqual([`listen ${keys[0]} for-orders`, `listen ${keys[1]} for-7`])
+    expect(states()).toEqual([true, true])
+
+    line.say(`message ${keys[0]} w-1\n${append('one\ntwo')}`)
+    line.say(`message ${keys[1]} w-1\n${append('one\ntwo')}`)
+    line.say(`message 999 w-2\n${append('old page')}`)
+    line.say('ping')
+    await Bun.sleep(20)
+
+    // The two channels brought the same message, and the last one is from a page that is not open now.
+    expect(list()).toEqual(['one\ntwo'])
+
+    await page('other')
+    accept(line)
+
+    expect(lines).toHaveLength(1)
+    expect(line.sent.slice(2).map(text => text.replace(/\d+/, 'n'))).toEqual(['listen n for-other', 'leave n', 'leave n'])
+    expect([states(), visits.mock.calls.length]).toEqual([[true], 0])
+  })
+
+  test('it asks again before the time ends, and the old channel leaves after the new one', async () => {
+    await page()
+    await page('orders')
+
+    accept(lines[0]!, 30)
+    await Bun.sleep(50)
+
+    expect(asked).toHaveLength(2)
+    expect(lines[0]!.sent.map(text => text.split(' ')[0])).toEqual(['listen', 'listen'])
+    expect([states(), visits.mock.calls.length]).toEqual([[true], 0])
+  })
+
+  test('a lost connection, a channel that the server ends, and a hidden tab', async () => {
+    await page('orders')
+    accept(lines[0]!)
+    lines[0]!.end()
+
+    expect(states()).toEqual([true])
+    await Bun.sleep(5)
+    expect(states()).toEqual([false])
+
+    dispatchEvent(new Event('online'))
+    await Bun.sleep(10)
+    accept(lines[1]!)
+    await Bun.sleep(170)
+
+    // Messages can be lost, so the page updates.
+    expect([states(), visits.mock.calls.length]).toEqual([[true], 1])
+
+    lines[1]!.say(`ended ${lines[1]!.sent[0]!.split(' ')[1]}`)
+    await Bun.sleep(5)
+
+    expect(states()).toEqual([false])
+
+    dispatchEvent(new Event('online'))
+    await Bun.sleep(10)
+    accept(lines[1]!)
+
+    await Bun.sleep(170)
+
+    expect([states(), lines.length, visits.mock.calls.length]).toEqual([[true], 2, 2])
+
+    show('hidden')
+    await Bun.sleep(10)
+
+    // The connection closed too.
+    expect(states()).toEqual([false])
+
+    show('visible')
+    await Bun.sleep(10)
+
+    expect(lines).toHaveLength(3)
+  })
+
+  test('a silent connection ends', async () => {
+    await page('orders')
+    lines[0]!.say('open 60000 10')
+    accept(lines[0]!)
+    await Bun.sleep(40)
+
+    expect(states()).toEqual([false])
+  })
+
+  test('during a deploy, the old version of the server can answer with events', async () => {
+    const text = `event: open\ndata: ${times()}\n\nid: old-1\ndata: ${append('from the old one')}\n\n`
+    const body = new ReadableStream<Uint8Array>({ start: controller => controller.enqueue(encoder.encode(text)) })
+
+    answer = () => ({ ok: true, status: 200, type: 'basic', headers: new Headers({ 'content-type': 'text/event-stream' }), body }) as Response
+
+    await page('orders')
+    await Bun.sleep(20)
+
+    expect([states(), list(), lines[0]!.sent]).toEqual([[true], ['from the old one'], []])
+  })
+
+  test('if a proxy does not permit it, the channel uses HTTP', async () => {
+    isRefused = true
+
+    await page('orders')
+    await Bun.sleep(5)
+
+    expect(asked).toEqual(['/_channels/orders application/json', '/_channels/orders text/event-stream'])
+
+    await page('other')
+
+    expect([lines.length, asked.at(-1)]).toEqual([1, '/_channels/other text/event-stream'])
+  })
+})
+
+describe('channels without a WebSocket', () => {
+  beforeAll(() => {
+    blockLine()
+
     turbo = (window as unknown as { Turbo: { session: Turbo } }).Turbo.session
     visits = spyOn(turbo, 'visit').mockImplementation(() => {})
     globalThis.fetch = serverFetch
@@ -489,9 +713,9 @@ describe('channels', () => {
     next.send('open', times())
     await Bun.sleep(5)
 
-    for (const connection of [old, next]) connection.send('message', append('one'), 'x-1')
+    for (const connection of [old, next]) connection.send('message', append('one'), 'y-1')
 
-    old.send('message', append('two'), 'x-2')
+    old.send('message', append('two'), 'y-2')
     await Bun.sleep(20)
     old.end()
     await Bun.sleep(170)

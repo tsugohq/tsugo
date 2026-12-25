@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path'
 
 import { compress, sendFile } from '@tsugo/core/adapters/compress'
 import { findFile } from '@tsugo/core/adapters/files'
+import { openPort } from '@tsugo/core/adapters/port'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { createBridge } from '@tsugo/core/bridge/process'
 import type { GoRoute } from '@tsugo/core/bridge/types'
@@ -94,14 +95,15 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     return compress(request, response)
   }
 
-  return { fetch, leave: app.close, stop: close }
+  return { fetch, socketFor: app.socketFor, leave: app.close, stop: close }
 }
 
 /** Opens the port. Gives the address, and the function that closes the server and the deps. */
 export async function openServer(input: ServerInput, folder: string, env: Environment) {
-  const { fetch, leave, stop } = await createServer(input, folder, env)
+  const { fetch, socketFor, leave, stop } = await createServer(input, folder, env)
+  let isClosing = false
 
-  const server = Bun.serve({
+  const server = openPort({
     port: Number(env.PORT ?? 3000),
     hostname: env.HOST ?? '0.0.0.0',
     maxRequestBodySize: MAX_BODY,
@@ -121,9 +123,14 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 
       return response
     },
+
+    // A page that comes back during the stop goes to the next server.
+    socketFor: request => (isClosing ? new Response(null, { status: 503 }) : socketFor(request)),
   })
 
   const close = async () => {
+    isClosing = true
+
     const left = leave()
 
     await server.stop()

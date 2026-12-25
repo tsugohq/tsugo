@@ -86,7 +86,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     views,
     actions,
     ofPlugins,
-    plugins: plugins.flatMap(({ server }) => (server ? { server: modules[server.file] as PluginServer, config: loaderOf(server.config ?? '') } : [])),
+    plugins: plugins.flatMap(({ server }) => (server ? { folder: server.folder, server: modules[server.file] as PluginServer, config: loaderOf(server.config ?? '') } : [])),
     jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,

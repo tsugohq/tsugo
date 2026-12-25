@@ -2,6 +2,17 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- **The live channels use a WebSocket.** Each tab has one connection for all its `<turbo-channel>`, on the same port as the app, and it stays open when Turbo opens another page. An app changes nothing. If a proxy does not permit a WebSocket, the channels use HTTP, as before. The README has the configuration for nginx.
+- A plugin can get the WebSockets of the app, with `socket` in its server file. It works with the server, `tsugo dev` and `@tsugo/testing`.
+
+### Fixed
+
+- Two `<turbo-channel>` with the same name showed each message two times.
+
 ## 0.11.1 (2026-12-25)
 
 ### Added

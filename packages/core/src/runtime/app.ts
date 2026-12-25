@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 
 import { fileFor, type Formats, METHODS } from '@tsugo/core/config/routes'
 import { areaOf, comparePaths, fillPath, paramsOf, pluginPath, shapeOf } from '@tsugo/core/manifest/path'
+import type { SocketEvents } from '@tsugo/core/plugin'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
@@ -13,7 +14,7 @@ import { createInitializers } from '@tsugo/core/runtime/initializers'
 import { isForm } from '@tsugo/core/runtime/input'
 import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
-import { isFromHere } from '@tsugo/core/runtime/origin'
+import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
 import { withPerson } from '@tsugo/core/runtime/person'
 import { render } from '@tsugo/core/runtime/render'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
@@ -44,6 +45,9 @@ export type AppParts = {
 
 export type App = {
   fetch: (request: Request) => Promise<Response>
+
+  /** The plugin that gets the WebSocket of this request, or the refusal. Undefined if the address has none. */
+  socketFor: (request: Request) => SocketEvents | Response | undefined
 
   /** Stops the initializers, and then the connections of the plugins. The other requests can finish. */
   close: () => Promise<void>
@@ -250,6 +254,16 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return app
   }
 
+  const socketFor = (request: Request) => {
+    const { pathname } = new URL(request.url)
+    const { socket } = plugins.find(({ folder }) => pluginPath(folder, '/') === pathname)?.server ?? {}
+
+    // A static site has no server.
+    if (!sessions || !socket) return undefined
+
+    return isSocketFromHere(request, urlOf(request)) ? socket : new Response(null, { status: 403 })
+  }
+
   const boot = { ...deps, settings } as Initializer
   const running = createInitializers(initializers, boot)
 
@@ -268,6 +282,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
   return {
     fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
+    socketFor,
     close,
     ready: start(),
   }

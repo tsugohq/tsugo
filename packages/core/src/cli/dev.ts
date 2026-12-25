@@ -1,14 +1,15 @@
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
+import { openPort } from '@tsugo/core/adapters/port'
 import { readPort } from '@tsugo/core/cli/port'
 import { TsugoError } from '@tsugo/core/errors'
 
 /** Gives the function that closes the server and the deps. */
 export async function runDev(root: string, value: string): Promise<() => Promise<void>> {
   const port = readPort(value)
-  const { fetch, close } = await createDev(root, print)
+  const { fetch, socketFor, close } = await createDev(root, print)
 
   // The connection for the reload stays open, so there is no time limit.
-  const server = Bun.serve({ port, hostname: 'localhost', idleTimeout: 0, fetch })
+  const server = openPort({ port, hostname: 'localhost', idleTimeout: 0, fetch, socketFor })
 
   console.log(`✓ ${server.url}`)
 

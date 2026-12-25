@@ -16,3 +16,12 @@ export function isFromHere(request: Request, url: string): boolean {
   // "same-site" and "cross-site" stop here. Only an old browser, without this header, arrives below.
   return !site && new URL(origin).host === request.headers.get('host')
 }
+
+/** The same for a WebSocket. A browser lets each site open one, and always sends the origin, but not always sec-fetch-site. */
+export function isSocketFromHere(request: Request, url: string): boolean {
+  const origin = request.headers.get('origin')
+
+  if (!origin || origin === url) return true
+
+  return URL.canParse(origin) && new URL(origin).host === request.headers.get('host')
+}

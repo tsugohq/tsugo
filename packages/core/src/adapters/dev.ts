@@ -128,6 +128,14 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     }
   }
 
+  async function socketFor(request: Request) {
+    if (!LOCAL.test(new URL(request.url).hostname)) return new Response('Only localhost', { status: 403 })
+
+    const state = await current
+
+    return 'error' in state ? undefined : state.app.socketFor(request)
+  }
+
   async function close() {
     closed = true
 
@@ -143,7 +151,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     if ('stop' in state) await state.stop()
   }
 
-  return { fetch, close }
+  return { fetch, socketFor, close }
 }
 
 /** The normal worker would stay in the browser, and then answer for another app on the same port. */

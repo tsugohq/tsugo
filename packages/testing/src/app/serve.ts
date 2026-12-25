@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { isListed } from '@tsugo/core/adapters/dev'
 import { findFile } from '@tsugo/core/adapters/files'
+import { openPort } from '@tsugo/core/adapters/port'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { prepare } from '@tsugo/core/build/prepare'
 import { readSettings } from '@tsugo/core/config/load'
@@ -67,7 +68,7 @@ export async function serve(root: string, env: Record<string, string | undefined
     return app.fetch(request)
   }
 
-  const server = Bun.serve({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, fetch })
+  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, fetch, socketFor: app.socketFor })
 
   const close = async () => {
     await app.close()

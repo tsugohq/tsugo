@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 
 import { createDev } from '@tsugo/core/adapters/dev'
+import { openPort } from '@tsugo/core/adapters/port'
 
 import { type Files, FILES, makeApp, removeApps, serve, writeFiles } from '@test/app'
 import { BOARD } from '@test/board'
@@ -48,9 +49,10 @@ async function open(address: string) {
 const started = `[...document.querySelectorAll('tsugo-island')].every(element => Object.keys(element).some(key => key.startsWith('__reactContainer')))`
 const text = (name: string) => `document.querySelector(${JSON.stringify(name)})?.textContent`
 
-async function start(files: Files = {}) {
+/** Without "hasSocket", the server is behind a proxy that does not permit a WebSocket. */
+async function start(files: Files = {}, hasSocket = true) {
   const root = await makeApp(files)
-  const { answer, leave } = await serve(root)
+  const { answer, socketFor, leave } = await serve(root)
   const visits: string[] = []
 
   const outside = Bun.serve({
@@ -65,8 +67,9 @@ async function start(files: Files = {}) {
   })
 
   const requests: string[] = []
+  const sockets: string[] = []
 
-  const server = Bun.serve({
+  const server = openPort({
     port: 0,
     hostname: 'localhost',
     idleTimeout: 0,
@@ -76,13 +79,19 @@ async function start(files: Files = {}) {
 
       return answer(request)
     },
+
+    socketFor(request) {
+      sockets.push(new URL(request.url).pathname)
+
+      return hasSocket ? socketFor(request) : new Response(null, { status: 502 })
+    },
   })
 
   const shop = (globalThis as unknown as { shop: Shop }).shop
 
   Object.assign(shop, { orders: ['pen', 'paper', 'pencil'], paid: 0, outside: outside.url.origin, notes: [] })
 
-  return { server, shop, visits, requests, leave, [Symbol.dispose]: () => void [server, outside].map(one => one.stop(true)) }
+  return { server, shop, visits, requests, sockets, leave, [Symbol.dispose]: () => void [server, outside].map(one => one.stop(true)) }
 }
 
 inBrowser('links, back and forward change the page without a load, and the islands work', async () => {
@@ -412,7 +421,7 @@ inBrowser('the page that the pointer loads is the one that opens, and a file has
 inBrowser('the hot reload of dev works on a page that Turbo opened', async () => {
   const root = await makeApp()
   const dev = await createDev(root, () => {})
-  const server = Bun.serve({ port: 0, hostname: 'localhost', idleTimeout: 0, fetch: dev.fetch })
+  const server = openPort({ port: 0, hostname: 'localhost', idleTimeout: 0, fetch: dev.fetch, socketFor: dev.socketFor })
   const { view, read, until, click } = await open(server.url.href)
 
   await click('#to-orders')
@@ -468,11 +477,11 @@ async function join(address: string, team: string) {
 
 const GOOD = { isSame: true, errors: [], other: 'writing', isConnected: true }
 
-inBrowser('a message shows for the two people who have the page open', async () => {
-  using app = await start(LIVE)
+inBrowser.each(['a WebSocket', 'HTTP'])('with %s, a message shows for the two people who have the page open', async way => {
+  using app = await start(LIVE, way === 'a WebSocket')
 
   const address = app.server.url.href
-  const [ana, bia] = await Promise.all([join(address, 'two'), join(address, 'two')])
+  const [ana, bia] = await Promise.all([join(address, way), join(address, way)])
 
   await ana.read(`(() => { document.querySelector('#new input').value = 'hello'; document.querySelector('#new button').click() })()`)
   await Promise.all([ana, bia].map(({ until }) => until(`${text('#message_0 .star')} === 'hello off' && ${started}`)))
@@ -492,19 +501,25 @@ inBrowser('a message shows for the two people who have the page open', async () 
   expect(await ana.read<string[]>('errors')).toEqual([])
   expect(await bia.read<string>(text('#message_0 .star'))).toBe('hello on')
 
+  // Each tab has one connection, and the page that comes back uses it again.
+  await ana.read(`Turbo.visit('/chat')`)
+  await ana.until(`document.querySelectorAll('#messages li').length === 2 && document.querySelector('turbo-channel').hasAttribute('connected')`)
+
+  expect(app.sockets).toEqual(['/_channels', '/_channels'])
+
   ana.view.close()
   bia.view.close()
 })
 
-inBrowser('after a lost connection or a hidden tab, the page has the new data', async () => {
-  using app = await start(LIVE)
+inBrowser.each(['a WebSocket', 'HTTP'])('with %s, after a lost connection or a hidden tab, the page has the new data', async way => {
+  using app = await start(LIVE, way === 'a WebSocket')
 
-  const ana = await join(app.server.url.href, 'lost')
+  const ana = await join(app.server.url.href, `lost ${way}`)
   const connected = `document.querySelector('turbo-channel').hasAttribute('connected')`
 
   // For example a deploy.
   app.leave()
-  chat.lost!.push('while it was away')
+  chat[`lost ${way}`]!.push('while it was away')
 
   await ana.until(`${text('#message_0 .star')} === 'while it was away off' && ${connected}`)
 
@@ -515,7 +530,7 @@ inBrowser('after a lost connection or a hidden tab, the page has the new data', 
   await show('hidden')
   await ana.until(`!${connected}`)
 
-  chat.lost!.push('while it was hidden')
+  chat[`lost ${way}`]!.push('while it was hidden')
 
   await Bun.sleep(700)
 
@@ -542,6 +557,30 @@ inBrowser('when the session ends, the page goes to the sign-in', async () => {
   expect(await ana.read<object>(`({ isSame, errors, path: location.pathname })`)).toEqual({ isSame: true, errors: [], path: '/enter' })
 
   ana.view.close()
+})
+
+inBrowser('another person who enters in the same tab gets only their own channel', async () => {
+  using app = await start(LIVE)
+
+  const ana = await join(app.server.url.href, 'first')
+
+  await ana.click('#leave button')
+  await ana.until(`document.title === 'Enter'`)
+  await ana.read(`fetch('/enter', { method: 'POST', body: new URLSearchParams({ team: 'second' }) }).then(() => { Turbo.visit('/chat') })`)
+  await ana.until(`document.querySelector('turbo-channel')?.hasAttribute('connected')`)
+
+  const [first, second] = await Promise.all([join(app.server.url.href, 'first'), join(app.server.url.href, 'second')])
+
+  for (const [{ read }, name] of [[first, 'secret'], [second, 'for all']] as const) await read(`fetch('/chat', { method: 'POST', body: new URLSearchParams({ text: '${name}' }) }).then(() => true)`)
+
+  await ana.until(`document.querySelectorAll('#messages li').length === 1`)
+  await Bun.sleep(200)
+
+  expect(await ana.read<string>(text('#messages'))).toContain('for all')
+  expect(await ana.count()).toBe(1)
+  expect(app.sockets).toHaveLength(3)
+
+  for (const { view } of [ana, first, second]) view.close()
 })
 
 inBrowser('a slow page shows the last of many changes, with few loads', async () => {

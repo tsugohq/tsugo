@@ -526,7 +526,7 @@ not here.
 | M10: frames | A part of the page changes alone |
 | M11: copies | Live pages with many copies of the server, and changes from any program |
 | M12: proof | A dashboard with two browsers in the tests, the memory, and a guide |
-| M13: WebSocket | It replaces SSE, and no app changes |
+| M13: WebSocket | Done on 2026-12-25. SSE stays for a proxy that does not permit it, and no app changes |
 
 ### Later
 
@@ -555,7 +555,7 @@ The repository is public since 2026-12-22.
 Decided by the user on 2026-12-24, after a list of questions. It replaces the first design, which had
 its own code for links, and the names `watch`, `changed` and `.frame.tsx`. Links, refresh, forms,
 channels and frames are built (`plugins/turbo`, 2026-12-24), also for more than one copy of
-the server. WebSocket is not.
+the server. The channels use a WebSocket since 2026-12-25.
 
 ### The idea
 
@@ -805,29 +805,42 @@ turbo.Broadcast(c, "team:42", `<turbo-stream action="refresh"></turbo-stream>`)
 
 ### The connection
 
-SSE is first, because it is a normal request: the hooks, the session and the proxy work as they do for a
-page. **The goal is WebSocket**, decided by the user on 2026-12-24. It has no limit of about 6 connections for each
-site, which SSE has with HTTP/1.1. One connection can have many channels, and the browser can also send.
+Decided by the user on 2026-12-24 and 2026-12-25: a WebSocket in the same server, and the browser only listens. A form or
+an action sends. No other server is necessary: a WebSocket starts as a normal `GET`, and `Bun.serve` then keeps the connection.
 
-So that this change breaks no app:
+1. The tab opens one WebSocket at `/_channels`, for all its channels. Turbo can open other pages, and it stays.
+2. For each `<turbo-channel>`, the page asks `/_channels/messages` over HTTP. The hooks and the function run as for each request.
+3. The answer is a ticket: the name of the channel, encrypted with `SESSION_SECRET`, for one minute.
+4. The page sends the ticket on the WebSocket, and the server starts to send the messages.
 
-- No name and no type in the public API says SSE. Only `<turbo-channel>` opens the connection, and its
-  address is internal.
-- A message is the text of the tags. It is the same in the two.
-- The work after a lost connection is in `<turbo-channel>`, and not in the `EventSource` of the browser.
+The ticket is necessary because a WebSocket has the cookie of the moment when it opened. After a sign-out, and a sign-in of
+another person in the same tab, it would give the channels of the first person. With a ticket, each copy of the server can also
+answer the HTTP request, and not only the one that has the WebSocket.
+
+If the ticket arrives and the WebSocket does not open, a proxy does not permit it. The channel then uses SSE for 5 minutes, and
+tries again. During a deploy, an old page and a new server understand each other, and the opposite too.
+
+**The part in the core** is `socket` in `PluginServer`, with `open`, `message` and `close`. `adapters/port.ts` opens the port for
+the server, for dev and for the tests. The core knows nothing about channels: it finds the plugin from the folder, refuses another site, and
+closes a connection that does not read or that has an error. The hooks do not run for the WebSocket, so a plugin must ask for a
+ticket.
+
+Measured on 2026-12-25 on a Mac, with a production server and 1,000 open pages with one channel: a WebSocket adds 14 to 18 kB for each
+page, and SSE 2 to 6 kB. With three channels it is about 41 kB and 6 kB. A message arrives at all in 11 ms, and in 14 ms with SSE.
 
 For the two:
 
 - A hidden tab closes its connection. When the person looks at it again, it connects and does one `refresh`.
 - After a lost connection it does the same, because the messages of that time are lost. The attribute
   `connected` lets the CSS show that there is no network.
-- The connection ends when the server stops. Each 5 minutes the browser opens a new one, before the old one ends, so the
-  hooks run again and see a session that ended. The server ends each connection after 6 minutes.
+- The connection ends when the server stops. Each 5 minutes the page asks again for each channel, before the old one ends, so the
+  hooks run again and see a session that ended. The server ends each channel after 6 minutes.
 - The first `refresh` goes out at once, and the next ones wait half a second, so 100 changes become a few page loads.
 - A change between the HTML of a page and its connection does not show until the next message. Turbo in Rails has the same
   limit.
 
-A WebSocket needs its own check of the origin, because a browser lets another site open one.
+A WebSocket has its own check of the origin, because a browser lets another site open one. Chromium does not send
+`Sec-Fetch-Site` with it, so only `Origin` counts.
 
 ### The adapter
 

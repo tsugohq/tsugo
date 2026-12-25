@@ -1,7 +1,6 @@
 import { renderStreamMessage } from '@hotwired/turbo'
 
-import { readSse } from '@tsugo/core/runtime/sse'
-import { addressOf } from '@tsugo/turbo/channel_address'
+import { follow } from '@tsugo/turbo/client/connection'
 import { refreshPage } from '@tsugo/turbo/client/refresh'
 
 type Ending = 'closed' | 'refused' | 'old'
@@ -13,8 +12,8 @@ const LONGEST_WAIT = 30_000
 /** The old connection stays open for this time, until the new one works. */
 const HANDOVER = 5000
 
-/** These answers can be different a moment later. */
-const TRY_AGAIN = new Set([408, 425, 429])
+/** The last messages that the page showed. */
+const known = new Set<string>()
 
 /** Listens to a channel, while the person sees the page. */
 class TurboChannel extends HTMLElement {
@@ -25,7 +24,6 @@ class TurboChannel extends HTMLElement {
   /** Messages can be lost only after the first connection. */
   #wasOpen = false
   #open = 0
-  readonly #known = new Set<string>()
 
   connectedCallback() {
     document.addEventListener('visibilitychange', this.#follow)
@@ -56,7 +54,7 @@ class TurboChannel extends HTMLElement {
     this.#follow()
   }
 
-  /** A hidden page uses no connection. */
+  /** A hidden page does not listen. */
   readonly #follow = () => {
     if (document.visibilityState === 'hidden') return this.#end()
 
@@ -95,62 +93,49 @@ class TurboChannel extends HTMLElement {
     }
   }
 
-  /** Reads one connection until its end. "onEnd" can come before that, when it is time for a new one. */
+  /** Listens one time, until the end. "onEnd" can come before that, when it is time to ask again. */
   async #connect(name: string, signal: AbortSignal, onEnd: (ending: Ending) => void, onOpen: () => void) {
     const own = new AbortController()
     const timers: Array<ReturnType<typeof setTimeout>> = []
-    let silence: ReturnType<typeof setTimeout> | undefined
     let isOpen = false
 
     const stop = () => own.abort()
 
     signal.addEventListener('abort', stop)
 
+    const part = {
+      onOpen: (life: number) => {
+        isOpen = true
+
+        timers.push(
+          setTimeout(() => {
+            onEnd('old')
+            timers.push(setTimeout(stop, HANDOVER))
+          }, life),
+        )
+
+        onOpen()
+        this.#opened()
+      },
+
+      // The rest of a part can arrive after the end.
+      onMessage: (html: string, id: string) => {
+        if (!signal.aborted && !isKnown(id)) renderStreamMessage(html)
+      },
+    }
+
     try {
-      const response = await fetch(addressOf(name), { headers: { accept: 'text/event-stream' }, cache: 'no-store', redirect: 'manual', signal: own.signal })
+      const refusal = await follow(name, part, own)
 
-      if (!response.ok || !response.body) {
-        const isRefused = response.type === 'opaqueredirect' || (response.status >= 400 && response.status < 500 && !TRY_AGAIN.has(response.status))
+      if (!refusal) return
 
-        if (isRefused && !this.#wasOpen) console.error(`<turbo-channel name="${name}"> cannot listen: ${response.status || 'the server sent it to another page'}`)
+      if (!this.#wasOpen) console.error(`<turbo-channel name="${name}"> cannot listen: ${refusal}`)
 
-        return onEnd(isRefused ? 'refused' : 'closed')
-      }
-
-      let limit = 0
-
-      for await (const { event, data, id } of readSse(response.body)) {
-        // The rest of a part that arrived before the end.
-        if (signal.aborted) return
-
-        if (event === 'open') {
-          const { life, ping } = JSON.parse(data) as { life: number; ping: number }
-
-          limit = ping * 2.5
-          isOpen = true
-
-          timers.push(
-            setTimeout(() => {
-              onEnd('old')
-              timers.push(setTimeout(stop, HANDOVER))
-            }, life),
-          )
-
-          onOpen()
-          this.#opened()
-        }
-
-        // A phone can lose its network, and the browser does not see it.
-        clearTimeout(silence)
-        silence = setTimeout(stop, limit)
-
-        if (event === 'message' && !this.#isKnown(id)) renderStreamMessage(data)
-      }
+      onEnd('refused')
     } catch (error) {
       if (!own.signal.aborted && !(error instanceof TypeError)) reportError(error)
     } finally {
       signal.removeEventListener('abort', stop)
-      clearTimeout(silence)
       timers.forEach(clearTimeout)
 
       if (isOpen) {
@@ -174,17 +159,17 @@ class TurboChannel extends HTMLElement {
   #show() {
     this.toggleAttribute('connected', this.#open > 0)
   }
+}
 
-  /** Two connections can bring the same message. */
-  #isKnown(id: string): boolean {
-    if (this.#known.has(id)) return true
+/** Two connections can bring the same message, for example while the page asks again, or for two tags with the same name. */
+function isKnown(id: string): boolean {
+  if (known.has(id)) return true
 
-    this.#known.add(id)
+  known.add(id)
 
-    if (this.#known.size > 100) this.#known.delete(this.#known.values().next().value!)
+  if (known.size > 100) known.delete(known.values().next().value!)
 
-    return false
-  }
+  return false
 }
 
 /** Each page waits a different time, so that they do not all come back together after a deploy. */
