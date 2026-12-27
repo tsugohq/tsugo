@@ -1,9 +1,9 @@
-import type { Report } from '@tsugo/core/runtime/report'
 import type { ReactElement } from 'react'
 
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash } from '@tsugo/core/runtime/flash'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { Report } from '@tsugo/core/runtime/report'
 import type { Seo } from '@tsugo/core/runtime/seo'
 import type { Context, Initializer, Load, Loader, Page } from '@tsugo/core/runtime/types'
 
