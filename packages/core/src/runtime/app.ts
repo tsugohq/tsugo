@@ -281,7 +281,10 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
       if (correct && app.router.match('GET', new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
 
-      return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
+      // A program that did not ask for HTML, such as a client of an API, gets JSON. A static site asks for the page to write it.
+      const wantsPage = isPage && (!sessions || c.req.header('accept')?.includes('text/html'))
+
+      return wantsPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
     })
 
     app.onError((error, c) => fail(error, c.req.raw))

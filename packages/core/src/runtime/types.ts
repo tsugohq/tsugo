@@ -128,7 +128,7 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'isDefault' | 'isOpen' | 'formats'> & {
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet

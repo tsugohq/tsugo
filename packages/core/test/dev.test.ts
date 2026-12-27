@@ -286,7 +286,7 @@ test('tells when an answer has the settings or the session', async () => {
     return events.slice(before).flatMap(({ hint }) => hint ?? [])
   }
 
-  const text = (path: string, names: string) => [`GET ${path} sends the ${names} of its context to the browser. In app/actions${path}, return only the data that the page needs, and not the context.`]
+  const text = (path: string, names: string) => [`GET ${path} sends the ${names} of its context to the browser. In app/actions${path}.ts, return only the data that the page needs, and not the context.`]
 
   for (const path of ['/all', '/inside', '/copy']) expect(await hintsOf(path)).toEqual(text(path, 'settings and the session'))
 

@@ -4,7 +4,7 @@ import { paramsOf } from '@tsugo/core/manifest/path'
 /** In a namespace the name is shorter: admin/users/block is also users/block. The build checks the complete name. */
 type Ends<Name> = Name | (Name extends `${string}/${infer End}` ? Ends<End> : never)
 
-/** The names of the files in app/actions, for the editor. Before the first build, each text is accepted. */
+/** The names of the actions, for the editor: orders/create is app/actions/orders/create.ts, or the function create of app/actions/orders.ts. Before the first build, each text is accepted. */
 export type ActionName = [keyof Tsugo.ActionFiles] extends [never] ? string : Ends<keyof Tsugo.ActionFiles>
 
 /** The parameters must have this format, or the answer is 404: { id: 'uuid' } or { month: /\d{4}-\d{2}/ }. */
@@ -32,14 +32,14 @@ export type Verbs = Record<'get' | 'post' | 'put' | 'patch' | 'destroy', Verb>
 
 type Standard = 'index' | 'show' | 'create' | 'update' | 'destroy'
 
-/** Without "only", there are create, update and destroy, because index and show are usually pages. */
+/** Without "only", app/actions/orders.ts has a route for each of these functions that it exports. A folder has create, update and destroy, because index and show are usually pages. */
 export type Choice<Name extends Standard> = { only?: Name[]; except?: Name[]; constraints?: Constraints }
 
 export type Groups = {
-  /** resources('orders') has POST /orders, PATCH /orders/:id and DELETE /orders/:id, in app/actions/orders/. */
+  /** resources('orders') has GET and POST /orders, and GET, PATCH and DELETE /orders/:id. The functions are in app/actions/orders.ts, or each one in a file of app/actions/orders/. */
   resources: (name: string, choice?: Choice<Standard>) => void
 
-  /** One thing, without :id. resource('profile') has POST, PATCH and DELETE /profile, in app/actions/profile/. */
+  /** One thing, without :id. resource('profile') has GET, POST, PATCH and DELETE /profile, in app/actions/profile.ts or app/actions/profile/. */
   resource: (name: string, choice?: Choice<Exclude<Standard, 'index'>>) => void
 
   /** Puts the name before the addresses and before the files: /admin and app/actions/admin/. */
@@ -58,12 +58,28 @@ export type Groups = {
 /** The source and the flags of a RegExp for each parameter, because the build writes them as JSON. */
 export type Formats = Record<string, [source: string, flags: string]>
 
-export type RouteLine = { method: string; path: string; action: string; anyOrigin: boolean; formats: Formats }
+export type RouteLine = {
+  method: string
+  path: string
+  action: string
+  anyOrigin: boolean
+  formats: Formats
+
+  /** resources() made it without "only", so a file with many functions can be without this one. */
+  isUsual?: true
+}
 
 export type RedirectLine = { path: string; to: string; status: number; formats: Formats }
 
 /** All that config/routes.ts says. */
-export type Drawn = { actions: RouteLine[]; redirects: RedirectLine[]; subdomains: string[] }
+export type Drawn = {
+  actions: RouteLine[]
+  redirects: RedirectLine[]
+  subdomains: string[]
+
+  /** index and show of resources() without "only". They are only for a file with many functions. */
+  reads: RouteLine[]
+}
 
 const READY: Record<string, [source: string, flags: string]> = {
   uuid: ['[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', 'i'],
@@ -90,6 +106,8 @@ const OLD = {
   },
 }
 
+export const isStandard = (name: string) => name in STANDARD
+
 const USUAL: Standard[] = ['create', 'update', 'destroy']
 
 export const METHODS = Object.keys(VERBS)
@@ -111,6 +129,7 @@ export const METHODS = Object.keys(VERBS)
  */
 export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
   const actions: RouteLine[] = []
+  const reads: RouteLine[] = []
   const redirects: RedirectLine[] = []
   const subdomains: string[] = []
 
@@ -129,13 +148,15 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     return Object.fromEntries(Object.entries({ ...before.formats, ...formatsOf(own) }).filter(([name]) => names.includes(name)))
   }
 
-  const verb = (method: string): Verb => (path, action, { origin, constraints } = {}) => {
+  const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints } = {}) => {
     const address = addressOf(path)
 
     if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
 
-    actions.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints) })
+    list.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints), ...(isUsual && { isUsual }) })
   }
+
+  const verb = (method: string) => verbIn(actions, method)
 
   const inside = (path: string, action: string, constraints: Constraints, draw: () => void) => {
     const outside = before
@@ -153,16 +174,17 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     if (wrong) throw new TsugoError(`${ROUTES}: "constraints" has "${wrong}", but no line in the group has :${wrong}`)
   }
 
-  const standard = (name: string, all: Standard[], id: string, { only = USUAL, except = [], constraints = {} }: Choice<Standard> = {}) => {
-    const wrong = [...only, ...except].find(action => !all.includes(action))
+  const standard = (name: string, all: Standard[], id: string, { only, except = [], constraints = {} }: Choice<Standard> = {}) => {
+    const wrong = [...(only ?? []), ...except].find(action => !all.includes(action))
 
     if (wrong) throw new TsugoError(`${ROUTES}: "${name}" cannot have "${wrong}". It can have: ${all.join(', ')}`)
 
     inside('', '', constraints, () => {
-      for (const action of only.filter(action => !except.includes(action))) {
+      for (const action of (only ?? all).filter(action => !except.includes(action))) {
         const [method, hasId] = STANDARD[action]
+        const list = only || USUAL.includes(action) ? actions : reads
 
-        verb(method)(`/${name}${hasId ? id : ''}`, `${name}/${action}` as ActionName)
+        verbIn(list, method, only ? undefined : true)(`/${name}${hasId ? id : ''}`, `${name}/${action}` as ActionName)
       }
     })
   }
@@ -202,7 +224,7 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     },
   })
 
-  return { actions, redirects, subdomains }
+  return { actions, redirects, subdomains, reads }
 }
 
 function formatsOf(constraints: Constraints): Formats {

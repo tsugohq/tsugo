@@ -10,7 +10,7 @@ import type { Plugin, PluginServer, PluginTasks } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
-import { type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
+import { HOOKS, type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
 import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
@@ -22,8 +22,6 @@ type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<
 
 /** The actions of the Go program, and the function that calls it. */
 export type Go = { routes: GoRoute[]; send: GoSend; receive: (plugin: string, get: (message: unknown) => void) => void }
-
-const HOOKS = ['before', 'after', 'around'] as const
 
 /** Finds the module of each file that the manifest and the plugins name, and checks what it exports. */
 export function connect(modules: Modules, manifest: Manifest, plugins: PluginParts[], lang: string, go?: Go): Routes {
@@ -165,7 +163,7 @@ function layoutOf(modules: Modules, file: string): LayoutModule {
 function hooksIn(modules: Modules, file: string): Partial<HookSet> {
   const module = read(modules, file, [...HOOKS])
 
-  if (!Object.keys(module).length) throw new TsugoError(`${file} must export "before", "after" or "around"`)
+  if (!Object.keys(module).length) throw new TsugoError(`${file} must export "before", "after", "around" or "rescue"`)
 
   checkHooks(module, file)
 
@@ -181,10 +179,12 @@ function depOf(modules: Modules, file: string): Dep {
 }
 
 function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[], own?: object) => HookSet, go?: Go): ActionRoute {
-  const { name, method, path, file, isDefault, isOpen, formats } = entry
-  const route = { name, method, path, isDefault, isOpen, formats }
+  const { name, method, path, file, part, isDefault, isOpen, formats } = entry
+  const route = { name, method, path, file, isDefault, isOpen, formats }
 
   if (entry.go) return { ...route, run: goAction(go!.routes.find(({ name }) => name === `${method} ${path}`)!, go!.send), hooks: hooksOf(entry.hooks) }
+
+  if (part) return { ...route, ...partOf(modules, file, part), hooks: hooksOf(entry.hooks, hooksOfFile(modules, file)) }
 
   const old = [...METHODS, 'origin'].find(name => name in (modules[file] ?? {}))
 
@@ -198,6 +198,34 @@ function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[
   if (module.schema !== undefined && !isSchema(module.schema)) throw new TsugoError(`${file}: "schema" must be a schema, for example z.object({ ... })`)
 
   return { ...route, run: module.default as ActionRoute['run'], schema: module.schema, hooks: hooksOf(entry.hooks, module) }
+}
+
+/** One function of a file with many actions, with its schema. */
+function partOf(modules: Modules, file: string, part: string): Pick<ActionRoute, 'run' | 'schema'> {
+  const { [part]: run, schema: one, schemas = {} } = modules[file] as Record<string, unknown>
+
+  if (typeof run !== 'function') throw new TsugoError(`${file} exports "${part}", which is not a function. Put other code in a different file.`)
+
+  if (one !== undefined) throw new TsugoError(`${file} has many actions, so it needs the name of each one: export const schemas = { ${part}: z.object({ ... }) }`)
+
+  if (typeof schemas !== 'object' || schemas === null) throw new TsugoError(`${file}: "schemas" must be an object, for example { ${part}: z.object({ ... }) }`)
+
+  for (const [name, schema] of Object.entries(schemas)) {
+    if (typeof (modules[file] as Record<string, unknown>)[name] !== 'function') throw new TsugoError(`${file}: "schemas" has "${name}", but the file exports no function with this name`)
+
+    if (!isSchema(schema)) throw new TsugoError(`${file}: "schemas.${name}" must be a schema, for example z.object({ ... })`)
+  }
+
+  return { run: run as ActionRoute['run'], schema: (schemas as Record<string, Schema>)[part] }
+}
+
+/** The hooks are for all the functions of the file. */
+function hooksOfFile(modules: Modules, file: string): Partial<HookSet> {
+  const module = modules[file] as Record<string, unknown>
+
+  checkHooks(module, file)
+
+  return module
 }
 
 function isSchema(value: unknown): value is Schema {

@@ -86,7 +86,7 @@ test('a message waits for a page that reads it', async () => {
   expect(await read('/docs/start')).toContain('data-a="1"')
 
   // An image that does not exist gets the 404 page.
-  expect(await read('/lost.png', { 'sec-fetch-dest': 'image' })).toContain('<p>{}</p>')
+  expect(await read('/lost.png', { 'sec-fetch-dest': 'image', 'accept': 'text/html' })).toContain('<p>{}</p>')
 
   // This page reads the message, but sends the person to another page.
   expect((await ask('/moved')).headers.get('location')).toBe('/orders')
@@ -99,8 +99,8 @@ test('the 404 page also shows a message one time', async () => {
 
   await ask('/save', 'POST')
 
-  expect(await read('/lost')).toContain('Pedido salvo')
-  expect(await read('/lost')).toContain('<p>{}</p>')
+  expect(await read('/lost', { accept: 'text/html' })).toContain('Pedido salvo')
+  expect(await read('/lost', { accept: 'text/html' })).toContain('<p>{}</p>')
 })
 
 test('a hook writes a message, and session.clear() keeps it', async () => {

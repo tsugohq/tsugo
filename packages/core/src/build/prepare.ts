@@ -12,6 +12,7 @@ import { type Manifest, scan } from '@tsugo/core/manifest/scan'
 import { foldersOf } from '@tsugo/core/plugin'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
+import { HOOKS } from '@tsugo/core/runtime/hooks'
 import type { Routes } from '@tsugo/core/runtime/types'
 
 export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
@@ -63,7 +64,7 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
 /** A static page has no server, so its hooks would never run. */
 function refuseHooks(manifest: Manifest, { views }: Routes) {
   for (const [i, { hooks }] of views.entries()) {
-    if (hooks.before.length || hooks.after.length || hooks.around.length) {
+    if (HOOKS.some(name => hooks[name].length)) {
       throw new TsugoError(`${manifest.views[i]!.file} has hooks, but the output is "static", with no server to run them`)
     }
   }

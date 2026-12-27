@@ -238,7 +238,7 @@ test('a slash at the end goes to the correct address', async () => {
 })
 
 test('404, 405 and errors', async () => {
-  const missing = await app.ask('/nothing')
+  const missing = await app.ask('/nothing', { headers: { accept: 'text/html' } })
   const wrongMethod = await app.ask('/api/items/1', { method: 'PUT' })
 
   expect([missing.status, await missing.text()]).toEqual([404, expect.stringContaining('nothing here')])

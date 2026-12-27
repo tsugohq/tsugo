@@ -2,6 +2,18 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- **One file in `app/actions` can have all the functions of a resource**, as a controller of Rails: `app/actions/orders.ts` with `index`, `show`, `create`, `update` and `destroy`. `resources("orders")` has a route for each one that the file exports. `schemas` has the schema of each function: `export const schemas = { create: z.object({ ... }) }`. The names in `config/routes.ts` are the same as for a folder, so `orders/cancel` is also the function `cancel`. A file with a default function is one action, as before.
+- **The same in Go**, in `app/actions/orders/orders.go`: the file has the name of its folder, because one Go package cannot have two functions `Create`.
+- **`rescue` in hooks and actions:** a list of functions that change an error into an answer. It also gets `Invalid`, so an API can have its own format for data that is not valid.
+
+### Changed
+
+- An address that does not exist answers with JSON if the request does not ask for `text/html`. Before, a `GET` always got the page 404.
+
 ## 0.13.0 (2026-12-27)
 
 ### Added

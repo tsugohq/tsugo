@@ -129,11 +129,15 @@ function hintOf(lines: string[]): string {
 
   if (live) return `\n\nA person opens a live page by its address, so nobody gives it a value. If ${live} is a component that a page imports, move it out of app/views, for example to app/components/${basename(live)}.`
 
-  const [, missing] = /^app\/actions\/\S+\.tsx?: error TS2322[^]*?Property '(\w+)' is missing/m.exec(text) ?? []
+  const [, missing] = /^app\/actions\/\S+\.tsx?(?: \(\w+\))?: error TS2322[^]*?Property '(\w+)' is missing/m.exec(text) ?? []
   const [, unknown] = /^app\/actions\/\S+: error TS2339: Property '(\w+)' does not exist on type 'Action[<']/m.exec(text) ?? []
   const name = missing ?? unknown
 
   if (!name || name === 'input') return ''
+
+  const [, part] = /^app\/actions\/\S+\.tsx? \((\w+)\): /m.exec(text) ?? []
+
+  if (part) return `\n\nIf "${name}" comes from the browser, it is in "input", after a check with a schema:\n\n  export const schemas = { ${part}: z.object({ ${name}: z.string() }) }\n\n  export function ${part}({ input }: Action<typeof schemas.${part}>) {\n    return input.${name}\n  }`
 
   return `\n\nIf "${name}" comes from the browser, it is in "input", after a check with a schema:\n\n  export const schema = z.object({ ${name}: z.string() })\n\n  export default function name({ input }: Action<typeof schema>) {\n    return input.${name}\n  }`
 }

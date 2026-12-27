@@ -1,6 +1,6 @@
 import { type GoRoute, type GoShape, isNone, typeText } from '@tsugo/core/bridge/types'
 import type { LoadedConfig } from '@tsugo/core/config/load'
-import { hooksOf, type Manifest } from '@tsugo/core/manifest/scan'
+import { type ActionEntry, hooksOf, type Manifest, placeOf } from '@tsugo/core/manifest/scan'
 
 /** The types of the deps, settings, areas and actions of the app, for the editor. */
 export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[] = []): string {
@@ -8,9 +8,9 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[
   const settings = Object.keys(config.settings).map(name => `${JSON.stringify(name)}: string`)
   const areas = manifest.hooks.map(({ area }) => `${JSON.stringify(area)}: Provided<${listOf(hooksOf(area, manifest.hooks))}>`)
 
-  const calls = manifest.actions.map(({ method, path, file }) => {
+  const calls = manifest.actions.map(({ method, path, file, part }) => {
     const route = go.find(({ name }) => name === `${method} ${path}`)
-    const type = route ? goCall(route) : `Call<${typeOf(file)}>`
+    const type = route ? goCall(route) : `Call<${actionOf({ file, part })}>`
 
     return `${JSON.stringify(method === 'GET' ? path : `${method} ${path}`)}: ${type}`
   })
@@ -19,7 +19,7 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[
 
   return `// tsugo writes this file. Do not change it.
 import '@tsugo/core/types'
-import type { Call, Provided, Started } from '@tsugo/core'
+import type { Call, Part, Provided, Started } from '@tsugo/core'
 
 declare global {
   namespace Tsugo {
@@ -68,19 +68,25 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
     add(file, `LoadCheck<${listOf(hooks)}> = null! as LoadOf<${typeOf(file)}>`)
   }
 
-  for (const { method, path, file, hooks, params } of manifest.actions) {
+  for (const { method, path, file, part, hooks, params } of manifest.actions) {
     const route = go.find(({ name }) => name === `${method} ${path}`)
 
     if (route) {
       const names = params.map(name => `${name}: string`).join('; ')
 
-      add(file, `GoCheck<${listOf(hooks)}, { ${names} }> = null! as (ctx: ${typeText(route.context)}) => unknown`)
+      add(placeOf({ file, part }), `GoCheck<${listOf(hooks)}, { ${names} }> = null! as (ctx: ${typeText(route.context)}) => unknown`)
 
       continue
     }
 
-    add(file, `ActionCheck<${listOf([...hooks, file])}, ${typeOf(file)}> = null! as RunOf<${typeOf(file)}>`)
+    const type = actionOf({ file, part })
+
+    add(placeOf({ file, part }), `ActionCheck<${listOf([...hooks, file])}, ${type}> = null! as RunOf<${type}>`)
   }
+
+  const files = [...manifest.views.filter(({ content }) => !content), ...manifest.actions.filter(({ go }) => !go), ...manifest.ofPlugins, ...manifest.hooks].map(({ file }) => file)
+
+  for (const file of new Set(files)) add(file, `RescueCheck = null! as RescueOf<${typeOf(file)}>`)
 
   for (const { file, hooks } of manifest.ofPlugins) add(file, `PluginCheck<${listOf([...hooks, file])}> = null! as RunOf<${typeOf(file)}>`)
 
@@ -89,7 +95,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, InitializerCheck, LiveCheck, LoadCheck, LoadOf, PluginCheck, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
+import type { ActionCheck, GoCheck, HooksCheck, HooksOf, InitializerCheck, LiveCheck, LoadCheck, LoadOf, PluginCheck, Part, RescueCheck, RescueOf, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }
@@ -107,5 +113,7 @@ function block(name: string, lines: string[]) {
 
 /** Paths from .tsugo/, because an app can give "@/" another meaning. */
 const typeOf = (file: string) => `typeof import(${JSON.stringify(`../${file.replace(/\.tsx?$/, '')}`)})`
+
+const actionOf = ({ file, part }: Pick<ActionEntry, 'file' | 'part'>) => (part ? `Part<${typeOf(file)}, ${JSON.stringify(part)}>` : typeOf(file))
 
 const listOf = (files: string[]) => `[${files.map(typeOf).join(', ')}]`

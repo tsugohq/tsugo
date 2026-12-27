@@ -33,6 +33,9 @@ type Property<M, Name extends string> = M extends Record<Name, infer V> ? V : un
 
 type SchemaOf<M> = Property<M, 'schema'> extends infer S ? (S extends Schema ? S : undefined) : undefined
 
+/** One function of a file with many actions, as if it were alone in its file. */
+export type Part<M, Name extends string> = { default: Property<M, Name>; schema: Property<Property<M, 'schemas'>, Name> }
+
 /** JSON changes a Date to text, and drops functions. */
 export type Json<T> = T extends { toJSON(): infer J } ? J : T extends string | number | boolean | null | undefined ? T : T extends ReadonlyArray<infer U> ? Array<Json<U>> : T extends object ? { [K in keyof T]: Json<T[K]> } : never
 
@@ -72,6 +75,13 @@ export type SeoCheck<M> = undefined | false | Seo | ((data: Page<LoadOf<M> exten
 
 /** A person opens a live page by its address, so nobody gives it a value. */
 export type LiveCheck = (props: object) => unknown
+
+export type RescueOf<M> = M extends { rescue: infer List } ? List : []
+
+/** An error can come before the hooks give their values, so "rescue" gets only the context of all the requests. */
+export type RescueCheck = ReadonlyArray<(error: unknown, ctx: Context & { flash: Flash }) => Answer | Promise<Answer>>
+
+type Answer = Response | void | undefined | null
 
 export type HooksCheck<Files extends readonly unknown[]> = ReadonlyArray<(ctx: Context & Values<Files> & { errors: Errors; flash: Flash }) => unknown>
 

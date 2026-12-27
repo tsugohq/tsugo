@@ -20,7 +20,7 @@ type Options = {
 }
 
 /** With "onHint", which only dev has, the function also gets help for data that it does not read correctly. */
-export async function runAction({ schema, run, name, method, path }: ActionRoute, ctx: Ctx, { assets, jsxType, onHint }: Options): Promise<Response> {
+export async function runAction({ schema, run, file, method, path }: ActionRoute, ctx: Ctx, { assets, jsxType, onHint }: Options): Promise<Response> {
   if (schema) {
     const result = await readInput(schema, ctx.request)
 
@@ -45,7 +45,7 @@ export async function runAction({ schema, run, name, method, path }: ActionRoute
   if (onHint) {
     const found = privateIn(value, ctx)
 
-    if (found.length) onHint(`${method} ${path} sends the ${found.join(' and the ')} of its context to the browser. In app/actions/${name}, return only the data that the page needs, and not the context.`)
+    if (found.length) onHint(`${method} ${path} sends the ${found.join(' and the ')} of its context to the browser. In ${file}, return only the data that the page needs, and not the context.`)
   }
 
   return value === undefined || value === null ? new Response(null, { status: 204 }) : Response.json(value)

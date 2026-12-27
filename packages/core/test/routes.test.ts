@@ -114,7 +114,7 @@ test('constraints: another format is a 404, and nothing runs', async () => {
 
   expect([await status('GET', '/v1/items'), await status('GET', '/v1/items/5'), await status('GET', '/v1/items/a')]).toEqual([200, 200, 404])
   expect([await status('GET', '/tags'), await status('GET', '/tags/New'), await status('GET', '/tags/5')]).toEqual([200, 200, 404])
-  expect(await (await ask('example.com/months/x')).text()).toContain('<html')
+  expect(await (await ask('example.com/months/x', { headers: { accept: 'text/html' } })).text()).toContain('<html')
 
   await stop()
 })

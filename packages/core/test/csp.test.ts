@@ -84,7 +84,7 @@ async function serve(csp: string | undefined, env = {}) {
 
 test('a server puts the policy on pages and SVG files, and not on data', async () => {
   const ask = await serve('{ scripts: env("CSP_SCRIPT_SRC") }', { CSP_SCRIPT_SRC: 'https://one.com' })
-  const of = async (path: string, headers = {}) => (await ask(path, headers)).headers.get(CSP_HEADER)
+  const of = async (path: string, headers: Record<string, string> = { accept: 'text/html' }) => (await ask(path, headers)).headers.get(CSP_HEADER)
 
   for (const path of ['/', '/nothing', '/a.svg']) expect(await of(path)).toContain("script-src 'self' https://one.com;")
 

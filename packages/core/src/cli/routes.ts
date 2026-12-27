@@ -1,6 +1,6 @@
 import { loadConfig, loadRoutes } from '@tsugo/core/config/load'
 import { areaOf, pluginPath } from '@tsugo/core/manifest/path'
-import { type Manifest, scan } from '@tsugo/core/manifest/scan'
+import { type Manifest, placeOf, scan } from '@tsugo/core/manifest/scan'
 import { foldersOf } from '@tsugo/core/plugin'
 
 export async function runRoutes(root: string) {
@@ -21,7 +21,7 @@ export async function runRoutes(root: string) {
 
 const pagesOf = ({ views, subdomains }: Manifest) => views.map(({ path, file, hooks }) => ['GET', shown(path, subdomains), file, shortNames(hooks)])
 
-const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, hooks }) => [method, shown(path, subdomains), file, shortNames(hooks)])
+const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, part, hooks }) => [method, shown(path, subdomains), placeOf({ file, part }), shortNames(hooks)])
 
 const functionsOf = ({ ofPlugins }: Manifest) => ofPlugins.map(({ folder, path, file, hooks }) => ['GET', pluginPath(folder, path), file, shortNames(hooks)])
 
