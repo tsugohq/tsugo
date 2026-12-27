@@ -10,6 +10,8 @@ export async function runRoutes(root: string) {
 
   if (manifest.notFound) rows.push(['GET', '404', manifest.notFound.file, ''])
 
+  if (manifest.failed) rows.push(['GET', '500', manifest.failed.file, ''])
+
   if (manifest.offline) rows.push(['GET', 'offline', manifest.offline.file, ''])
 
   const widths = [0, 1, 2].map(i => Math.max(...rows.map(row => row[i]!.length)))

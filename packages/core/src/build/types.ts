@@ -60,8 +60,8 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
     add(file, `SeoCheck<${typeOf(file)}> = null! as SeoOf<${typeOf(file)}>`)
   }
 
-  for (const file of new Set([...manifest.views.flatMap(({ layouts }) => layouts), ...(manifest.notFound?.layouts ?? []), ...(manifest.offline?.layouts ?? [])])) {
-    // The 404 page and the offline page use the first layout, and they run no hooks.
+  for (const file of new Set([...manifest.views.flatMap(({ layouts }) => layouts), ...[manifest.notFound, manifest.failed, manifest.offline].flatMap(page => page?.layouts ?? [])])) {
+    // The pages for an error and the offline page use the first layout, and they run no hooks.
     const folder = file.replace(/^app\/views|\/_layout(\.server)?\.tsx$/g, '')
     const hooks = folder ? hooksOf(folder.replaceAll(/\[(\w+)\]/g, ':$1'), manifest.hooks) : []
 

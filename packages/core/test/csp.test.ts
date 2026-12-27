@@ -108,7 +108,7 @@ test('a static site has the policy in _headers, and the preview sends it', async
 
   await buildStatic(root)
 
-  expect(await read(root, 'out/_headers')).toContain("/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Content-Security-Policy: default-src 'self';")
+  expect(await read(root, 'out/_headers')).toContain("/*\n  x-content-type-options: nosniff\n  referrer-policy: strict-origin-when-cross-origin\n  content-security-policy: default-src 'self';")
 
   const preview = await createPreview(root)
 

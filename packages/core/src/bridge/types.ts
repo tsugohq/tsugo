@@ -1,3 +1,5 @@
+import type { Cookies } from '@tsugo/core/runtime/cookies'
+
 /** The description that the Go program writes about its own types. */
 export type GoShape = {
   kind: 'string' | 'number' | 'boolean' | 'unknown' | 'never' | 'array' | 'record' | 'object'
@@ -20,7 +22,7 @@ export type GoRoute = {
 export type ToApp = (path: string, init: RequestInit) => Promise<Response>
 
 /** Sends a request to the Go program. */
-export type GoSend = (name: string, body: string, signal: AbortSignal, toApp?: ToApp) => Promise<Response>
+export type GoSend = (name: string, body: string, signal: AbortSignal, person?: { toApp?: ToApp; cookies?: Cookies }) => Promise<Response>
 
 /** The TypeScript type, as text. */
 export function typeText({ kind, nullable, items, fields = [] }: GoShape): string {

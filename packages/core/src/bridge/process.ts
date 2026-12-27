@@ -2,7 +2,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { type Line, openLine } from '@tsugo/core/bridge/post'
 import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
+import type { Cookies, SealedCookies } from '@tsugo/core/runtime/cookies'
 import { keepPerson } from '@tsugo/core/runtime/person'
 
 const START_TIME = 10_000
@@ -20,14 +22,20 @@ export type Bridge = {
 type Receive = (message: unknown) => void
 
 /** A request that waits for its answer from Go. */
-type Call = { toApp?: ToApp; asPerson: ReturnType<typeof keepPerson> }
+type Call = { toApp?: ToApp; cookies?: Cookies; asPerson: ReturnType<typeof keepPerson> }
 
 type App = { calls: Map<string, Call>; receivers: Map<string, Receive> }
 
-type Program = { socket: string; stopped: Promise<void>; stop: () => Promise<void> }
+type Program = { line: Line; stopped: Promise<void>; stop: () => Promise<void> }
 
 /** Nobody received the request, so it is safe to send it again. */
-const NOT_SENT = new Set(['ECONNREFUSED', 'ENOENT', 'FailedToOpenSocket'])
+const NOT_SENT = new Set(['ECONNREFUSED', 'ENOENT', 'EAGAIN', 'FailedToOpenSocket'])
+
+/** Milliseconds before a new try. */
+const PAUSE = 5
+
+/** Milliseconds. A connection that breaks often says that the program died, and its end arrives a moment later. */
+const END_TIME = 100
 
 /** Runs the Go program next to this one. If it stops, the next request starts it again. */
 export function createBridge(binary: string, env: Record<string, string | undefined>): Bridge {
@@ -61,46 +69,49 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   return {
     start: async () => void (await open()),
 
-    async send(name, body, signal, toApp) {
+    async send(name, body, signal, { toApp, cookies } = {}) {
       const key = crypto.randomUUID()
       const end = () => void app.calls.delete(key)
 
-      app.calls.set(key, { toApp, asPerson: keepPerson() })
+      app.calls.set(key, { toApp, cookies, asPerson: keepPerson() })
 
-      // The answer can be compressed already, and goes to the browser as it is.
-      const post = async ({ socket }: Program) => {
-        const response = await fetch('http://go/', { unix: socket, method: 'POST', body, signal, redirect: 'manual', decompress: false, headers: { 'x-tsugo-action': name, 'x-tsugo-call': key } })
+      const headers = { 'x-tsugo-action': name, 'x-tsugo-call': key }
+      const limit = Date.now() + START_TIME
+
+      const post = async (): Promise<Response> => {
+        const program = await open()
+
+        try {
+          return await program.line.post(headers, body, signal)
+        } catch (error) {
+          if (signal.aborted) throw error
+
+          // Perhaps the function already did its work, so nobody sends it again. The next request must find a new program.
+          if (Date.now() > limit || !NOT_SENT.has((error as { code?: string }).code ?? '')) {
+            await Promise.race([program.stopped, Bun.sleep(END_TIME)])
+
+            throw error
+          }
+
+          // The program died a moment ago, and then a new one starts. Or too many requests came at the same moment, and it lives.
+          await Promise.race([program.stopped, Bun.sleep(PAUSE)])
+
+          return post()
+        }
+      }
+
+      try {
+        const response = await post()
 
         if (response.headers.has('x-tsugo-response') && response.body) return new Response(withEnd(response.body, end), response)
 
         end()
 
         return response
-      }
-
-      const program = await open().catch(error => {
+      } catch (error) {
         end()
 
         throw error
-      })
-
-      try {
-        return await post(program)
-      } catch (error) {
-        if (!NOT_SENT.has((error as { code?: string }).code ?? '')) {
-          end()
-
-          throw error
-        }
-
-        // The program died a moment ago. Its end removes it, and then a new one can start.
-        await program.stopped
-
-        return open().then(post).catch(error => {
-          end()
-
-          throw error
-        })
       }
     },
 
@@ -143,7 +154,7 @@ function withEnd(body: ReadableStream<Uint8Array>, onEnd: () => void): ReadableS
   })
 }
 
-/** Receives the requests of c.HTTP to the actions of the app, and the messages to a plugin. */
+/** Receives the requests of c.HTTP to the actions of the app, the messages to a plugin, and the questions about a cookie. */
 function openApp(socket: string, { calls, receivers }: App) {
   return Bun.serve({
     unix: socket,
@@ -154,6 +165,10 @@ function openApp(socket: string, { calls, receivers }: App) {
       const plugin = request.headers.get('x-tsugo-plugin')
 
       if (plugin) return receive(plugin, await request.json(), call)
+
+      const jar = request.headers.get('x-tsugo-cookie')
+
+      if (jar) return cookieOf(call?.cookies?.[jar as 'signed' | 'encrypted'], await request.text())
 
       const toApp = call?.toApp
 
@@ -186,6 +201,13 @@ function openApp(socket: string, { calls, receivers }: App) {
   }
 }
 
+/** The key of the cookies stays in this process, so Go asks for the content. */
+function cookieOf(jar: SealedCookies | undefined, name: string): Response {
+  const value = jar?.get(name)
+
+  return value === undefined ? new Response(null, { status: 404 }) : Response.json(value)
+}
+
 async function startProgram(binary: string, env: Record<string, string | undefined>, parts: App, onStop: () => void): Promise<Program> {
   // Only this user can open the folder, and so the socket.
   const folder = mkdtempSync(join(tmpdir(), 'tsugo-'))
@@ -201,7 +223,10 @@ async function startProgram(binary: string, env: Record<string, string | undefin
     stderr: 'inherit',
   })
 
+  const line = openLine(socket)
+
   const stopped = child.exited.then(() => {
+    line.close()
     void app.stop(true)
     rmSync(folder, { recursive: true, force: true })
     onStop()
@@ -222,7 +247,7 @@ async function startProgram(binary: string, env: Record<string, string | undefin
   }
 
   return {
-    socket,
+    line,
     stopped,
 
     // It stops when this pipe closes, so it also stops when this process dies.

@@ -1,6 +1,10 @@
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto'
+
 import { TsugoError } from '@tsugo/core/errors'
 
-const encoder = new TextEncoder()
+const CIPHER = 'aes-256-gcm'
+const IV = 12
+const TAG = 16
 
 export type Sealer = {
   seal: (value: unknown) => Promise<string>
@@ -9,41 +13,68 @@ export type Sealer = {
   open: (text: string) => Promise<unknown>
 }
 
+/** "place" is a part of the proof, for example the name of a cookie. A text of one place does not open in another. */
+type Keeper = { seal: (value: unknown, place?: string) => string; open: (text: string, place?: string) => unknown }
+
 /** Encrypts values with AES-256-GCM, so that a browser can keep them but cannot read or change them. */
-export async function createSealer(secret: string, purpose: string): Promise<Sealer> {
-  if (secret.length < 32) throw new TsugoError('SESSION_SECRET must have 32 characters or more. Make one with: openssl rand -hex 32')
-
-  const source = await crypto.subtle.importKey('raw', encoder.encode(secret), 'HKDF', false, ['deriveKey'])
-
-  const key = await crypto.subtle.deriveKey(
-    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: encoder.encode(purpose) },
-    source,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt'],
-  )
+export function createEncrypter(secret: string, purpose: string): Keeper {
+  const key = keyOf(secret, purpose)
 
   return {
-    async seal(value) {
-      const iv = crypto.getRandomValues(new Uint8Array(12))
-      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(JSON.stringify(value)))
-      const all = new Uint8Array(iv.length + data.byteLength)
+    seal(value, place = '') {
+      const iv = randomBytes(IV)
+      const cipher = createCipheriv(CIPHER, key, iv).setAAD(Buffer.from(place))
 
-      all.set(iv)
-      all.set(new Uint8Array(data), iv.length)
-
-      return all.toBase64({ alphabet: 'base64url', omitPadding: true })
+      return Buffer.concat([iv, cipher.update(JSON.stringify(value)), cipher.final(), cipher.getAuthTag()]).toString('base64url')
     },
 
-    async open(text) {
+    open(text, place = '') {
       try {
-        const all = Uint8Array.fromBase64(text, { alphabet: 'base64url' })
-        const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12))
+        const all = Buffer.from(text, 'base64url')
+        const decipher = createDecipheriv(CIPHER, key, all.subarray(0, IV), { authTagLength: TAG }).setAAD(Buffer.from(place)).setAuthTag(all.subarray(-TAG))
 
-        return JSON.parse(new TextDecoder().decode(data))
+        return JSON.parse(decipher.update(all.subarray(IV, -TAG)).toString() + decipher.final().toString())
       } catch {
         return null
       }
     },
   }
+}
+
+/** Signs values with HMAC-SHA256. A browser can read them, but it cannot change them. */
+export function createSigner(secret: string, purpose: string): Keeper {
+  const key = keyOf(secret, purpose)
+  const proofOf = (text: string, place: string) => createHmac('sha256', key).update(`${place}.${text}`).digest()
+
+  return {
+    seal(value, place = '') {
+      const text = Buffer.from(JSON.stringify(value)).toString('base64url')
+
+      return `${text}.${proofOf(text, place).toString('base64url')}`
+    },
+
+    open(all, place = '') {
+      const [text = '', proof = ''] = all.split('.')
+      const correct = proofOf(text, place)
+      const given = Buffer.from(proof, 'base64url')
+
+      if (given.length !== correct.length || !timingSafeEqual(given, correct)) return null
+
+      return JSON.parse(Buffer.from(text, 'base64url').toString())
+    },
+  }
+}
+
+/** The same work for a plugin. */
+export async function createSealer(secret: string, purpose: string): Promise<Sealer> {
+  const { seal, open } = createEncrypter(secret, purpose)
+
+  return { seal: async value => seal(value), open: async text => open(text) }
+}
+
+/** Each purpose has its own key, and all of them come from one secret. */
+function keyOf(secret: string, purpose: string): Buffer {
+  if (secret.length < 32) throw new TsugoError('SESSION_SECRET must have 32 characters or more. Make one with: openssl rand -hex 32')
+
+  return Buffer.from(hkdfSync('sha256', secret, '', purpose, 32))
 }

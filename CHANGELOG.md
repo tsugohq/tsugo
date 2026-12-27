@@ -2,6 +2,28 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Not released
+
+### Added
+
+- **`cookies` in actions, hooks and `load`:** `cookies.get`, `cookies.set` and `cookies.delete`. `cookies.signed` and `cookies.encrypted` keep any value that the browser cannot change, and `cookies.permanent` keeps it for 400 days: `cookies.permanent.signed.set("device", id)`.
+- **`c.Cookies` in Go**, with the same names: `c.Cookies.Encrypted.Set("cart", cart)` and `c.Cookies.Encrypted.Get[Cart]("cart")`.
+- **A page of the app for an error 500:** `app/views/_500.tsx`, with the first layout. The page does not get the error, which is only in the log. In `tsugo dev`, `/_tsugo/500` shows it.
+- **`headers` in `tsugo.config.ts`**, by address: `"*"` for all the answers, `"/admin/*"` for a folder, and `"/about"` for one address. The more exact line wins. A static site gets them in `_headers`.
+
+### Changed
+
+- A font that a CSS file uses is always a file of its own. A small one was inside the CSS before, so each page waited for all the fonts.
+- The safe headers are in all the answers, also when the server refuses a WebSocket.
+- `cookies` is now a name of the context. A dep or a hook with this name needs another one.
+
+### Fixed
+
+- More than 256 slow Go actions at the same time made the others wait.
+- Many requests at the same moment could make the server wait for a Go program that was not stopped.
+- A browser that leaves during a Go action is not an error in the log.
+- `tsugo dev` did not send the headers of a hook on pages.
+
 ## 0.12.0 (2026-12-27)
 
 ### Added

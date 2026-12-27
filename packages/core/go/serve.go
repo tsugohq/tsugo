@@ -118,17 +118,22 @@ func handler(routes []Route, client *http.Client) http.Handler {
 			result = failure(err)
 		} else {
 			call.http = HTTP{ctx: r.Context(), app: client, call: r.Header.Get(callHeader)}
+			call.open = openerOf(r.Context(), client, r.Header.Get(callHeader))
 			result = route.run(app.With(r.Context(), senderOf(client, r.Header.Get(callHeader))), call)
 		}
 
 		if result.response != nil {
-			writeResponse(r.Context(), w, result.response, result.flash)
+			writeResponse(r.Context(), w, result)
 
 			return
 		}
 
 		if result.flash != "" {
 			w.Header().Set(flashHeader, result.flash)
+		}
+
+		if result.cookies != "" {
+			w.Header().Set(cookiesHeader, result.cookies)
 		}
 
 		if result.location != "" {

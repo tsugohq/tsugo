@@ -109,6 +109,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     initializers: manifest.initializers.map(file => ({ file, load: loaderOf(file)! })),
     content: [...pages.values()].sort(compareContent),
     notFound: special(manifest.notFound, defaultNotFound),
+    failed: manifest.failed ? special(manifest.failed, defaultNotFound) : undefined,
     offline: special(manifest.offline, defaultOffline),
   }
 }

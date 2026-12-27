@@ -71,6 +71,9 @@ export type Manifest = {
   /** The files of config/initializers, in the order of their names. */
   initializers: string[]
   notFound: SpecialEntry | null
+
+  /** The page for an error 500. */
+  failed: SpecialEntry | null
   offline: SpecialEntry | null
 }
 
@@ -82,10 +85,10 @@ const DEPS = 'app/deps'
 const INITIALIZERS = 'config/initializers'
 
 /** Names that the context already has. */
-const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
+const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
 
 /** They can only be in the first folder. */
-const PAGES = ['_404.tsx', '_offline.tsx']
+const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']
 
 export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }, folders: { functions: string[]; tasks: string[] } = { functions: [], tasks: [] }): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
@@ -119,9 +122,11 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
   refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions, ...ofPlugins])
 
+  if (output === 'static' && known.has('_500.tsx')) throw new TsugoError(`${VIEWS}/${known.get('_500.tsx')} needs a server, but the output is "static"`)
+
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -367,7 +372,7 @@ function refuseUnknownSpecials(files: string[]) {
     }
 
     if (name.startsWith('_') && name !== '_layout.tsx' && !PAGES.includes(name)) {
-      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx, _404.tsx and _offline.tsx can start with "_". Put other files outside ${VIEWS}.`)
+      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx, _404.tsx, _500.tsx and _offline.tsx can start with "_". Put other files outside ${VIEWS}.`)
     }
   }
 }

@@ -15,6 +15,7 @@ import { connect, type Modules } from '@tsugo/core/runtime/connect'
 import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { isKnown } from '@tsugo/core/runtime/etag'
+import { addHeaders, headersFor, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
 import type { Initializer } from '@tsugo/core/runtime/types'
@@ -44,11 +45,7 @@ const PUBLIC_PATH = '/_tsugo/'
 /** Seconds without data. The 10 of Bun would stop an action that waits for another server. */
 const IDLE = 60
 
-const SAFE_HEADERS = {
-  'x-content-type-options': 'nosniff',
-  'referrer-policy': 'strict-origin-when-cross-origin',
-  'x-frame-options': 'SAMEORIGIN',
-}
+const OF_SERVER = { ...SAFE_HEADERS, 'x-frame-options': 'SAMEORIGIN' }
 
 type Environment = Record<string, string | undefined>
 
@@ -56,10 +53,11 @@ type Environment = Record<string, string | undefined>
 export async function createServer({ modules, manifest, config, assets, go }: ServerInput, folder: string, env: Environment) {
   const settings = readSettings(config, env)
   const policy = policyOf(config, env)
+  const headersOf = headersFor(config.headers)
 
   if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
 
-  const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'))
+  const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'), new URL(config.url).hostname)
   const bridge = go && createBridge(join(folder, 'actions'), env)
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, ...bridge! })
 
@@ -87,18 +85,19 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
 
   async function fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
+    const own = headersOf(app.pathOf(request))
     const isRead = request.method === 'GET' || request.method === 'HEAD'
     const file = isRead ? await findFile(join(folder, 'public'), pathname) : null
 
     if (file) {
       const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
 
-      const headers = { ...SAFE_HEADERS, ...(policy && needsPolicy(file.type) ? { [CSP_HEADER]: policy } : {}), 'cache-control': cache, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
+      const headers = { ...OF_SERVER, ...(policy && needsPolicy(file.type) ? { [CSP_HEADER]: policy } : {}), 'cache-control': cache, ...own, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
 
       return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : sendFile(file, request, headers)
     }
 
-    const response = withHeaders(await app.fetch(request), policy)
+    const response = withHeaders(await app.fetch(request), own, policy)
 
     if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) return new Response(null, { status: 304, headers: response.headers })
 
@@ -107,7 +106,13 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
 
   const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), { ...values, settings } as Initializer, only)
 
-  return { fetch, socketFor: app.socketFor, runTasks, leave: app.close, stop: close }
+  const socketFor = async (request: Request) => {
+    const events = await app.socketFor(request)
+
+    return events instanceof Response ? withHeaders(events, headersOf(app.pathOf(request)), policy) : events
+  }
+
+  return { fetch, socketFor, runTasks, leave: app.close, stop: close }
 }
 
 /** Starts what the command asks for. Gives the address, and the function that closes the server and the deps. */
@@ -229,16 +234,14 @@ function answerError(error: unknown, request: Request): Response {
   return Response.json({ ok: false, errors: {} }, { status: 500 })
 }
 
-function withHeaders(response: Response, policy?: string): Response {
+function withHeaders(response: Response, own: Record<string, string>, policy?: string): Response {
   const result = new Response(response.body, response)
 
-  for (const [name, value] of Object.entries(SAFE_HEADERS)) {
-    if (!result.headers.has(name)) result.headers.set(name, value)
-  }
+  // The app can permit a cache for a year, but not for an error of this moment.
+  if (response.status >= 400) addHeaders(result.headers, { 'cache-control': 'private, no-cache' })
 
+  addHeaders(result.headers, { ...OF_SERVER, 'cache-control': 'private, no-cache', ...own })
   addPolicy(result.headers, policy)
-
-  if (!result.headers.has('cache-control')) result.headers.set('cache-control', 'private, no-cache')
 
   return result
 }

@@ -4,6 +4,7 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import type { ActionEntry, Manifest, PluginEntry } from '@tsugo/core/manifest/scan'
 import type { PluginServer } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { Cookies } from '@tsugo/core/runtime/cookies'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash, Messages } from '@tsugo/core/runtime/flash'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
@@ -23,6 +24,9 @@ export type Context = {
   query: URLSearchParams
   settings: Tsugo.Settings & Record<string, string>
   session: Session
+
+  /** Reads and writes the cookies of this browser: cookies.set('theme', 'dark'). */
+  cookies: Cookies
 
   /** The public address of the app, for a link in an email for example. */
   url: string
@@ -148,6 +152,9 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   jsxType?: string
 
   notFound: Pick<ViewRoute, 'view' | 'layouts'>
+
+  /** The page of the app for an error 500, if it has one. */
+  failed?: Pick<ViewRoute, 'view' | 'layouts'>
 
   /** The page that a PWA shows without a connection. */
   offline: Pick<ViewRoute, 'view' | 'layouts'>

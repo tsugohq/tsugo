@@ -38,6 +38,17 @@ export type CspConfig = {
   media?: Sources
 }
 
+/**
+ * Headers by address: "*" is for all the answers, "/admin/*" for a folder, and "/about" for one address. The more exact line wins.
+ *
+ * @example
+ * headers: {
+ *   '*': { 'strict-transport-security': 'max-age=63072000' },
+ *   '/admin/*': { 'x-robots-tag': 'noindex' },
+ * }
+ */
+export type HeadersConfig = Record<string, Record<string, string>>
+
 export type Config = {
   /** Name of the site or app. */
   name: string
@@ -62,6 +73,9 @@ export type Config = {
 
   /** A browser runs and loads only what comes from the site itself, and from these addresses. The default is false. */
   csp?: boolean | CspConfig
+
+  /** Headers for the answers, by address: { '*': { 'x-frame-options': 'DENY' } }. Files and error pages have them too. */
+  headers?: HeadersConfig
 
   plugins?: Plugin[]
 }

@@ -4,6 +4,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import type { BuildArtifact, BuildConfig, BuildOutput, BunPlugin } from 'bun'
 
 import { refuseBrowserCode } from '@tsugo/core/build/boundary'
+import { fontPlugin } from '@tsugo/core/build/fonts'
 import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
 import { explainName, explainStart } from '@tsugo/core/build/missing'
 import type { LoadedConfig } from '@tsugo/core/config/load'
@@ -44,7 +45,8 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   rmSync(work, { recursive: true, force: true })
 
   const islands = new Map<string, Island>()
-  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers])
+  const fonts = new Map<string, Blob>()
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, fonts, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers])
 
   await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
@@ -56,6 +58,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
 
   const files = await Promise.all([
     ...server.filter(isPublic).map(fileOf),
+    ...[...fonts].map(([name, content]) => ({ name, content })),
     ...scripts.map(async output => ({ ...fileOf(output), content: isDev ? await repairRefresh(output) : output })),
     ...ofPlugins.outputs.map(fileOf),
   ])
@@ -78,11 +81,11 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   return { modules, entry: entry.path, assets, files }
 }
 
-async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, lazy: string[]) {
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, fonts: Map<string, Blob>, lazy: string[]) {
   const files = [
     ...new Set([
       ...manifest.views.flatMap(filesOf),
-      ...[manifest.notFound, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
+      ...[manifest.notFound, manifest.failed, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
       ...[...manifest.actions, ...manifest.ofPlugins, ...manifest.tasks, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
       ...plugins.flatMap(filesOfPlugin),
     ]),
@@ -107,7 +110,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     external: EXTERNAL,
     sourcemap: 'inline',
     metafile: true,
-    plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root), ...plugins.flatMap(bundlerOf)],
+    plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root), fontPlugin(root, PUBLIC_PATH, fonts), ...plugins.flatMap(bundlerOf)],
   })
 }
 

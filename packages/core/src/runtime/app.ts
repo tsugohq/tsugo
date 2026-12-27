@@ -1,11 +1,13 @@
 import { Hono } from 'hono'
 
+import { safeDecode } from '@tsugo/core/adapters/files'
 import { fileFor, type Formats, METHODS } from '@tsugo/core/config/routes'
 import { areaOf, comparePaths, fillPath, paramsOf, pluginPath, shapeOf } from '@tsugo/core/manifest/path'
 import type { SocketEvents } from '@tsugo/core/plugin'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import { createCookies } from '@tsugo/core/runtime/cookies'
 import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
@@ -36,7 +38,7 @@ export type AppParts = {
   /** Without it, there is no session. A static site has none. */
   sessions?: Sessions
 
-  /** Makes the answer for an error that nobody expected. */
+  /** Writes the error in the log, and makes a simple answer. If the app has the page _500.tsx, that one is the answer. */
   onError: (error: unknown, request: Request) => Response | Promise<Response>
 
   /** Dev shows this text to the developer. */
@@ -45,6 +47,9 @@ export type AppParts = {
 
 export type App = {
   fetch: (request: Request) => Promise<Response>
+
+  /** The address with its subdomain: / of admin.example.com is /admin. */
+  pathOf: (request: Request) => string
 
   /** The plugin that gets the WebSocket of this request, or the refusal. Undefined if the address has none. */
   socketFor: (request: Request) => SocketEvents | Response | undefined
@@ -61,10 +66,17 @@ type Handler = (ctx: Record<string, unknown> & { request: Request; params: Recor
 /** A proxy or a deploy asks here if the server works. The deps started before the port opened. */
 export const HEALTH = '/up'
 
+/** In dev, an error shows its code. This address shows the page that the person will see. */
+export const FAILED = '/_tsugo/500'
+
+/** The browser left before the answer. nginx uses this number too, and nobody receives it. */
+const LEFT = 499
+
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
-  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, offline, content, jsxType } = routes
+  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, offline, content, jsxType } = routes
   const base = url && new URL(url)
+  const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
 
   /** The subdomain of a request, or an empty text for the main site. */
@@ -102,15 +114,36 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
+    const cookies = cookiesOf(request)
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
+    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, cookies, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
 
-    return sessions ? sessions.save(session, response) : response
+    return sessions ? sessions.save(session, cookies.save(response)) : response
   }
 
   const missing = (request: Request) => answer(request, {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
+
+  /** The log has the error, and the person sees the page of the app. */
+  const fail = async (error: unknown, request: Request) => {
+    const { signal, headers } = request
+
+    if (signal.aborted && (error === signal.reason || (error as Error | null)?.name === 'AbortError')) return new Response(null, { status: LEFT })
+
+    const simple = await onError(error, request)
+
+    if (!failed || !headers.get('accept')?.includes('text/html')) return simple
+
+    // The same problem can also stop this page, for example in the `load` of a layout.
+    return failedPage(request).catch(async cause => {
+      await onError(cause, request)
+
+      return simple
+    })
+  }
+
+  const failedPage = (request: Request) => answer(request, {}, ctx => page({ ...failed!, hooks: NO_HOOKS }, ctx, 500))
 
   const page = async (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
     const errors = ctx.session.takeErrors()
@@ -196,6 +229,8 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     // The worker of the browser asks for it one time, and keeps it.
     if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
+    if (onHint && failed) app.get(FAILED, c => failedPage(c.req.raw))
+
     const own = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
     const all = (area ? own.flatMap(item => (item.area ? item : inArea(item, area))) : own).sort((a, b) => comparePaths(a.path, b.path))
 
@@ -249,9 +284,16 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
       return isPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
     })
 
-    app.onError((error, c) => onError(error, c.req.raw))
+    app.onError((error, c) => fail(error, c.req.raw))
 
     return app
+  }
+
+  const pathOf = (request: Request) => {
+    const area = hostArea(request)
+    const path = safeDecode(new URL(request.url).pathname) ?? ''
+
+    return area && areaOf(path, subdomains) !== area ? `/${area}${path === '/' ? '' : path}` : path
   }
 
   const socketFor = (request: Request) => {
@@ -282,6 +324,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
   return {
     fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
+    pathOf,
     socketFor,
     close,
     ready: start(),

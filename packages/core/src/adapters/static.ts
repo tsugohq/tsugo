@@ -6,24 +6,18 @@ import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { pathsOf } from '@tsugo/core/build/paths'
 import type { Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
+import type { HeadersConfig } from '@tsugo/core/config/define'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { type App, createApp } from '@tsugo/core/runtime/app'
-import { policyOf } from '@tsugo/core/runtime/csp'
+import { CSP_HEADER, policyOf } from '@tsugo/core/runtime/csp'
+import { headersFile, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
 import { hidesFromSearch } from '@tsugo/core/runtime/seo'
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
 
 /** Cloudflare drops a longer line, and says nothing. */
 const LONGEST_LINE = 2000
-
-const headersFile = (policy?: string) => `/*
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: strict-origin-when-cross-origin
-${policy ? `  Content-Security-Policy: ${policy}\n` : ''}
-${PUBLIC_PATH}*
-  Cache-Control: public, max-age=31536000, immutable
-`
 
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
 export async function writeStatic(project: Project, settings: Record<string, string>, deps: Record<string, unknown>): Promise<StaticResult> {
@@ -47,7 +41,11 @@ async function writePages(project: Project, app: App): Promise<StaticResult> {
 
   const policy = policyOf(config, process.env)
 
+  const headers = headersFile({ ...SAFE_HEADERS, ...(policy ? { [CSP_HEADER]: policy } : {}) }, config.headers, PUBLIC_PATH)
+
   if (policy) await checkPolicy(root, policy)
+
+  await checkHeaders(root, config.headers, headers)
 
   rmSync(temporary, { recursive: true, force: true })
   mkdirSync(temporary, { recursive: true })
@@ -94,7 +92,7 @@ async function writePages(project: Project, app: App): Promise<StaticResult> {
     await files.page(OFFLINE, await offline.text())
   }
 
-  await files.writeDefault('_headers', headersFile(policy))
+  await files.writeDefault('_headers', headers)
   await files.writeDefault('robots.txt', robots(config.url))
   await files.writeDefault('sitemap.xml', sitemap(config.url, listed))
 
@@ -117,6 +115,17 @@ async function checkPolicy(root: string, policy: string) {
   if ((await own.exists()) && !/^\s+content-security-policy:/im.test(await own.text())) {
     throw new TsugoError(`public/_headers is yours, so tsugo cannot add "csp" to it. Write this line below "/*":\n\n  Content-Security-Policy: ${policy}\n`)
   }
+}
+
+/** The headers must arrive too. */
+async function checkHeaders(root: string, config: HeadersConfig, text: string) {
+  if (!Object.keys(config).length) return
+
+  if (existsSync(join(root, 'public/_headers'))) throw new TsugoError('public/_headers is yours, so tsugo cannot add the "headers" of tsugo.config.ts to it. Keep only one of them.')
+
+  const long = text.split('\n').find(line => line.length > LONGEST_LINE)
+
+  if (long) throw new TsugoError(`headers makes a line of ${long.length} characters, and Cloudflare accepts ${LONGEST_LINE}: ${long.slice(0, 60)}...`)
 }
 
 function rethrow(error: unknown): never {

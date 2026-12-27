@@ -11,9 +11,10 @@ import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 import { devWorker } from '@tsugo/core/pwa/worker'
-import { type App, createApp } from '@tsugo/core/runtime/app'
-import { addPolicy, CSP_HEADER, policyOf } from '@tsugo/core/runtime/csp'
+import { type App, createApp, FAILED } from '@tsugo/core/runtime/app'
+import { addPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
+import { addHeaders, headersFor } from '@tsugo/core/runtime/headers'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
@@ -234,8 +235,18 @@ async function devSecret(root: string): Promise<string> {
   return secret
 }
 
-async function answer({ project, app, policy }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
-  if (pathname.startsWith(PUBLIC_PATH)) {
+/** The headers of the config are the same as in production. */
+async function answer(state: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
+  const response = await answerOf(state, request, pathname)
+  const result = new Response(response.body, response)
+
+  addHeaders(result.headers, headersFor(state.project.config.headers)(state.app.pathOf(request)))
+
+  return result
+}
+
+async function answerOf({ project, app, policy }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
+  if (pathname.startsWith(PUBLIC_PATH) && pathname !== FAILED) {
     const file = project.files.find(({ name }) => PUBLIC_PATH + name === pathname)
 
     return file ? new Response(file.content) : new Response(null, { status: 404 })
@@ -270,9 +281,10 @@ async function answer({ project, app, policy }: Exclude<State, { error: unknown 
   // The copy keeps the other headers, such as the cookie of the session.
   const result = html(await response.text(), response.status)
 
-  const own = response.headers.get(CSP_HEADER)
+  response.headers.delete('etag')
 
-  addPolicy(result.headers, own ?? policy)
+  addHeaders(result.headers, Object.fromEntries([...response.headers].filter(([name]) => name !== 'set-cookie')))
+  addPolicy(result.headers, policy)
 
   for (const cookie of response.headers.getSetCookie()) result.headers.append('set-cookie', cookie)
 

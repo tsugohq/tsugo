@@ -134,7 +134,7 @@ const refused: Array<[string, Files, string]> = [
   ['Go in a static site', { ...home, 'app/actions/report.go': '' }, 'app/actions/report.go needs a server'],
   ['routes in a static site', { ...home, 'config/routes.ts': 'export default []' }, 'config/routes.ts needs a server'],
   ['hooks folder in a static site', { ...home, 'app/hooks/index.ts': '' }, 'app/hooks/index.ts needs a server'],
-  ['unknown file with _', { ...home, 'app/views/_menu.tsx': page('x') }, 'only _layout.tsx, _404.tsx and _offline.tsx'],
+  ['unknown file with _', { ...home, 'app/views/_menu.tsx': page('x') }, 'only _layout.tsx, _404.tsx, _500.tsx and _offline.tsx'],
   ['404 in a subfolder', { ...home, 'app/views/a/_404.tsx': page('x') }, '_404.tsx can only be in app/views'],
   ['layout without html', { ...home, 'app/views/_layout.tsx': 'export default ({ children }) => <div>{children}</div>' }, 'must render <html>'],
   ['no config', { ...home, 'tsugo.config.ts': 'export {}' }, 'tsugo.config.ts is not valid'],

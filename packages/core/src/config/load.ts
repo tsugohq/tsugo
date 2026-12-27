@@ -22,6 +22,13 @@ const sources = z.union([source, z.array(source)]).optional()
 
 const csp = z.strictObject({ scripts: sources, styles: sources, images: sources, fonts: sources, connect: sources, frames: sources, media: sources })
 
+const ADDRESS = /^(\*|\/(?:[^*\s]*\/)?\*|\/[^*\s]*)$/
+
+const headers = z.record(
+  z.string().regex(ADDRESS, 'is not an address. Use "*", "/admin/*" or "/about"'),
+  z.record(z.string().regex(/^[\w!#$%&'*+.^`|~-]+$/, 'is not the name of a header').refine(name => name.toLowerCase() !== 'set-cookie', 'would give the same cookie to all the people. Use "cookies" in an action'), z.string().regex(/^[\x20-\x7e]+$/, 'must be a text of one line, without accents')),
+)
+
 const schema = z.strictObject({
   name: z.string().min(1),
   url: z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'),
@@ -31,6 +38,7 @@ const schema = z.strictObject({
   pwa: z.union([z.literal(false), pwa]).optional(),
   seo: z.boolean().default(true),
   csp: z.union([z.boolean(), csp]).default(false),
+  headers: headers.default({}),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 
@@ -66,9 +74,18 @@ export function parseConfig(value: unknown): LoadedConfig {
   const result = schema.safeParse(value)
 
   if (!result.success) {
-    const lines = result.error.issues.map(issue => `  ${issue.path.join('.') || 'config'}: ${issue.message}`)
+    const lines = result.error.issues.map(issue => `  ${issue.path.join('.') || 'config'}: ${issue.code === 'invalid_key' ? issue.issues[0]!.message : issue.message}`)
 
     throw new TsugoError(`tsugo.config.ts is not valid:\n${lines.join('\n')}`)
+  }
+
+  const { csp, headers } = result.data
+  const forAll = Object.entries(headers).find(([path, names]) => /^\/?\*$/.test(path) && Object.keys(names).some(name => name.toLowerCase() === 'cache-control'))
+
+  if (forAll) throw new TsugoError(`tsugo.config.ts: the "cache-control" of "${forAll[0]}" would also be for the pages of a person with a session. Use a more exact address, such as "/pictures/*".`)
+
+  if (csp && Object.values(headers).some(names => Object.keys(names).some(name => name.toLowerCase() === 'content-security-policy'))) {
+    throw new TsugoError('tsugo.config.ts has "csp" and also a content-security-policy in "headers". Keep only one of them.')
   }
 
   return { ...result.data, url: new URL(result.data.url).origin }

@@ -1,13 +1,13 @@
+import { EMPTY } from '@tsugo/core/bridge/post'
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
+import { COOKIES_HEADER, cookiesFrom } from '@tsugo/core/bridge/cookies'
+import type { CookieJar } from '@tsugo/core/runtime/cookies'
 import { type Flash, FLASH_HEADER, flashFrom } from '@tsugo/core/runtime/flash'
 import { TO_APP } from '@tsugo/core/runtime/http'
 import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 
-type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp }
-
-/** These answers have no body, and Response refuses one. */
-const EMPTY = new Set([204, 205, 304])
+type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar }
 
 /** The Go function as an action. The hooks run before it, in TypeScript. */
 export function goAction({ name, context }: GoRoute, send: GoSend) {
@@ -20,10 +20,11 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     if (file) return new Invalid({ [file[0]]: ['A Go action cannot receive a file'] })
 
-    const call = JSON.stringify({ context: pick(context, ctx), input: body.value, text: body.isText })
-    const response = await send(name, call, ctx.request.signal, ctx[TO_APP])
+    const call = JSON.stringify({ context: pick(context, ctx), input: body.value, text: body.isText, cookies: ctx.cookies.all() })
+    const response = await send(name, call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies })
 
     flashFrom(response.headers, ctx.flash)
+    cookiesFrom(response.headers, ctx.cookies)
 
     if (response.headers.has('x-tsugo-response')) return ownResponse(response)
 
@@ -55,6 +56,7 @@ function ownResponse({ body, status, headers: all }: Response): Response {
 
   headers.delete('x-tsugo-response')
   headers.delete(FLASH_HEADER)
+  headers.delete(COOKIES_HEADER)
   headers.delete('transfer-encoding')
 
   return new Response(EMPTY.has(status) ? null : body, { status, headers })

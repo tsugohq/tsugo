@@ -29,6 +29,9 @@ type Ctx[C any] struct {
 	// Flash keeps a message for the next page: c.Flash.Notice("Order saved").
 	Flash Flash
 
+	// Cookies reads and writes the cookies of the browser: c.Cookies.Set("theme", "dark").
+	Cookies Cookies
+
 	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
@@ -65,13 +68,18 @@ type call struct {
 	// Text is true for a form or a query, where all the values are text.
 	Text bool `json:"text"`
 
+	// Cookies has the plain values, without the session.
+	Cookies map[string]string `json:"cookies"`
+
 	http HTTP
+	open func(kind, name string) (jsontext.Value, error)
 }
 
 type answer struct {
 	status   int
 	location string
 	flash    string
+	cookies  string
 	body     any
 
 	// response is the answer that the function made itself.
@@ -92,9 +100,20 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				}
 			}()
 
-			c := &Ctx[C]{Context: ctx, HTTP: call.http}
+			c := &Ctx[C]{Context: ctx, HTTP: call.http, Cookies: newCookies(call.Cookies, call.open)}
 
-			defer func() { result.flash = c.Flash.header() }()
+			defer func() {
+				result.flash = c.Flash.header()
+
+				cookies, err := c.Cookies.jar.header()
+
+				// An answer without its cookies would look correct.
+				if err != nil {
+					result = failure(err)
+				}
+
+				result.cookies = cookies
+			}()
 
 			if errs := decode(call.Context, &c.Values, false); errs != nil {
 				return failure(fmt.Errorf("the hooks do not give what the function asks for: %v", map[string][]string(errs)))

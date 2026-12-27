@@ -12,6 +12,7 @@ import { compileGo } from '@tsugo/core/build/go'
 import { prepare } from '@tsugo/core/build/prepare'
 import { runRoutes } from '@tsugo/core/cli/routes'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
+import { createCookies } from '@tsugo/core/runtime/cookies'
 import { flashOf } from '@tsugo/core/runtime/flash'
 import { Session } from '@tsugo/core/runtime/session'
 
@@ -283,9 +284,9 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
     return new Response(null, { status: 204 })
   })
 
-  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, flash: flashOf(new Session()) })
+  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies(SECRET, { secure: false })(), flash: flashOf(new Session()) })
 
-  expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true })
+  expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true, cookies: {} })
 
   // A program that writes its environment in place of an answer.
   await writeFiles(root, { 'env.sh': '#!/bin/sh\nenv > "$(dirname "$0")/env.txt"\nexit 7\n' })
@@ -632,4 +633,122 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
   expect((await ask('/account/watch')).status).toBe(401)
 
   expect(await logOf(async () => expect((await ask('/account/wrong', {}, cookie)).status).toBe(500))).toContain('GET /nothing: status 404')
+}, 180000)
+
+test('c.Cookies reads and writes the same cookies as TypeScript', async () => {
+  const root = await goApp({
+    ...inGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "post('/mix', 'mix')", "get('/read', 'read')", "post('/pass', 'pass')", "post('/bad', 'bad')"),
+    'app/actions/in.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session, cookies }: Action) => { session.set("id", "ana"); cookies.encrypted.set("cart", { items: [1, 2] }); cookies.signed.set("old", 7); cookies.set("theme", "olá") }',
+    'app/actions/mix.go': `package actions
+
+import (
+	"net/http"
+	"time"
+
+	"go.tsugo.dev/sdk"
+)
+
+type Cart struct {
+	Items []int \`json:"items"\`
+}
+
+type MixOutput struct {
+	Theme    string \`json:"theme"\`
+	Session  bool   \`json:"session"\`
+	Items    []int  \`json:"items"\`
+	Changed  bool   \`json:"changed"\`
+	Missing  bool   \`json:"missing"\`
+	Again    []int  \`json:"again"\`
+}
+
+func Mix(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (out MixOutput, err error) {
+	out.Theme, _ = c.Cookies.Get("theme")
+	_, out.Session = c.Cookies.Get("session")
+
+	cart, _ := c.Cookies.Encrypted.Get[Cart]("cart")
+	out.Items = cart.Items
+
+	_, out.Changed = c.Cookies.Signed.Get[int]("theme")
+	_, out.Missing = c.Cookies.Signed.Get[int]("nothing")
+
+	c.Cookies.Encrypted.Set("cart", Cart{Items: []int{3}}, tsugo.CookieOptions{MaxAge: time.Hour, SameSite: http.SameSiteStrictMode})
+	c.Cookies.Set("theme", "dark ✓", tsugo.CookieOptions{HTTPOnly: new(false)})
+	c.Cookies.Permanent.Signed.Set("device", 12)
+	c.Cookies.Delete("old")
+
+	again, _ := c.Cookies.Encrypted.Get[Cart]("cart")
+	out.Again = again.Items
+
+	return out, nil
+}
+`,
+    'app/actions/pass.go': 'package actions\n\nimport (\n\t"net/http"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Pass(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (*http.Response, error) {\n\tc.Cookies.Set("passed", "yes")\n\n\treturn &http.Response{StatusCode: 204, Header: http.Header{"X-Tsugo-Cookies": {"evil"}, "Set-Cookie": {"a=1", "b=2"}}}, nil\n}\n',
+    'app/actions/bad.go': 'package actions\n\nimport "go.tsugo.dev/sdk"\n\nfunc Bad(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {\n\tc.Cookies.Signed.Set("a", func() {})\n\n\treturn tsugo.None{}, nil\n}\n',
+    'app/actions/read.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ cookies }: Action) => ({ cart: cookies.encrypted.get<object>("cart"), theme: cookies.get("theme"), device: cookies.signed.get<number>("device") })',
+  })
+
+  const { ask } = await serve(root)
+  const browser = new Map<string, string>()
+
+  const visit = async (path: string, method = 'POST') => {
+    const response = await ask(path, { method }, [...browser].map(pair => pair.join('=')).join('; '))
+
+    for (const line of response.headers.getSetCookie()) browser.set(line.split('=')[0]!, line.slice(line.indexOf('=') + 1).split(';')[0]!)
+
+    return response
+  }
+
+  await visit('/in')
+
+  const mixed = await visit('/mix')
+  const lines = mixed.headers.getSetCookie()
+
+  expect(mixed.headers.has('x-tsugo-cookies')).toBe(false)
+  expect(await mixed.json()).toEqual({ theme: 'olá', session: false, items: [1, 2], changed: false, missing: false, again: [3] })
+  expect(lines.find(line => line.startsWith('cart='))).toEndWith('; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Strict')
+  expect(lines.find(line => line.startsWith('theme='))).toEndWith('; Path=/; Secure; SameSite=Lax')
+  expect(lines.find(line => line.startsWith('old='))).toStartWith('old=; Max-Age=0')
+
+  expect(await (await visit('/read', 'GET')).json()).toEqual({ cart: { items: [3] }, theme: 'dark ✓', device: 12 })
+
+  const passed = (await visit('/pass')).headers
+
+  expect([passed.getSetCookie().filter(line => !line.includes('session')), passed.has('x-tsugo-cookies')]).toEqual([['a=1', 'b=2', 'passed=yes; Path=/; HttpOnly; Secure; SameSite=Lax'], false])
+  expect(await logOf(async () => expect((await visit('/bad')).status).toBe(500))).toContain('the cookie "a"')
+}, 180000)
+
+test('slow Go actions do not stop the others, and a browser that leaves is not an error', async () => {
+  const root = await goApp({
+    ...inGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "get('/wait', 'wait')"),
+    'app/actions/wait.go': 'package actions\n\nimport (\n\t"time"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Wait(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (tsugo.None, error) {\n\tselect {\n\tcase <-c.Done():\n\tcase <-time.After(time.Second):\n\t}\n\n\treturn tsugo.None{}, c.Err()\n}\n',
+  })
+
+  const { ask, post } = await serve(root)
+
+  await ask('/wait')
+
+  const start = performance.now()
+  const slow = Array.from({ length: 700 }, () => ask('/wait'))
+
+  expect((await post('/account/report', { month: '2026-01' })).status).toBe(200)
+  expect(new Set((await Promise.all(slow)).map(({ status }) => status)).size).toBe(1)
+
+  // With 256 at the same time, this would need three seconds.
+  expect(performance.now() - start).toBeLessThan(2500)
+
+  const text = await logOf(async () => {
+    const control = new AbortController()
+    const answer = ask('/wait', { signal: control.signal })
+
+    await Bun.sleep(50)
+
+    control.abort()
+
+    await answer.catch(() => {})
+    await Bun.sleep(50)
+  })
+
+  expect(text).toBe('')
 }, 180000)
