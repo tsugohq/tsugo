@@ -6,6 +6,7 @@ import { openPort } from '@tsugo/core/adapters/port'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { createBridge } from '@tsugo/core/bridge/process'
 import type { GoRoute } from '@tsugo/core/bridge/types'
+import { AT_START, readUrl } from '@tsugo/core/config/address'
 import { type LoadedConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
@@ -16,6 +17,7 @@ import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtim
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { isKnown } from '@tsugo/core/runtime/etag'
 import { addHeaders, headersFor, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
+import { createReporter } from '@tsugo/core/runtime/report'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
 import type { Initializer } from '@tsugo/core/runtime/types'
@@ -29,6 +31,9 @@ export type ServerInput = {
 
   /** The actions that are in the Go program. */
   go?: GoRoute[]
+
+  /** The files that need the address of the app, by name, with AT_START in its place. */
+  texts?: Record<string, string>
 }
 
 /** What the program does: the pages, the functions of app/workers, or the two. "only" is one part of the functions. */
@@ -39,8 +44,8 @@ const PAGES: Command = { hasPages: true, folders: [] }
 /** Milliseconds. A job can need more time to finish than a page. */
 const TASKS_LIMIT = 40_000
 
-const MAX_BODY = 10 * 1024 * 1024
 const PUBLIC_PATH = '/_tsugo/'
+const REVALIDATE = 'public, max-age=0, must-revalidate'
 
 /** Seconds without data. The 10 of Bun would stop an action that waits for another server. */
 const IDLE = 60
@@ -50,14 +55,15 @@ const OF_SERVER = { ...SAFE_HEADERS, 'x-frame-options': 'SAMEORIGIN' }
 type Environment = Record<string, string | undefined>
 
 /** Makes the function of the server, without a port, so that a test can use it. "folder" has public/ and the Go program. */
-export async function createServer({ modules, manifest, config, assets, go }: ServerInput, folder: string, env: Environment) {
+export async function createServer({ modules, manifest, config, assets, go, texts = {} }: ServerInput, folder: string, env: Environment) {
   const settings = readSettings(config, env)
+  const url = readUrl(config.url, env)
   const policy = policyOf(config, env)
   const headersOf = headersFor(config.headers)
 
   if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
 
-  const sessions = await createSessions(env.SESSION_SECRET, config.url.startsWith('https:'), new URL(config.url).hostname)
+  const sessions = await createSessions(env.SESSION_SECRET, url.startsWith('https:'), new URL(url).hostname)
   const bridge = go && createBridge(join(folder, 'actions'), env)
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, ...bridge! })
 
@@ -69,10 +75,28 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     throw error
   })
 
-  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
+  const context = { ...values, settings } as Initializer
+
+  const { report, done } = await createReporter(routes.errors, context).catch(async error => {
+    await bridge?.close()
+    await stop()
+
+    throw error
+  })
+
+  const onError = (error: unknown, request: Request) => {
+    report(error, request)
+
+    return answerError(error, request)
+  }
+
+  const app = createApp({ routes, settings, assets, sessions, deps: values, url, maxBody: config.maxBody, onError })
 
   const close = async () => {
     await bridge?.close()
+
+    // It can use the deps.
+    await done()
     await stop()
   }
 
@@ -83,6 +107,11 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     throw error
   })
 
+  const made = Object.fromEntries(Object.entries(texts).map(([name, text]) => [`/${name}`, text.replaceAll(AT_START, url)]))
+
+  /** The same headers for a file of the disk and for one of the memory. */
+  const headersOfFile = (type: string, cache: string, own: Record<string, string>, etag: string) => ({ ...OF_SERVER, ...(policy && needsPolicy(type) ? { [CSP_HEADER]: policy } : {}), 'cache-control': cache, ...own, etag })
+
   async function fetch(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url)
     const own = headersOf(app.pathOf(request))
@@ -90,11 +119,19 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     const file = isRead ? await findFile(join(folder, 'public'), pathname) : null
 
     if (file) {
-      const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate'
-
-      const headers = { ...OF_SERVER, ...(policy && needsPolicy(file.type) ? { [CSP_HEADER]: policy } : {}), 'cache-control': cache, ...own, 'etag': `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"` }
+      const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : REVALIDATE
+      const headers = headersOfFile(file.type, cache, own, `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"`)
 
       return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : sendFile(file, request, headers)
+    }
+
+    const text = isRead ? made[pathname] : undefined
+
+    if (text !== undefined) {
+      const { type } = Bun.file(pathname)
+      const headers = headersOfFile(type, REVALIDATE, own, `W/"${Bun.hash(text).toString(36)}"`)
+
+      return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : compress(request, new Response(text, { headers: { ...headers, 'content-type': type } }))
     }
 
     const response = withHeaders(await app.fetch(request), own, policy)
@@ -104,7 +141,7 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     return compress(request, response)
   }
 
-  const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), { ...values, settings } as Initializer, only)
+  const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), context, only, report)
 
   const socketFor = async (request: Request) => {
     const events = await app.socketFor(request)
@@ -112,12 +149,15 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     return events instanceof Response ? withHeaders(events, headersOf(app.pathOf(request)), policy) : events
   }
 
-  return { fetch, socketFor, runTasks, leave: app.close, stop: close }
+  // Bun stops what is larger than all the limits, before it arrives. The app looks at the limit of each route.
+  const maxBody = Math.max(config.maxBody, ...routes.actions.map(({ maxBody = 0 }) => maxBody))
+
+  return { fetch, socketFor, runTasks, report, maxBody, leave: app.close, stop: close }
 }
 
 /** Starts what the command asks for. Gives the address, and the function that closes the server and the deps. */
 export async function openServer(input: ServerInput, folder: string, env: Environment, { hasPages, folders, only }: Command = PAGES) {
-  const { fetch, socketFor, runTasks, leave, stop } = await createServer(input, folder, env)
+  const { fetch, socketFor, runTasks, report, maxBody, leave, stop } = await createServer(input, folder, env)
   let isClosing = false
 
   const tasks = await runTasks(folders, only).catch(async error => {
@@ -130,7 +170,7 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
   const open = () => openPort({
     port: Number(env.PORT ?? 3000),
     hostname: env.HOST ?? '0.0.0.0',
-    maxRequestBodySize: MAX_BODY,
+    maxRequestBodySize: maxBody,
     idleTimeout: IDLE,
 
     async fetch(request, server) {
@@ -147,6 +187,8 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 
       return response
     },
+
+    onError: report,
 
     // A page that comes back during the stop goes to the next server.
     socketFor: request => (isClosing ? new Response(null, { status: 503 }) : socketFor(request)),

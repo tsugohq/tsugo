@@ -96,17 +96,18 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
 }
 
 function configOf(name: string, { server, tailwind, docs }: Options): string {
+  const names = server ? 'defineConfig, env' : 'defineConfig'
   const plugins = [server && 'turbo()', tailwind && 'tailwind()', docs && `docs({ brand: { name: '${name}' } })`].filter(Boolean)
 
   return [
-    `import { defineConfig } from '@tsugo/core'`,
+    `import { ${names} } from '@tsugo/core'`,
     docs && `import { docs } from '@tsugo/docs'`,
     tailwind && `import { tailwind } from '@tsugo/tailwind'`,
     server && `import { turbo } from '@tsugo/turbo'`,
     '',
     'export default defineConfig({',
     `  name: '${name}',`,
-    server ? `  url: process.env.APP_URL ?? 'http://localhost:3000',` : `  url: 'https://example.com',`,
+    server ? `  url: env('APP_URL'),` : `  url: 'https://example.com',`,
     `  output: '${server ? 'server' : 'static'}',`,
     '  csp: true,',
     plugins.length > 0 && `  plugins: [${plugins.join(', ')}],`,
@@ -138,10 +139,10 @@ function dockerfile({ go, manager }: Options): string {
         'ENV PATH=$PATH:/usr/local/go/bin',
       ].join('\n'),
     install[manager.name],
-    `# The public address: docker build --build-arg APP_URL=https://example.com .\nARG APP_URL\nRUN ${manager.run('build')}`,
+    `RUN ${manager.run('build')}`,
     'FROM gcr.io/distroless/cc-debian12:nonroot',
     'WORKDIR /app\nCOPY --from=build /app/out ./',
-    '# It needs SESSION_SECRET, with 32 characters or more.\nEXPOSE 3000\nCMD ["./server"]',
+    '# It needs SESSION_SECRET, with 32 characters or more, and APP_URL, the public address: https://example.com\nEXPOSE 3000\nCMD ["./server"]',
   ]
 
   return `${blocks.filter(Boolean).join('\n\n')}\n`

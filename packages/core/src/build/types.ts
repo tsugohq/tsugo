@@ -5,7 +5,7 @@ import { type ActionEntry, hooksOf, type Manifest, placeOf } from '@tsugo/core/m
 /** The types of the deps, settings, areas and actions of the app, for the editor. */
 export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[] = []): string {
   const deps = manifest.deps.map(({ name, file }) => `${name}: Started<${typeOf(file)}['default']>`)
-  const settings = Object.keys(config.settings).map(name => `${JSON.stringify(name)}: string`)
+  const settings = Object.entries(config.settings).map(([name, value]) => `${JSON.stringify(name)}: string${typeof value === 'object' && value.optional ? ' | undefined' : ''}`)
   const areas = manifest.hooks.map(({ area }) => `${JSON.stringify(area)}: Provided<${listOf(hooksOf(area, manifest.hooks))}>`)
 
   const calls = manifest.actions.map(({ method, path, file, part }) => {
@@ -92,10 +92,12 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
 
   for (const file of manifest.initializers) add(file, `InitializerCheck = null! as RunOf<${typeOf(file)}>`)
 
+  if (manifest.errors) add(manifest.errors, `ErrorsCheck = null! as RunOf<${typeOf(manifest.errors)}>`)
+
   for (const { file, area } of manifest.hooks) add(file, `HooksCheck<${listOf(hooksOf(area, manifest.hooks))}> = null! as HooksOf<${typeOf(file)}>`)
 
   return `// tsugo writes this file. Do not change it.
-import type { ActionCheck, GoCheck, HooksCheck, HooksOf, InitializerCheck, LiveCheck, LoadCheck, LoadOf, PluginCheck, Part, RescueCheck, RescueOf, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
+import type { ActionCheck, ErrorsCheck, GoCheck, HooksCheck, HooksOf, InitializerCheck, LiveCheck, LoadCheck, LoadOf, PluginCheck, Part, RescueCheck, RescueOf, RunOf, SeoCheck, SeoOf } from '@tsugo/core/runtime/check'
 
 ${lines.join('\n')}`
 }

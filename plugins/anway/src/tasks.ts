@@ -5,7 +5,7 @@ import { declare } from '@tsugo/anway/declare'
 import { type EventFile, eventsOf } from '@tsugo/anway/files'
 import { TsugoError } from '@tsugo/core/errors'
 
-export const start: PluginTasks['start'] = async ({ tasks, context, config, only }) => {
+export const start: PluginTasks['start'] = async ({ tasks, context, config, onError, only }) => {
   const events = eventsOf(tasks)
   const { client, tag, workers: all } = await readConfig(config)
   const workers = pick(all, only)
@@ -15,7 +15,7 @@ export const start: PluginTasks['start'] = async ({ tasks, context, config, only
 
   // Each worker knows all the events, and gets only the jobs of its queues. A queue here would go to all the workers.
   for (const worker of Object.values(workers)) {
-    for (const event of events) worker.on(event.event, handlerOf(event, context))
+    for (const event of events) worker.on(event.event, handlerOf(event, context, onError))
   }
 
   const end = new AbortController()
@@ -43,12 +43,13 @@ export const start: PluginTasks['start'] = async ({ tasks, context, config, only
 }
 
 /** Anway gets the error and tries again. The log has it too, as for a page. */
-function handlerOf({ event, perform }: EventFile, context: TasksStart['context']) {
+function handlerOf({ event, perform }: EventFile, context: TasksStart['context'], onError: TasksStart['onError']) {
   return async (job: Parameters<EventFile['perform']>[0]['job'], { signal }: { signal: AbortSignal }) => {
     try {
       return await perform({ ...context, job, signal })
     } catch (error) {
       console.error(`${event} ${job.jid}`, error)
+      onError?.(error)
 
       throw error
     }

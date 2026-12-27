@@ -9,10 +9,16 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - **One file in `app/actions` can have all the functions of a resource**, as a controller of Rails: `app/actions/orders.ts` with `index`, `show`, `create`, `update` and `destroy`. `resources("orders")` has a route for each one that the file exports. `schemas` has the schema of each function: `export const schemas = { create: z.object({ ... }) }`. The names in `config/routes.ts` are the same as for a folder, so `orders/cancel` is also the function `cancel`. A file with a default function is one action, as before.
 - **The same in Go**, in `app/actions/orders/orders.go`: the file has the name of its folder, because one Go package cannot have two functions `Create`.
 - **`rescue` in hooks and actions:** a list of functions that change an error into an answer. It also gets `Invalid`, so an API can have its own format for data that is not valid.
+- **`config/errors.ts` sends the errors of the server to a service such as Sentry.** It returns a function that gets each error of a page, an action, a job of `app/workers` or a WebSocket, with the request if there is one. The log is the same as before. The server waits for it before it stops. `tsugo dev` and the tests do not run it.
+- **`url: env("APP_URL")`:** the server reads its address when it starts, so one Docker image is good for staging and for production. The server then makes `robots.txt`, `sitemap.xml` and `llms.txt` itself. Without a value, `tsugo dev` uses `http://localhost:3000`, and the server does not start. A fixed address works as before.
+- **`maxBody`** is the largest body that an action accepts: `maxBody: "20mb"` in `tsugo.config.ts`, and `post("/videos", "videos/create", { maxBody: "200mb" })` for one route. The default is still `10mb`.
+- **`env("SENTRY_DSN", { optional: true })`** in `settings`: the app starts without the value, and its type is `string | undefined`.
 
 ### Changed
 
 - An address that does not exist answers with JSON if the request does not ask for `text/html`. Before, a `GET` always got the page 404.
+- A request that is too large gets JSON with the status 413, and `tsugo dev` has the same limit as the server.
+- `tsugo new` makes a server app with `url: env("APP_URL")`, so its `Dockerfile` has no `ARG APP_URL`.
 
 ## 0.13.0 (2026-12-27)
 

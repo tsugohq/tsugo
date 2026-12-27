@@ -39,6 +39,9 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
   /** The formats of its parameters. With a different value, the answer is 404. */
   formats: Formats
 
+  /** The largest body in bytes, if the route has its own. */
+  maxBody?: number
+
   /** The export of the file, if it has many functions. Without it, the default one is the action. */
   part?: string
 
@@ -77,6 +80,9 @@ export type Manifest = {
 
   /** The files of config/initializers, in the order of their names. */
   initializers: string[]
+
+  /** config/errors.ts, which gets the errors of the server. */
+  errors?: string
   notFound: SpecialEntry | null
 
   /** The page for an error 500. */
@@ -90,6 +96,7 @@ const ACTIONS = 'app/actions'
 const HOOKS = 'app/hooks'
 const DEPS = 'app/deps'
 const INITIALIZERS = 'config/initializers'
+const ERRORS = 'config/errors.ts'
 
 /** Names that the context already has. */
 const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
@@ -131,9 +138,13 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
 
   if (output === 'static' && known.has('_500.tsx')) throw new TsugoError(`${VIEWS}/${known.get('_500.tsx')} needs a server, but the output is "static"`)
 
+  const hasErrors = existsSync(join(root, ERRORS))
+
+  if (output === 'static' && hasErrors) throw new TsugoError(`${ERRORS} needs a server, but the output is "static"`)
+
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), ...(hasErrors && { errors: ERRORS }), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -146,8 +157,8 @@ function actionsIn(root: string, hooks: HookEntry[], drawn: Pick<Drawn, 'actions
 
   const named = new Set(lines.map(({ action }) => action))
 
-  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, formats }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
-    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats }
+  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, formats, maxBody }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
+    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats, ...(maxBody && { maxBody }) }
 
     return file.endsWith('.go') ? { ...entry, go: readGo(file, readFileSync(join(root, file), 'utf8'), go) } : entry
   }

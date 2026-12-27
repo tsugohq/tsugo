@@ -3,7 +3,8 @@ import { join } from 'node:path'
 
 import { build } from '@tsugo/core/build/build'
 
-const folder = join(import.meta.dir, '.tmp')
+/** One folder for each process, so that the files can run at the same time: bun test --parallel. */
+const folder = join(import.meta.dir, '.tmp', String(process.pid))
 
 export const CONFIG = `
 import { defineConfig } from '@tsugo/core'

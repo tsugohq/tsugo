@@ -7,6 +7,7 @@ import type { SocketEvents } from '@tsugo/core/plugin'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import { limitBody, tooLarge } from '@tsugo/core/runtime/body'
 import { createCookies } from '@tsugo/core/runtime/cookies'
 import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
@@ -34,6 +35,9 @@ export type AppParts = {
 
   /** The public address of the app. In development it is the address in the browser. */
   url?: string
+
+  /** Bytes. The largest body for an action whose route has no limit of its own. */
+  maxBody?: number
 
   /** Without it, there is no session. A static site has none. */
   sessions?: Sessions
@@ -72,8 +76,11 @@ export const FAILED = '/_tsugo/500'
 /** The browser left before the answer. nginx uses this number too, and nobody receives it. */
 const LEFT = 499
 
+/** The default of tsugo.config.ts, 10mb. */
+const MAX_BODY = 10 * 1024 * 1024
+
 /** Connects the routes to a function that changes a Request into a Response. */
-export function createApp({ routes, settings, assets, deps, url, sessions, onError, onHint }: AppParts): App {
+export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_BODY, sessions, onError, onHint }: AppParts): App {
   const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, offline, content, jsxType } = routes
   const base = url && new URL(url)
   const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
@@ -95,6 +102,9 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return area ? `${base.protocol}//${area}.${base.host.replace(/^www\./, '')}` : base.origin
   }
 
+  /** The requests of the app to its own actions. They have no limit, because the app made the body. */
+  const own = new WeakSet<Request>()
+
   /** The action receives the cookie and the token of the user, and nothing more of the first request. */
   const toAppAs = (request: Request) => async (path: string, init: RequestInit) => {
     const headers = new Headers(init.headers)
@@ -107,6 +117,8 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
     // An action on the server can call each action, so the address decides, and not the host.
     const next = new Request(new URL(path, request.url), { ...init, headers })
+
+    own.add(next)
 
     return stoppable(() => apps[areaOf(path, subdomains)]!.fetch(next), next.signal)
   }
@@ -176,14 +188,18 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     return response.headers.has(ERRORS) ? response : withEtag(response)
   }
 
-  const act = (route: ActionRoute, request: Request, params: Record<string, string>) => {
-    if (!route.isOpen && !isFromHere(request, urlOf(request))) {
+  const act = async (route: ActionRoute, raw: Request, params: Record<string, string>) => {
+    if (!route.isOpen && !isFromHere(raw, urlOf(raw))) {
       if (route.isDefault) onHint?.(`Another site has a link to ${route.path}, and tsugo refused it, because no line in config/routes.ts names the action. To open it, write:\n\n${fileFor('GET', route.path, route.name)}\n`)
 
       return Response.json({ ok: false, errors: { input: ['The request came from another site'] } }, { status: 403 })
     }
 
-    return answer(request, params, async ctx => {
+    const { request, isTooLarge } = limitBody(raw, own.has(raw) ? Infinity : limitOf(route))
+
+    if (isTooLarge()) return refuseSize(route)
+
+    const response = answer(request, params, async ctx => {
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
@@ -191,6 +207,24 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 
       return backToForm(request, response, ctx.session, jsxType)
     })
+
+    // Without content-length, the action read a part of the body, and then got an error or data that is not valid.
+    return response.then(
+      result => (isTooLarge() ? refuseSize(route) : result),
+      error => {
+        if (isTooLarge()) return refuseSize(route)
+
+        throw error
+      },
+    )
+  }
+
+  const limitOf = (route: ActionRoute) => route.maxBody ?? maxBody
+
+  const refuseSize = (route: ActionRoute) => {
+    onHint?.(`${route.method} ${route.path} refused a body of more than ${Math.floor(limitOf(route) / 1024)} KB. To accept more, put "maxBody" in its line of config/routes.ts, for example { maxBody: '200mb' }. For all the actions, put it in tsugo.config.ts.`)
+
+    return tooLarge()
   }
 
   const ofPlugin = ({ run, hooks, answer: answerOf, file }: PluginRoute, request: Request, params: Record<string, string>) => {
@@ -237,7 +271,17 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
     // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
     for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
       app.post(patternOf(path), async (c, next) => {
-        const request = await hiddenRequest(c.req.raw)
+        const { request: raw, isTooLarge } = limitBody(c.req.raw, Math.max(...all.filter(item => item.path === path && item.action).map(({ action }) => limitOf(action!))))
+
+        if (isTooLarge()) return tooLarge()
+
+        // Another route can still read it.
+        c.req.raw = raw
+
+        const request = await hiddenRequest(raw)
+
+        if (isTooLarge()) return tooLarge()
+
         const item = all.find(item => item.path === path && item.method === request?.method)
 
         return request && item && fits(item.formats, c.req.param()) ? item.run(request, c.req.param()) : next()

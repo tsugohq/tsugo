@@ -5,6 +5,7 @@ import { findFile } from '@tsugo/core/adapters/files'
 import { openPort } from '@tsugo/core/adapters/port'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { prepare } from '@tsugo/core/build/prepare'
+import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
 import { readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { createApp } from '@tsugo/core/runtime/app'
@@ -26,13 +27,14 @@ export async function serve(root: string, env: Record<string, string | undefined
   const { config, routes, assets, files, extras, go } = project
   const isServer = config.output === 'server'
   const settings = settingsOf(config, env)
+  const url = readUrl(config.url, env, LOCAL)
 
   // As in dev, the app needs no SESSION_SECRET.
-  const sessions = isServer ? await createSessions(crypto.randomUUID() + crypto.randomUUID(), config.url.startsWith('https:')) : undefined
+  const sessions = isServer ? await createSessions(crypto.randomUUID() + crypto.randomUUID(), url.startsWith('https:')) : undefined
 
   const { values, stop } = await startDeps(routes.deps, settings)
 
-  const app = createApp({ routes, settings, assets, sessions, deps: values, url: config.url, onError: answerError })
+  const app = createApp({ routes, settings, assets, sessions, deps: values, url, maxBody: config.maxBody, onError: answerError })
 
   const closeApp = async () => {
     await go?.bridge.close()
@@ -60,7 +62,7 @@ export async function serve(root: string, env: Record<string, string | undefined
 
     const extra = extras[pathname.slice(1)]
 
-    if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
+    if (extra !== undefined) return new Response(extra.replaceAll(AT_START, url), { headers: { 'content-type': Bun.file(pathname).type } })
 
     // A static site has only the pages that paths() lists.
     if (!isServer && !(await isListed(project, pathname))) return app.fetch(new Request(new URL('/_tsugo/404', request.url)))
@@ -76,7 +78,7 @@ export async function serve(root: string, env: Record<string, string | undefined
     await closeApp()
   }
 
-  return { address: server.url.origin, site: config.url, close }
+  return { address: server.url.origin, site: url, close }
 }
 
 function settingsOf(...[config, env]: Parameters<typeof readSettings>) {

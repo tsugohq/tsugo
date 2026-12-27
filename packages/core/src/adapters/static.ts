@@ -7,6 +7,7 @@ import { pathsOf } from '@tsugo/core/build/paths'
 import type { Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import type { HeadersConfig } from '@tsugo/core/config/define'
+import { readUrl } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE } from '@tsugo/core/pwa/head'
 import { type App, createApp } from '@tsugo/core/runtime/app'
@@ -22,19 +23,20 @@ const LONGEST_LINE = 2000
 /** Asks the app for each page and writes the answers. out/ changes only when all of them are good. */
 export async function writeStatic(project: Project, settings: Record<string, string>, deps: Record<string, unknown>): Promise<StaticResult> {
   const { config, routes, assets } = project
-  const app = createApp({ routes, settings, assets, deps, url: config.url, onError: rethrow })
+  const url = readUrl(config.url, process.env)
+  const app = createApp({ routes, settings, assets, deps, url, onError: rethrow })
 
   try {
     await app.ready
 
-    return await writePages(project, app)
+    return await writePages(project, app, url)
   } finally {
     // A timer of an initializer would keep the build open.
     await app.close()
   }
 }
 
-async function writePages(project: Project, app: App): Promise<StaticResult> {
+async function writePages(project: Project, app: App, url: string): Promise<StaticResult> {
   const { root, config, manifest, routes, assets, extras } = project
   const temporary = join(root, '.tsugo/out')
   const out = join(root, 'out')
@@ -61,7 +63,7 @@ async function writePages(project: Project, app: App): Promise<StaticResult> {
 
   for (const [i, entry] of manifest.views.entries()) {
     for (const path of await pathsOf(entry, routes.views[i]!)) {
-      const response = await ask(app, config.url, path, entry.file)
+      const response = await ask(app, url, path, entry.file)
       const location = response.headers.get('location')
 
       if (location) {
@@ -80,12 +82,12 @@ async function writePages(project: Project, app: App): Promise<StaticResult> {
     }
   }
 
-  const missing = await ask(app, config.url, '/_tsugo/404', 'the 404 page')
+  const missing = await ask(app, url, '/_tsugo/404', 'the 404 page')
 
   await files.write('404.html', await missing.text())
 
   if (assets.pwa) {
-    const offline = await ask(app, config.url, OFFLINE, 'the offline page')
+    const offline = await ask(app, url, OFFLINE, 'the offline page')
 
     if (offline.status !== 200) throw new TsugoError(`The offline page answered ${offline.status}`)
 
@@ -93,8 +95,8 @@ async function writePages(project: Project, app: App): Promise<StaticResult> {
   }
 
   await files.writeDefault('_headers', headers)
-  await files.writeDefault('robots.txt', robots(config.url))
-  await files.writeDefault('sitemap.xml', sitemap(config.url, listed))
+  await files.writeDefault('robots.txt', robots(url))
+  await files.writeDefault('sitemap.xml', sitemap(url, listed))
 
   for (const [name, text] of Object.entries(extras)) await files.writeDefault(name, text)
 

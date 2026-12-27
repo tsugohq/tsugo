@@ -68,6 +68,9 @@ export type TasksStart = {
   /** As in PluginStart. */
   config?: () => Promise<unknown>
 
+  /** Sends an error of a function to config/errors.ts of the app. The log is the work of the plugin. */
+  onError?: (error: unknown) => void
+
   /** The person wants only a part of the work: "heavy" in ./server workers heavy. */
   only?: string
 }

@@ -1,6 +1,10 @@
+import type { Size } from '@tsugo/core/config/size'
 import type { Plugin } from '@tsugo/core/plugin'
 
 export type Secret = { env: string }
+
+/** A variable that can be without a value. */
+export type Optional = Secret & { optional: true }
 
 export type PwaConfig = {
   /** The name under the icon. The default is `name`. */
@@ -53,8 +57,8 @@ export type Config = {
   /** Name of the site or app. */
   name: string
 
-  /** Public address, for example https://example.com. The sitemap uses it. */
-  url: string
+  /** Public address, for example https://example.com. With env('APP_URL'), the server reads it when it starts, so one build works at more than one address. */
+  url: string | Secret
 
   /** static: files in out/. server: one executable. */
   output?: 'static' | 'server'
@@ -62,8 +66,8 @@ export type Config = {
   /** Language of the default HTML document. */
   lang?: string
 
-  /** Values for `load`, actions, hooks and deps. Use env('NAME') for a secret. */
-  settings?: Record<string, string | Secret>
+  /** Values for `load`, actions, hooks and deps. Use env('NAME') for a secret, and env('NAME', { optional: true }) if it can be without a value. */
+  settings?: Record<string, string | Secret | Optional>
 
   /** An app with public/icon.png is a PWA. Use false to stop that. */
   pwa?: PwaConfig | false
@@ -77,6 +81,9 @@ export type Config = {
   /** Headers for the answers, by address: { '*': { 'x-frame-options': 'DENY' } }. Files and error pages have them too. */
   headers?: HeadersConfig
 
+  /** The largest body that an action accepts. The default is '10mb'. One route can have its own: post('/videos', 'videos/create', { maxBody: '200mb' }). */
+  maxBody?: Size
+
   plugins?: Plugin[]
 }
 
@@ -84,7 +91,13 @@ export function defineConfig(config: Config): Config {
   return config
 }
 
-/** Points to an environment variable by name. The value is never written to a file. */
-export function env(name: string): Secret {
-  return { env: name }
+/**
+ * Points to an environment variable by name. The value is never written to a file.
+ * The app does not start without the value. With `optional`, it starts, and the value is undefined.
+ */
+export function env(name: string): Secret
+export function env(name: string, options: { optional: true }): Optional
+
+export function env(name: string, { optional }: { optional?: true } = {}): Secret {
+  return { env: name, ...(optional && { optional }) }
 }

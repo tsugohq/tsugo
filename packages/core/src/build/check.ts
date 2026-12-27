@@ -112,7 +112,8 @@ function explain(lines: string[], err: string, check: string): string {
 
   const isLive = named.some(line => line.includes(` ${AS_LIVE}: `))
   const isBoot = isHooks && named.some(line => line.startsWith('config/initializers/'))
-  const title = isLive ? 'A live page asks for a value that nobody gives:' : isBoot ? 'An initializer must have a default function, and it receives only the settings and the deps:' : isHooks ? 'A function asks for a value that its hooks do not give:' : 'The types are not correct:'
+  const isErrors = isHooks && named.some(line => line.startsWith('config/errors.ts'))
+  const title = isErrors ? 'It must have a default function, which returns the function that gets each error:' : isLive ? 'A live page asks for a value that nobody gives:' : isBoot ? 'An initializer must have a default function, and it receives only the settings and the deps:' : isHooks ? 'A function asks for a value that its hooks do not give:' : 'The types are not correct:'
 
   return `${title}\n  ${named.join('\n  ') || err}${hintOf(named)}`
 }

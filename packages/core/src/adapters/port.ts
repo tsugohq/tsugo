@@ -7,7 +7,12 @@ type Parts = {
 
   /** Who gets the WebSocket of this request. A Response refuses it, and undefined says that the address has none. */
   socketFor: (request: Request) => SocketEvents | Response | undefined | Promise<SocketEvents | Response | undefined>
+
+  /** Gets the errors of a WebSocket, next to the log. */
+  onError?: (error: unknown) => void
 }
+
+type Event = (events: SocketEvents, socket: Socket) => void | Promise<void>
 
 type Options = { port: number; hostname: string; idleTimeout: number; maxRequestBodySize?: number }
 
@@ -24,7 +29,9 @@ const FAILED = 1011
 const isSocket = ({ method, headers }: Request) => method === 'GET' && headers.get('upgrade')?.toLowerCase() === 'websocket'
 
 /** Opens a port for the app. A request that asks for a WebSocket keeps its connection, and all the others are HTTP. */
-export function openPort({ fetch, socketFor, ...options }: Parts & Options) {
+export function openPort({ fetch, socketFor, onError, ...options }: Parts & Options) {
+  const run = (connection: Bun.ServerWebSocket<Data>, event: Event) => runEvent(connection, event, onError)
+
   return Bun.serve<Data>({
     ...options,
 
@@ -58,13 +65,14 @@ export function openPort({ fetch, socketFor, ...options }: Parts & Options) {
 }
 
 /** An error closes one connection, and not the server. */
-async function run(connection: Bun.ServerWebSocket<Data>, event: (events: SocketEvents, socket: Socket) => void | Promise<void>) {
+async function runEvent(connection: Bun.ServerWebSocket<Data>, event: Event, onError?: (error: unknown) => void) {
   const { events, socket } = connection.data
 
   try {
     await event(events, socket!)
   } catch (error) {
     console.error(error)
+    onError?.(error)
 
     connection.close(FAILED)
   }

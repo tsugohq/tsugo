@@ -2,7 +2,7 @@ import { defineConfig, env } from '@tsugo/core'
 
 export default defineConfig({
   name: 'Notes',
-  url: process.env.APP_URL ?? 'http://localhost:3000',
+  url: env('APP_URL'),
   output: 'server',
 
   pwa: {

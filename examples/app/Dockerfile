@@ -17,7 +17,6 @@ WORKDIR /app
 COPY . .
 RUN pnpm install --frozen-lockfile
 
-ARG APP_URL
 RUN pnpm build
 
 FROM gcr.io/distroless/cc-debian12:nonroot

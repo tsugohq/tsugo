@@ -8,6 +8,7 @@ import { checkTypes } from '@tsugo/core/build/check'
 import { compileGo } from '@tsugo/core/build/go'
 import { plainConfig, type Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
+import { AT_START } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
 import { areaOf } from '@tsugo/core/manifest/path'
 
@@ -32,15 +33,20 @@ export async function writeServer(project: Project, target?: string) {
 
   for (const { name, content } of files) await output.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
-  for (const [name, text] of Object.entries(extras)) await output.writeDefault(name, text)
+  const url = typeof config.url === 'string' ? config.url : AT_START
 
-  await output.writeDefault('robots.txt', robots(config.url))
-  await output.writeDefault('sitemap.xml', sitemap(config.url, open))
+  /** The files with an address that the server gets when it starts. It keeps them in memory, because a container can refuse to write. */
+  const texts: Record<string, string> = {}
+
+  for (const [name, text] of Object.entries({ ...extras, 'robots.txt': robots(url), 'sitemap.xml': sitemap(url, open) })) {
+    if (!text.includes(AT_START)) await output.writeDefault(name, text)
+    else if (!existsSync(join(folder, name))) texts[name] = text
+  }
 
   compressFiles(folder)
 
   const main = join(root, '.tsugo/bundle/main.ts')
-  const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes })
+  const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes, texts })
 
   await Bun.write(main, `import { runServer } from '@tsugo/core/adapters/server'\n\nimport { modules } from ${JSON.stringify(entry)}\n\nawait runServer({ modules, ...${input} }, process.argv.slice(2))\n`)
 

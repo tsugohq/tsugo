@@ -1,3 +1,4 @@
+import type { Report } from '@tsugo/core/runtime/report'
 import type { ReactElement } from 'react'
 
 import type { Dep } from '@tsugo/core/runtime/deps'
@@ -64,6 +65,9 @@ export type GoCheck<Files extends readonly unknown[], Params> = (ctx: Json<Value
 
 /** A function in config/initializers. */
 export type InitializerCheck = (ctx: Initializer) => unknown
+
+/** The function of config/errors.ts. */
+export type ErrorsCheck = (ctx: Initializer) => Report | Promise<Report>
 
 /** A function in the folder of a plugin, for example app/channels. */
 export type PluginCheck<Files extends readonly unknown[]> = (ctx: Context & Values<Files>) => unknown

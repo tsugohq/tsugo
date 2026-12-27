@@ -5,6 +5,7 @@ import { type Bundle, bundle } from '@tsugo/core/build/bundle'
 import { buildGo, type GoBuild } from '@tsugo/core/build/go'
 import { findShare } from '@tsugo/core/build/share'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
+import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
 import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
 import { TsugoError } from '@tsugo/core/errors'
@@ -44,7 +45,10 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
 
   if (config.output === 'static') refuseHooks(manifest, routes)
 
-  const site = { name: config.name, url: config.url, content: routes.content }
+  // Only the server knows an address of the environment, and it writes that one in these texts when it starts.
+  const isLater = typeof config.url !== 'string' && config.output === 'server' && !isDev
+  const url = isLater ? AT_START : readUrl(config.url, process.env, LOCAL)
+  const site = { name: config.name, url, content: routes.content }
   const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
 
   Object.assign(extras, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))

@@ -81,6 +81,17 @@ test('a static app has only the pages that it lists', async () => {
   await app.close()
 })
 
+test('the address of the environment can be without a value', async () => {
+  const root = await makeApp({ ...SERVER, 'tsugo.config.ts': configFile("output: 'server', pwa: false").replace("'https://shop.example.com'", "{ env: 'APP_URL' }"), 'content/start.md': '# Start' })
+  const [local, other] = [await serve(root, {}), await serve(root, { APP_URL: 'https://shop.example.com' })]
+
+  expect([local.site, other.site]).toEqual(['http://localhost:3000', 'https://shop.example.com'])
+  expect(await (await createVisitor(other).get('/llms.txt')).text()).toContain('https://shop.example.com/start')
+
+  await local.close()
+  await other.close()
+})
+
 test('a setting without a value names .env.test', async () => {
   const root = await makeApp({ ...SERVER, 'tsugo.config.ts': configFile(`output: 'server', settings: { key: { env: 'KEY' } }`) })
 

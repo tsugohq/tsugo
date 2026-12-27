@@ -58,7 +58,10 @@ function fake({ failures = [] as Error[] } = {}) {
 
 const task = (name: string, options?: object, run: (ctx: Record<string, unknown>) => unknown = () => {}): Task => ({ name, file: `app/workers/${name}.ts`, module: { default: run, ...(options ? { options } : {}) } })
 
-const run = (tasks: Task[], config: unknown, only?: string) => start({ tasks, context: { settings: { a: 'b' }, db: 'db' } as unknown as TasksStart['context'], config: async () => config, only })
+/** What goes to config/errors.ts of the app. */
+const sent: unknown[] = []
+
+const run = (tasks: Task[], config: unknown, only?: string) => start({ tasks, context: { settings: { a: 'b' }, db: 'db' } as unknown as TasksStart['context'], config: async () => config, only, onError: error => sent.push(error) })
 
 test('the topics and the cron go out one time, before the workers run, and all the workers know all the events', async () => {
   const { calls, client, worker } = fake()
@@ -121,6 +124,7 @@ test('the function gets the job, the signal, the settings and the deps, and its 
   await expect(main.handlers.get('wrong')!({ jid: '2' }, { signal })).rejects.toThrow('no mail')
 
   expect(log).toHaveBeenCalledWith('wrong 2', expect.any(Error))
+  expect(sent).toEqual([new Error('no mail')])
 
   log.mockRestore()
 

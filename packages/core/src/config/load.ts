@@ -3,7 +3,9 @@ import { join } from 'node:path'
 
 import { z } from 'zod'
 
+import { isOrigin } from '@tsugo/core/config/address'
 import { type Drawn, ROUTES } from '@tsugo/core/config/routes'
+import { bytesOf } from '@tsugo/core/config/size'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Plugin } from '@tsugo/core/plugin'
 
@@ -18,6 +20,7 @@ const pwa = z.strictObject({
 })
 
 const source = z.union([z.string(), z.strictObject({ env: z.string().min(1) })])
+const setting = z.union([z.string(), z.strictObject({ env: z.string().min(1), optional: z.literal(true).optional() })])
 const sources = z.union([source, z.array(source)]).optional()
 
 const csp = z.strictObject({ scripts: sources, styles: sources, images: sources, fonts: sources, connect: sources, frames: sources, media: sources })
@@ -31,14 +34,15 @@ const headers = z.record(
 
 const schema = z.strictObject({
   name: z.string().min(1),
-  url: z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'),
+  url: z.union([z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'), z.strictObject({ env: z.string().min(1) })]),
   output: z.enum(['static', 'server']).default('static'),
   lang: z.string().min(2).default('en'),
-  settings: z.record(z.string(), source).default({}),
+  settings: z.record(z.string(), setting).default({}),
   pwa: z.union([z.literal(false), pwa]).optional(),
   seo: z.boolean().default(true),
   csp: z.union([z.boolean(), csp]).default(false),
   headers: headers.default({}),
+  maxBody: z.string().refine(size => bytesOf(size) !== undefined, 'is not a size. Write it as in these examples: 500kb, 10mb, 1gb').default('10mb').transform(size => bytesOf(size)!),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 
@@ -88,10 +92,12 @@ export function parseConfig(value: unknown): LoadedConfig {
     throw new TsugoError('tsugo.config.ts has "csp" and also a content-security-policy in "headers". Keep only one of them.')
   }
 
-  return { ...result.data, url: new URL(result.data.url).origin }
+  const { url } = result.data
+
+  return { ...result.data, url: typeof url === 'string' ? new URL(url).origin : url }
 }
 
-/** Reads the values of the settings, and stops if one is missing. */
+/** Reads the values of the settings, and stops if one is missing. An optional one without a value is not there. */
 export function readSettings(config: LoadedConfig, source: Record<string, string | undefined>): Record<string, string> {
   const settings: Record<string, string> = {}
   const missing: string[] = []
@@ -101,7 +107,7 @@ export function readSettings(config: LoadedConfig, source: Record<string, string
 
     if (found) {
       settings[key] = found
-    } else {
+    } else if (typeof value === 'string' || !value.optional) {
       missing.push(typeof value === 'string' ? `settings.${key} is empty` : `${value.env} (settings.${key})`)
     }
   }
@@ -113,12 +119,4 @@ export function readSettings(config: LoadedConfig, source: Record<string, string
 
 function isPlugin(value: unknown) {
   return typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
-}
-
-function isOrigin(value: string) {
-  if (!URL.canParse(value)) return false
-
-  const { pathname, search, hash } = new URL(value)
-
-  return pathname === '/' && !search && !hash
 }

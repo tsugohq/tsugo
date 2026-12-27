@@ -1,3 +1,4 @@
+import { requireSize, type Size } from '@tsugo/core/config/size'
 import { TsugoError } from '@tsugo/core/errors'
 import { paramsOf } from '@tsugo/core/manifest/path'
 
@@ -15,6 +16,9 @@ export type RouteOptions = {
 
   /** Other sites can call the action from a browser, for example with a form. */
   origin?: 'any'
+
+  /** The largest body that this action accepts, in place of the one in tsugo.config.ts: '200mb'. */
+  maxBody?: Size
 }
 
 export type RedirectOptions = {
@@ -64,6 +68,9 @@ export type RouteLine = {
   action: string
   anyOrigin: boolean
   formats: Formats
+
+  /** Bytes. */
+  maxBody?: number
 
   /** resources() made it without "only", so a file with many functions can be without this one. */
   isUsual?: true
@@ -148,12 +155,12 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     return Object.fromEntries(Object.entries({ ...before.formats, ...formatsOf(own) }).filter(([name]) => names.includes(name)))
   }
 
-  const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints } = {}) => {
+  const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints, maxBody } = {}) => {
     const address = addressOf(path)
 
     if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
 
-    list.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints), ...(isUsual && { isUsual }) })
+    list.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints), ...(maxBody !== undefined && { maxBody: requireSize(maxBody, `${ROUTES}: "maxBody" of ${path}`) }), ...(isUsual && { isUsual }) })
   }
 
   const verb = (method: string) => verbIn(actions, method)

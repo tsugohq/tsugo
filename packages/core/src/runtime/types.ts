@@ -128,7 +128,7 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats'> & {
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats' | 'maxBody'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet
@@ -147,6 +147,9 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   plugins: Array<{ folder: string; server: PluginServer; config?: () => Promise<unknown> }>
   tasks: TaskGroup[]
   initializers: InitializerFile[]
+
+  /** config/errors.ts. Dev and the tests do not run it, because they show the error. */
+  errors?: InitializerFile
 
   /** The content type of the JSX that an action returns, from a plugin. */
   jsxType?: string

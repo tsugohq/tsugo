@@ -91,7 +91,7 @@ const input = async (root: string) => {
 test('a plugin gets each WebSocket on the port of the app, and the rest is HTTP', async () => {
   const log = spyOn(console, 'log').mockImplementation(() => {})
   const errors = spyOn(console, 'error').mockImplementation(() => {})
-  const root = await makeApp(FILES)
+  const root = await makeApp({ ...FILES, 'config/errors.ts': 'export default () => (error: Error, { request }: { request?: Request }) => void (globalThis as unknown as { sockets: string[] }).sockets.push(`${error.message} ${request}`)' })
   const { url, close } = await openServer(await input(root), root, { SESSION_SECRET: 'a-secret-of-32-characters-or-more!', PORT: '0', HOST: 'localhost' })
   const address = `${url}_echo`
   const [ana, bia] = await Promise.all([connect(address, { origin: 'https://example.com' }), connect(address, { origin: new URL(url).origin })])
@@ -116,6 +116,9 @@ test('a plugin gets each WebSocket on the port of the app, and the rest is HTTP'
 
   expect(await bia.closed).toBe(1011)
   expect(String(errors.mock.calls[0]![0])).toContain('broken plugin')
+
+  // The plugin is in the bundle, and config/errors.ts too.
+  expect(life).toContain('broken plugin undefined')
 
   const others = await Promise.all([connect(address), connect(address)])
 

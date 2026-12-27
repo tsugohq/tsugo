@@ -46,7 +46,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
 
   const islands = new Map<string, Island>()
   const fonts = new Map<string, Blob>()
-  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, fonts, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers])
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, fonts, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers, ...(manifest.errors ? [manifest.errors] : [])])
 
   await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
