@@ -45,6 +45,9 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
 /** A function in the folder of a plugin, for example app/channels/orders.ts. Its "path" is /orders, as for its hooks. */
 export type PluginEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> & { folder: string }
 
+/** A function in the folder of a plugin that has no address, for example app/workers/email/welcome.ts. */
+export type TaskEntry = { folder: string; name: string; file: string }
+
 export type HookEntry = { area: string; file: string }
 
 export type DepEntry = { name: string; file: string }
@@ -57,6 +60,7 @@ export type Manifest = {
   views: ViewEntry[]
   actions: ActionEntry[]
   ofPlugins: PluginEntry[]
+  tasks: TaskEntry[]
   redirects: RedirectLine[]
 
   /** The first folders that are a subdomain, and not an address of the main site. */
@@ -83,8 +87,8 @@ const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', '
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }, folders: string[] = []): Manifest {
-  if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...folders.map(folder => `app/${folder}`)])
+export function scan(root: string, output: 'static' | 'server', { actions: lines, redirects, subdomains }: Drawn = { actions: [], redirects: [], subdomains: [] }, folders: { functions: string[]; tasks: string[] } = { functions: [], tasks: [] }): Manifest {
+  if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
   const files = filesIn(join(root, VIEWS)).filter(file => file.endsWith('.tsx') && !COMPONENT.test(file))
@@ -103,7 +107,8 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
     .sort((a, b) => comparePaths(a.path, b.path))
 
   const actions = actionsIn(root, hooks, lines)
-  const ofPlugins = folders.flatMap(folder => functionsIn(root, folder, hooks))
+  const tasks = folders.tasks.flatMap(folder => tasksIn(root, folder))
+  const ofPlugins = folders.functions.flatMap(folder => functionsIn(root, folder, hooks))
 
   if (!views.length && !actions.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
 
@@ -116,7 +121,7 @@ export function scan(root: string, output: 'static' | 'server', { actions: lines
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), notFound: special('_404.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -166,6 +171,22 @@ function functionsIn(root: string, folder: string, hooks: HookEntry[]): PluginEn
   refuseConflicts(entries)
 
   return entries.sort((a, b) => comparePaths(a.path, b.path))
+}
+
+function tasksIn(root: string, folder: string): TaskEntry[] {
+  const name = `app/${folder}`
+
+  const entries = codeIn(root, name, true).map(short => {
+    const path = pathOf(short, name)
+
+    if (path === '/' || paramsOf(path).length) throw new TsugoError(`${name}/${short}: the path of the file is a name here, for example ${name}/email/welcome.ts`)
+
+    return { folder, path, name: path.slice(1), file: `${name}/${short}` }
+  })
+
+  refuseConflicts(entries)
+
+  return entries.map(({ folder, name, file }) => ({ folder, name, file }))
 }
 
 function checkAddress(path: string) {
@@ -241,10 +262,10 @@ function depsIn(root: string): DepEntry[] {
   })
 }
 
-/** The code files of a folder. Tests can be next to them. */
-function codeIn(root: string, folder: string): string[] {
+/** The code files of a folder. Tests can be next to them. With "hasJsx", a file can be a .tsx. */
+function codeIn(root: string, folder: string, hasJsx = false): string[] {
   const files = filesIn(join(root, folder)).filter(file => /\.(tsx?|go)$/.test(file) && !/\.(test|spec)\.tsx?$|_test\.go$/.test(file))
-  const wrong = files.find(file => folder !== ACTIONS && !file.endsWith('.ts'))
+  const wrong = files.find(file => folder !== ACTIONS && !file.endsWith('.ts') && !(hasJsx && file.endsWith('.tsx')))
 
   if (wrong) throw new TsugoError(`${folder}/${wrong} must be a .ts file`)
 

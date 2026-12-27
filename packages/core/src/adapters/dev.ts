@@ -16,6 +16,11 @@ import { addPolicy, CSP_HEADER, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
+import { startTasks } from '@tsugo/core/runtime/tasks'
+import type { Initializer } from '@tsugo/core/runtime/types'
+
+/** Milliseconds. After a change, a long job does not stop the new version. It finishes or fails later. */
+const PATIENCE = 1000
 
 const FOLDERS = ['app', 'config', 'content', 'public']
 const ROOT_FILES = new Set(['tsugo.config.ts', 'tsconfig.json', 'go.mod', 'go.sum', ...FOLDERS])
@@ -37,11 +42,13 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   const open = () => {
     const shown = new Set<string>()
 
-    return load(root, hint => {
+    const onHint = (hint: string) => {
       if (!shown.has(hint)) report({ ms: 0, hint })
 
       shown.add(hint)
-    })
+    }
+
+    return load(root, onHint, error => report({ ms: 0, error }))
   }
 
   let current = open()
@@ -165,7 +172,7 @@ function withoutWorker({ assets, extras, ...project }: Project): Project {
   }
 }
 
-async function load(root: string, onHint: (text: string) => void): Promise<State> {
+async function load(root: string, onHint: (text: string) => void, onError: (error: unknown) => void): Promise<State> {
   try {
     const project = withoutWorker(await prepare(root, true))
 
@@ -191,7 +198,20 @@ async function load(root: string, onHint: (text: string) => void): Promise<State
       throw error
     })
 
-    return { project, app, policy, stop: close }
+    const tasks = await startTasks(routes.tasks, { ...values, settings } as Initializer).catch(async error => {
+      await close()
+
+      throw error
+    })
+
+    tasks.done.catch(onError)
+
+    const stopAll = async () => {
+      await Promise.race([tasks.stop(), Bun.sleep(PATIENCE)])
+      await close()
+    }
+
+    return { project, app, policy, stop: stopAll }
   } catch (error) {
     return { error }
   }

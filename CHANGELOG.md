@@ -8,6 +8,9 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 - **The live channels use a WebSocket.** Each tab has one connection for all its `<turbo-channel>`, on the same port as the app, and it stays open when Turbo opens another page. An app changes nothing. If a proxy does not permit a WebSocket, the channels use HTTP, as before. The README has the configuration for nginx.
 - A plugin can get the WebSockets of the app, with `socket` in its server file. It works with the server, `tsugo dev` and `@tsugo/testing`.
+- **`@tsugo/anway`: jobs, topics and cron with [Anway](https://anway.clowk.in).** The client is a dep, so all the app can push and publish. One file in `app/workers` is one event, with a function `perform` that gets the job and the deps. `config/anway.ts` has the workers and their queues. TypeScript only, for now.
+- **The built program has commands:** `./server` runs the pages, `./server workers` the workers, and `./server all` the two. `tsugo start` takes them too.
+- A plugin can have a folder of the app with functions that have no address, with `tasks`.
 
 ### Fixed
 

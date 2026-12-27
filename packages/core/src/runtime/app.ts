@@ -289,7 +289,7 @@ export function createApp({ routes, settings, assets, deps, url, sessions, onErr
 }
 
 /** The file of a plugin gives its value, or a function that makes it from the deps. */
-async function valueOf(load: () => Promise<unknown>, boot: Initializer): Promise<unknown> {
+export async function valueOf(load: () => Promise<unknown>, boot: Initializer): Promise<unknown> {
   const value = await load()
 
   return typeof value === 'function' ? value(boot) : value

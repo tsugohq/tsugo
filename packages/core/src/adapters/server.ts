@@ -16,6 +16,8 @@ import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtim
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { isKnown } from '@tsugo/core/runtime/etag'
 import { createSessions } from '@tsugo/core/runtime/session'
+import { startTasks } from '@tsugo/core/runtime/tasks'
+import type { Initializer } from '@tsugo/core/runtime/types'
 
 /** All that the executable contains. */
 export type ServerInput = {
@@ -27,6 +29,14 @@ export type ServerInput = {
   /** The actions that are in the Go program. */
   go?: GoRoute[]
 }
+
+/** What the program does: the pages, the functions of app/workers, or the two. "only" is one part of the functions. */
+export type Command = { hasPages: boolean; folders: string[]; only?: string }
+
+const PAGES: Command = { hasPages: true, folders: [] }
+
+/** Milliseconds. A job can need more time to finish than a page. */
+const TASKS_LIMIT = 40_000
 
 const MAX_BODY = 10 * 1024 * 1024
 const PUBLIC_PATH = '/_tsugo/'
@@ -95,15 +105,24 @@ export async function createServer({ modules, manifest, config, assets, go }: Se
     return compress(request, response)
   }
 
-  return { fetch, socketFor: app.socketFor, leave: app.close, stop: close }
+  const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), { ...values, settings } as Initializer, only)
+
+  return { fetch, socketFor: app.socketFor, runTasks, leave: app.close, stop: close }
 }
 
-/** Opens the port. Gives the address, and the function that closes the server and the deps. */
-export async function openServer(input: ServerInput, folder: string, env: Environment) {
-  const { fetch, socketFor, leave, stop } = await createServer(input, folder, env)
+/** Starts what the command asks for. Gives the address, and the function that closes the server and the deps. */
+export async function openServer(input: ServerInput, folder: string, env: Environment, { hasPages, folders, only }: Command = PAGES) {
+  const { fetch, socketFor, runTasks, leave, stop } = await createServer(input, folder, env)
   let isClosing = false
 
-  const server = openPort({
+  const tasks = await runTasks(folders, only).catch(async error => {
+    await leave()
+    await stop()
+
+    throw error
+  })
+
+  const open = () => openPort({
     port: Number(env.PORT ?? 3000),
     hostname: env.HOST ?? '0.0.0.0',
     maxRequestBodySize: MAX_BODY,
@@ -128,32 +147,72 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
     socketFor: request => (isClosing ? new Response(null, { status: 503 }) : socketFor(request)),
   })
 
+  const server = hasPages ? open() : undefined
+
   const close = async () => {
     isClosing = true
 
+    const ended = tasks.stop()
+
+    // A job can use the plugins until its end, and an open page would not let the server stop.
+    if (!server) await ended
+
     const left = leave()
 
-    await server.stop()
-    await left
+    await server?.stop()
+    await Promise.all([left, ended])
     await stop()
   }
 
-  return { url: String(server.url), close }
+  return { url: server ? String(server.url) : '', tasks, close }
 }
 
-/** The start of the executable. */
-export async function runServer(input: ServerInput) {
+/** The start of the executable: ./server, ./server all, or ./server workers. */
+export async function runServer(input: ServerInput, args: string[] = []) {
   try {
-    const { url, close } = await openServer(input, dirname(process.execPath), process.env)
+    const command = commandOf(args, input)
+    const { url, tasks, close } = await openServer(input, dirname(process.execPath), process.env, command)
 
-    console.log(`✓ ${url}`)
+    if (url) console.log(`✓ ${url}`)
 
-    closeOnSignal(close)
+    if (tasks.about) console.log(tasks.about)
+
+    const others = foldersIn(input).filter(folder => !command.folders.includes(folder))
+
+    if (others.length) console.log(`! app/${others.join(' and app/')} does not run here. The command "all" runs it together with the pages, and "${others[0]}" runs it alone.`)
+
+    closeOnSignal(close, command.folders.length ? TASKS_LIMIT : undefined)
+
+    tasks.done.then(async () => {
+      if (command.hasPages) return
+
+      await close()
+
+      process.exit(0)
+    }, stopWith)
   } catch (error) {
-    console.error(error instanceof TsugoError ? `✗ ${error.message}` : error)
-
-    process.exit(1)
+    stopWith(error)
   }
+}
+
+function stopWith(error: unknown) {
+  console.error(error instanceof TsugoError ? `✗ ${error.message}` : error)
+
+  process.exit(1)
+}
+
+const foldersIn = ({ manifest }: ServerInput) => [...new Set(manifest?.tasks.map(({ folder }) => folder))]
+
+function commandOf([name, only, ...rest]: string[], input: ServerInput): Command {
+  const folders = foldersIn(input)
+
+  if (name === undefined) return PAGES
+
+  if (name === 'all' && only === undefined) return { hasPages: true, folders }
+
+  if (folders.includes(name) && !rest.length) return { hasPages: false, folders: [name], only }
+
+  throw new TsugoError(`There is no command "${[name, only, ...rest].filter(Boolean).join(' ')}". Without a command, the program has the pages. The others are: ${['all', ...folders].join(', ')}`)
 }
 
 /** The log has the error, and the user sees only that there was one. */

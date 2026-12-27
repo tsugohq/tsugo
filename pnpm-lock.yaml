@@ -222,6 +222,27 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@21.0.4)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16))
 
+  plugins/anway:
+    devDependencies:
+      '@anway/client':
+        specifier: ^0.9.4
+        version: 0.9.4
+      '@tsugo/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 7.1.2
+        version: 7.1.2
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   plugins/docs:
     devDependencies:
       '@happy-dom/global-registrator':
@@ -352,6 +373,10 @@ importers:
         version: 4.6.7
 
 packages:
+
+  '@anway/client@0.9.4':
+    resolution: {integrity: sha512-Q+LuNr5B+i2PW8EJl6DAO1dmZQYKuZffdcH2RcotLTszl+YGh/JeLaWWhQU7MY6bTKg9oNC5fZ3QaYxhXfkVIw==}
+    engines: {node: '>=24'}
 
   '@babel/code-frame@7.29.20':
     resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
@@ -3126,6 +3151,8 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@anway/client@0.9.4': {}
 
   '@babel/code-frame@7.29.20':
     dependencies:

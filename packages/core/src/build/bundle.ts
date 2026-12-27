@@ -83,7 +83,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     ...new Set([
       ...manifest.views.flatMap(filesOf),
       ...[manifest.notFound, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
-      ...[...manifest.actions, ...manifest.ofPlugins, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
+      ...[...manifest.actions, ...manifest.ofPlugins, ...manifest.tasks, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
       ...plugins.flatMap(filesOfPlugin),
     ]),
   ]
@@ -113,7 +113,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
 
 /** The files of the app for its plugins. */
 function configsOf(root: string, plugins: Plugin[], isStatic: boolean): string[] {
-  const files = plugins.flatMap(({ server }) => server?.config ?? []).filter(file => existsSync(join(root, file)))
+  const files = plugins.flatMap(({ server, tasks }) => [server?.config, tasks?.config].filter(file => file !== undefined)).filter(file => existsSync(join(root, file)))
 
   if (isStatic && files.length) throw new TsugoError(`${files[0]} needs a server, but the output is "static"`)
 
@@ -323,7 +323,7 @@ const entryIn = (work: string) => join(work, 'server.ts')
 
 const filesOf = ({ file, layouts }: { file: string; layouts: string[] }) => [...layouts, file]
 
-const filesOfPlugin = ({ layouts = [], components = [], server }: Plugin) => [...layouts.map(({ file }) => file), ...components, ...(server ? [server.file] : [])]
+const filesOfPlugin = ({ layouts = [], components = [], server, tasks }: Plugin) => [...layouts, ...[server, tasks].filter(part => part !== undefined)].map(({ file }) => file).concat(components)
 
 const bundlerOf = ({ bundler = [] }: Plugin) => bundler
 

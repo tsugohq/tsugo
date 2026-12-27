@@ -1,9 +1,9 @@
 const SIGNALS = ['SIGTERM', 'SIGINT'] as const
 
-/** Closes the program when the terminal or Docker asks. What is open can finish, but not for more than 10 seconds. */
-export function closeOnSignal(close: () => Promise<void>) {
+/** Closes the program when the terminal or Docker asks. What is open can finish, but not for more than "limit" milliseconds. */
+export function closeOnSignal(close: () => Promise<void>, limit = 10_000) {
   const stop = async () => {
-    const timer = setTimeout(() => process.exit(1), 10_000)
+    const timer = setTimeout(() => process.exit(1), limit)
 
     await close()
 

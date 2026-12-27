@@ -10,7 +10,7 @@ const HELP = `Usage: tsugo <command>
   new       Make an app: tsugo new my-app
   dev       Work on the site, with reload (--port 3000)
   build     Make out/: files for a static site, or one executable (--target linux-x64)
-  start     Run what the build made (--port 3000)
+  start     Run what the build made (--port 3000), also with a command: tsugo start all
   console   Use the deps of the app in a prompt
   test      Add Vitest to this app: tsugo test setup
   routes    Show the pages and actions, with their files and hooks
@@ -37,7 +37,7 @@ export async function main(args: string[], root: string, script: string): Promis
   if (values.version) return console.log(await readVersion())
 
   const port = values.port ?? process.env.PORT ?? '3000'
-  const [command] = positionals
+  const [command, ...rest] = positionals
 
   /** Bun chooses how it compiles JSX, and reads the .env files, when it starts. So another mode needs a new process. */
   const inMode = async (mode: Mode, run: () => Promise<void>) => {
@@ -72,7 +72,7 @@ export async function main(args: string[], root: string, script: string): Promis
       return inMode('production', async () => (await import('@tsugo/core/cli/build')).runBuild(root, values.target))
 
     case 'start':
-      return inMode('production', async () => (await import('@tsugo/core/cli/start')).runStart(root, port))
+      return inMode('production', async () => (await import('@tsugo/core/cli/start')).runStart(root, port, rest))
 
     case 'routes':
       return (await import('@tsugo/core/cli/routes')).runRoutes(root)

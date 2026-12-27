@@ -6,7 +6,7 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import { METHODS } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ActionEntry, Manifest, SpecialEntry, ViewEntry } from '@tsugo/core/manifest/scan'
-import type { Plugin, PluginServer } from '@tsugo/core/plugin'
+import type { Plugin, PluginServer, PluginTasks } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
@@ -18,7 +18,7 @@ import type { ActionRoute, LayoutModule, Load, PluginRoute, Routes, ViewModule }
 
 export type Modules = Record<string, object>
 
-type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<Pick<Plugin, 'name' | 'server'>>
+type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<Pick<Plugin, 'name' | 'server' | 'tasks'>>
 
 /** The actions of the Go program, and the function that calls it. */
 export type Go = { routes: GoRoute[]; send: GoSend; receive: (plugin: string, get: (message: unknown) => void) => void }
@@ -82,11 +82,26 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
 
   const loaderOf = (file: string) => (modules[file] as { load: () => Promise<unknown> } | undefined)?.load
 
+  const tasks = plugins.flatMap(({ tasks: own }) => {
+    if (!own) return []
+
+    const files = manifest.tasks.filter(({ folder }) => folder === own.folder).map(({ name, file }) => {
+      const module = read(modules, file, ['default', ...(own.exports ?? [])])
+
+      requireDefault(module, file)
+
+      return { name, file, module }
+    })
+
+    return files.length ? [{ folder: own.folder, tasks: files, plugin: modules[own.file] as PluginTasks, config: loaderOf(own.config ?? '') }] : []
+  })
+
   return {
     views,
     actions,
     ofPlugins,
     plugins: plugins.flatMap(({ server }) => (server ? { folder: server.folder, server: modules[server.file] as PluginServer, config: loaderOf(server.config ?? '') } : [])),
+    tasks,
     jsxType: plugins.find(({ jsxType }) => jsxType)?.jsxType,
     redirects: manifest.redirects,
     subdomains: manifest.subdomains,

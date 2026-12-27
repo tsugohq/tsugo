@@ -3,6 +3,7 @@ import type { BunPlugin } from 'bun'
 import type { ContentPage } from '@tsugo/core/content/types'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Sealer } from '@tsugo/core/runtime/seal'
+import type { Initializer } from '@tsugo/core/runtime/types'
 
 /** The part of a plugin that runs with the server. Each name is an export of its file. */
 export type PluginServer = {
@@ -49,6 +50,39 @@ export type PluginStart = {
   sealer?: (purpose: string) => Promise<Sealer>
 }
 
+/** A function of the app that no address calls, for example app/workers/email/welcome.ts, with the name "email/welcome". */
+export type Task = { name: string; file: string; module: Record<string, unknown> }
+
+/** The code of a plugin that calls the functions of its folder. */
+export type PluginTasks = {
+  /** Reads the config and the functions. An error here stops the start. The work itself goes on in `done`. */
+  start: (app: TasksStart) => RunningTasks | Promise<RunningTasks>
+}
+
+export type TasksStart = {
+  tasks: Task[]
+
+  /** The settings and the deps of the app. */
+  context: Initializer
+
+  /** As in PluginStart. */
+  config?: () => Promise<unknown>
+
+  /** The person wants only a part of the work: "heavy" in ./server workers heavy. */
+  only?: string
+}
+
+export type RunningTasks = {
+  /** One line for the terminal. */
+  about: string
+
+  /** The end of the work. An error stops the program. */
+  done: Promise<void>
+
+  /** The work that runs can finish. The deps stop after this. */
+  stop: () => Promise<void>
+}
+
 export type Site = { name: string; url: string; content: ContentPage[] }
 
 /** A plugin adds only these things. It cannot change the core. */
@@ -87,8 +121,19 @@ export type Plugin = {
    */
   server?: { folder: string; file: string; config?: string }
 
+  /**
+   * A folder of the app with functions that have no address, and the code that calls them. With `folder: 'workers'`, they run in
+   * tsugo dev, with ./server workers and with ./server all. `file` is an absolute path, and its module is a PluginTasks.
+   * `config` is as in `server`. `exports` has the names that a file can export next to its function.
+   */
+  tasks?: { folder: string; file: string; config?: string; exports?: string[] }
+
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]
 }
 
-export const foldersOf = (plugins: Plugin[]) => plugins.flatMap(({ server }) => server?.folder ?? [])
+/** The folders of the app that belong to the plugins. */
+export const foldersOf = (plugins: Plugin[]) => ({
+  functions: plugins.flatMap(({ server }) => server?.folder ?? []),
+  tasks: plugins.flatMap(({ tasks }) => tasks?.folder ?? []),
+})

@@ -9,6 +9,7 @@ import type { Flash, Messages } from '@tsugo/core/runtime/flash'
 import type { HookSet } from '@tsugo/core/runtime/hooks'
 import type { Http } from '@tsugo/core/runtime/http'
 import type { InitializerFile } from '@tsugo/core/runtime/initializers'
+import type { TaskGroup } from '@tsugo/core/runtime/tasks'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
 import type { SeoExport } from '@tsugo/core/runtime/seo'
 import type { Session } from '@tsugo/core/runtime/session'
@@ -140,6 +141,7 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   actions: ActionRoute[]
   ofPlugins: PluginRoute[]
   plugins: Array<{ folder: string; server: PluginServer; config?: () => Promise<unknown> }>
+  tasks: TaskGroup[]
   initializers: InitializerFile[]
 
   /** The content type of the JSX that an action returns, from a plugin. */

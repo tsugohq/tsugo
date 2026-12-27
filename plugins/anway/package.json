@@ -1,0 +1,38 @@
+{
+  "name": "@tsugo/anway",
+  "version": "0.0.0",
+  "description": "Anway workers in a tsugo app: one file is one event, for a job, a topic or a cron.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "plugins/anway"
+  },
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test --timeout=60000",
+    "typecheck": "tsc -p ."
+  },
+  "peerDependencies": {
+    "@anway/client": ">=0.9.0",
+    "@tsugo/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@anway/client": "^0.9.4",
+    "@tsugo/core": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "7.1.2",
+    "zod": "^4.6.7"
+  }
+}
