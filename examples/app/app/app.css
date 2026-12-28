@@ -53,6 +53,12 @@ main {
   text-decoration: none;
 }
 
+.top nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
 main {
   padding-block: 2rem 4rem;
 }

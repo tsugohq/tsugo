@@ -19,9 +19,14 @@ export default function AppLayout({ isSignedIn, children }: Layout<typeof load>)
           <a href="/" className="brand">Notes</a>
 
           {isSignedIn ? (
-            <form method="post" action="/sign-out">
-              <button className="quiet">Sign out</button>
-            </form>
+            <nav>
+              <a href="/notes">Notes</a>
+              <a href="/room">Room</a>
+
+              <form method="post" action="/sign-out">
+                <button className="quiet">Sign out</button>
+              </form>
+            </nav>
           ) : (
             <a href="/sign-in">Sign in</a>
           )}

@@ -5,6 +5,7 @@ A web framework where a file is a route. It makes static sites, and apps with a 
 - TypeScript is the default language. An action can also be a Go file.
 - `config/routes.ts` has the methods and addresses of the actions, as in Rails.
 - A page sends JavaScript to the browser only when it has an island.
+- An action can open a WebSocket, in TypeScript and in Go, with the same hooks and session as the others.
 - The output is a folder of files, or one executable.
 - `dev` shows each change at once, and keeps the state of the page.
 - Installed apps (PWA) are included. Documentation, Tailwind and PostCSS are plugins.
@@ -16,6 +17,18 @@ export default function HomePage() {
 ```
 
 This file is `app/views/index.tsx`, and it answers `/`.
+
+```ts
+import { socket } from '@tsugo/core'
+
+export default function echo() {
+  return socket(connection => ({
+    message: data => connection.send(data),
+  }))
+}
+```
+
+This file is `app/actions/echo.ts`, and it opens a WebSocket at `/echo`.
 
 ## Start
 
@@ -49,6 +62,11 @@ A complete app: pages, sessions, live pages with Redis, Postgres, documentation,
 | Without requests, after the load | 65 to 82 MB | 113 to 130 MB: 90 to 106 for the server, 23 for Go |
 
 Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean starts. Postgres and Redis are not in the numbers. An app without a `.go` file has no second process. The workers of `@tsugo/anway` are not in the numbers.
+
+## Examples
+
+- [`examples/site`](examples/site): a static site with a blog, documentation and an island.
+- [`examples/app`](examples/app): accounts, a protected area, Postgres, and a room where people write to each other over a WebSocket in Go. `pnpm e2e` runs it in Docker.
 
 ## Tests
 

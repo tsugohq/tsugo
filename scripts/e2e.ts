@@ -112,7 +112,40 @@ async function useWithoutBrowser() {
   check('another user cannot see the note', (await (await fetch(`${url}/notes`, { headers: { cookie: bob } })).text()).includes('note of ana'), false)
   check('the Go action counts the words of the owner only', (await Promise.all([cookie, bob].map(async cookie => (await fetch(`${url}/notes/stats`, { headers: { cookie } })).json()))), [{ notes: 1, words: 3 }, { notes: 0, words: 0 }])
   check('the Go action refuses a visitor', (await fetch(`${url}/notes/stats`)).status, 401)
+  check('the WebSocket refuses a visitor', (await fetch(`${url}/room/ws`)).status, 401)
+  check('two people write to each other over the WebSocket in Go', await talk(cookie, bob), 'ana@example.com: hello')
   check('the owner sees the note', (await (await fetch(`${url}/notes`, { headers: { cookie } })).text()).includes('note of ana'), true)
+}
+
+/** The first person writes, and the result is what the second one receives. */
+async function talk(from: string, to: string) {
+  const connect = async (cookie: string) => {
+    const ws = new WebSocket(`${url.replace('http', 'ws')}/room/ws`, { headers: { cookie } })
+
+    await new Promise((done, fail) => {
+      ws.onopen = done
+      ws.onclose = fail
+    })
+
+    return ws
+  }
+
+  const [first, second] = await Promise.all([connect(from), connect(to)])
+
+  const received = new Promise<string>((done, fail) => {
+    second.onmessage = ({ data }) => done(data)
+
+    setTimeout(() => fail(new Error('No message arrived')), 5000)
+  })
+
+  first.send('hello')
+
+  const text = await received
+
+  first.close()
+  second.close()
+
+  return text
 }
 
 async function useWithBrowser() {
@@ -159,6 +192,14 @@ async function useWithBrowser() {
   await press('Delete')
 
   check('browser: a form deletes the last note', await waitFor(`!${text('from the island')} && ${text('note of ana')}`), true)
+
+  await view.navigate(`${url}/room`)
+  await waitFor(`document.querySelector('main button:enabled')`)
+  await fill('text', 'from the browser')
+  await press('Send')
+
+  check('browser: the room shows the message', await waitFor(text('ana@example.com: from the browser')), true)
+  await shoot(view, 'room')
 
   await press('Sign out')
 
