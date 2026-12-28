@@ -120,6 +120,10 @@ inBrowser('links, back and forward change the page without a load, and the islan
   await until(`${text('.count')} === 'page two 1'`)
   await until(`${text('tsugo-announcer')} === 'Orders'`)
 
+  // Turbo writes the scroll in the entry of the current address, and the event comes with the next frame. A person does not go back before it.
+  await read('void requestAnimationFrame(() => requestAnimationFrame(() => { window.isDrawn = true }))')
+  await until('window.isDrawn')
+
   // The islands of a page that comes back start again from their props.
   await read('history.back()')
   await until(`${text('.count')} === 'orders 3 0' && ${started}`)
