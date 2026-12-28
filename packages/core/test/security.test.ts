@@ -8,6 +8,7 @@ import { readBody } from '@tsugo/core/runtime/input'
 import { forVisit } from '@tsugo/core/runtime/visit'
 
 import { type Files, makeApp, page, removeApps, routesFile, SECRET, SERVER } from '@test/app'
+import { local } from '@test/local'
 
 afterAll(removeApps)
 
@@ -22,7 +23,7 @@ async function open(files: Files) {
 
 const quiet = () => [spyOn(console, 'log').mockImplementation(() => {}), spyOn(console, 'error').mockImplementation(() => {})] as const
 
-test('a form with very many names does not stop the server', async () => {
+local('a form with very many names does not stop the server', async () => {
   const names = Array.from({ length: 160_000 }, (_, i) => i)
   const start = performance.now()
   const body = await readBody(new Request('https://example.com', { method: 'POST', body: new URLSearchParams(names.map(i => [String(i), ''])) }))

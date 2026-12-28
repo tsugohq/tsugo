@@ -61,7 +61,7 @@ You need Bun 1.4.5, Go 1.27, Node 24 and pnpm.
 | Command | Use |
 |---|---|
 | `pnpm install` | Installs the packages |
-| `pnpm check` | Runs lint, types and tests. The tests must cover 90% or more |
+| `pnpm check` | Runs lint, types and tests. The tests must cover 90% or more. CI does not run the tests that depend on the speed or the processes of a computer (`local` in `packages/core/test`), so run it before a release |
 | `pnpm e2e` | Uses `examples/app` in Docker, with Postgres and a browser |
 
 The documentation is at https://tsugo.dev/docs, and its source is in `tsugohq/tsugo-lp`. The plan is in `docs/plan.md`, and the changes of each version are in `CHANGELOG.md`.

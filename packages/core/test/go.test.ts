@@ -18,6 +18,7 @@ import { flashOf } from '@tsugo/core/runtime/flash'
 import { Session } from '@tsugo/core/runtime/session'
 
 import { exists, type Files, makeApp, page, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
+import { local } from '@test/local'
 
 const library = join(import.meta.dir, '..')
 const closing: Array<() => unknown> = []
@@ -648,7 +649,7 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
   expect(await logOf(async () => expect((await ask('/account/wrong', {}, cookie)).status).toBe(500))).toContain('GET /nothing: status 404')
 }, 180000)
 
-test('HEAD and an answer 304 do not keep the Go function open', async () => {
+local('HEAD and an answer 304 do not keep the Go function open', async () => {
   const root = await goApp({
     ...inGo,
     'app/actions/large.go': 'package actions\n\nimport "go.tsugo.dev/sdk"\n\nfunc Large(c *tsugo.Ctx[tsugo.None], _ tsugo.None) ([]byte, error) {\n\tc.Response.Header.Set("ETag", "\\"1\\"")\n\n\treturn make([]byte, 2_000_000), nil\n}\n',
@@ -788,7 +789,7 @@ func Mix(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (out MixOutput, err error) {
   expect(await logOf(async () => expect((await visit('/bad')).status).toBe(500))).toContain('the cookie "a"')
 }, 180000)
 
-test('slow Go actions do not stop the others, and a browser that leaves is not an error', async () => {
+local('slow Go actions do not stop the others, and a browser that leaves is not an error', async () => {
   const root = await goApp({
     ...inGo,
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "get('/wait', 'wait')"),

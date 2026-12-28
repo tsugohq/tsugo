@@ -2,9 +2,9 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
-## 0.15.0 (unreleased)
+## 0.15.1 (2026-12-28)
 
-This version prepares an app for production. It has the corrections of two security reviews.
+There is no 0.15.0 on npm. This version prepares an app for production. It has the corrections of two security reviews.
 
 ### Security
 

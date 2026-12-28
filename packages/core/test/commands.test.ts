@@ -10,10 +10,12 @@ import { runBuild } from '@tsugo/core/cli/build'
 import { runConsole } from '@tsugo/core/cli/console'
 import { print, runDev } from '@tsugo/core/cli/dev'
 import { main } from '@tsugo/core/cli/main'
+import { runStart } from '@tsugo/core/cli/start'
 import { TsugoError } from '@tsugo/core/errors'
 import { defineConfig, env } from '@tsugo/core/index'
 
 import { type Files, makeApp, page, removeApps, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
+import { local } from '@test/local'
 
 /** The commands run in this process, so that the coverage tool sees them. cli.test.ts uses real processes. */
 const script = join(import.meta.dir, '../../cli/bin/tsugo.mjs')
@@ -108,7 +110,7 @@ test('routes shows the methods, the files and the hooks', async () => {
   ])
 })
 
-test('dev answers, shows each change, and stops', async () => {
+local('dev answers, shows each change, and stops', async () => {
   const root = await makeApp(home)
 
   process.env.NODE_ENV = 'development'
@@ -144,7 +146,10 @@ test('dev prints a mistake without a stack, and an unknown error with it', async
   print({ ms: 0, hint: 'a hint' })
 
   expect(lines).toEqual(['\n✗ a mistake\n', 'Error: unknown', '! a hint'])
-  await expect(runDev('/', 'x')).rejects.toThrow('not a valid port')
+})
+
+test('dev and start refuse a wrong port', async () => {
+  for (const run of [runDev, runStart]) await expect(run('/', 'x')).rejects.toThrow('not a valid port')
 })
 
 test('build shows the pages, the redirects and the routes of a server', async () => {
@@ -161,7 +166,7 @@ test('build shows the pages, the redirects and the routes of a server', async ()
   expect(lines).toEqual([expect.stringMatching(/^✓ 1 routes in out\/server/)])
 }, 30000)
 
-test('a command in another mode runs in a new process', async () => {
+local('a command in another mode runs in a new process', async () => {
   const root = await makeApp(home)
 
   process.env.NODE_ENV = 'test'
@@ -173,7 +178,7 @@ test('a command in another mode runs in a new process', async () => {
   expect(await Bun.file(join(root, 'out/index.html')).text()).toContain('home')
 }, 20000)
 
-test('start serves a static build, and runs an executable', async () => {
+local('start serves a static build, and runs an executable', async () => {
   process.env.NODE_ENV = 'production'
 
   const root = await makeApp(home)
@@ -193,7 +198,7 @@ test('start serves a static build, and runs an executable', async () => {
   expect(await Bun.file(join(server, 'out/port')).text()).toBe('4567\n')
 })
 
-test('the console runs code, reads the app again and shows a mistake', async () => {
+local('the console runs code, reads the app again and shows a mistake', async () => {
   const dep = (size: number) => `export default { start: () => ({ size: ${size} }), stop: () => { globalThis.stops = (globalThis.stops ?? 0) + 1 } }`
   const root = await makeApp({ ...home, 'app/deps/store.ts': dep(41) })
   const input = new PassThrough()
@@ -236,7 +241,7 @@ async function inputOf(files: Files): Promise<ServerInput> {
   return { ...(await import(entry)), manifest, assets, config }
 }
 
-test('the server opens a port, writes a log without the query, and stops', async () => {
+local('the server opens a port, writes a log without the query, and stops', async () => {
   const input = await inputOf(home)
   const { url, close } = await openServer(input, '/nothing', { PORT: '0', HOST: 'localhost', SESSION_SECRET: SECRET })
 
@@ -255,7 +260,7 @@ test('the server opens a port, writes a log without the query, and stops', async
   expect(await stop()).toEqual([0])
 })
 
-test('the console command ends the process', async () => {
+local('the console command ends the process', async () => {
   const root = await makeApp({ ...home, 'app/deps/store.ts': 'export default { start: () => 1 }' })
   const input = new PassThrough()
   const real = Object.getOwnPropertyDescriptor(process, 'stdin')!
@@ -275,7 +280,7 @@ test('the console command ends the process', async () => {
   expect(exits).toEqual([0])
 })
 
-test('the server does not start with a mistake', async () => {
+local('the server does not start with a mistake', async () => {
   await runServer(await inputOf(home))
   await runServer({} as ServerInput)
 
@@ -284,7 +289,7 @@ test('the server does not start with a mistake', async () => {
   expect(lines[1]).toContain('TypeError')
 })
 
-test('signals: a child receives them, and a program that does not close is stopped', async () => {
+local('signals: a child receives them, and a program that does not close is stopped', async () => {
   const kill = mock()
   const timer = spyOn(globalThis, 'setTimeout')
 

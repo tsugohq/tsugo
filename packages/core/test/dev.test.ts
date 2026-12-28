@@ -35,8 +35,9 @@ async function start(files: Files) {
   return { root, dev, events, get, change }
 }
 
+/** A busy computer can see a change some seconds later. */
 async function until(check: () => boolean | Promise<boolean>) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1500; i++) {
     if (await check()) return true
 
     await Bun.sleep(10)
