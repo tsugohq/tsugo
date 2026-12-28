@@ -134,6 +134,24 @@ test.concurrent.each(refused)('the types stop: %s', async (_, files, message) =>
   await expect(check(files)).rejects.toThrow(message)
 })
 
+// It ends immediately after a long list of files, as the compiler of a large app does. Only Linux lost the end of the list.
+const FAKE_COMPILER = `
+  for (let i = 0; i < 20000; i++) process.stdout.write('/app/node_modules/a/long/path/file_' + i + '.ts\\n')
+
+  process.stdout.write('/app/.tsugo/check.ts\\n')
+  process.exit(0)
+`
+
+test('a long list of files arrives complete', async () => {
+  const root = await makeApp({ ...base, 'node_modules/typescript/package.json': '{"bin":{"tsc":"tsc.js"}}', 'node_modules/typescript/tsc.js': FAKE_COMPILER })
+
+  for (let i = 0; i < 4; i++) await checkTypes(root)
+
+  await Bun.write(join(root, 'node_modules/typescript/tsc.js'), '')
+
+  await expect(checkTypes(root)).rejects.toThrow('did not read')
+})
+
 test('the executable answers, hides its folder, and stops when it is asked', async () => {
   const root = await makeApp({ ...base, 'public/a.txt': 'public', 'app/views/index.tsx': 'import Save from "@/save.client"\nexport default () => <Save />' })
   const tsugo = join(import.meta.dir, '../../cli/bin/tsugo.mjs')

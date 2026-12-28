@@ -8,6 +8,10 @@ All the packages and the Go module have the same version. Before 1.0, a minor ve
 
 - **`npx tsugo new my-app`:** the package `tsugo` is the short name of `@tsugo/cli`. In an app nothing changes: it has `@tsugo/cli`, and `npx tsugo dev` already works there.
 
+### Fixed
+
+- **`tsugo build` on Linux** could stop with "TypeScript did not read .tsugo/check.ts", most of all in Docker and in an app with many files. The same build passed the next time.
+
 ## 0.16.0 (2026-12-28)
 
 ### Added

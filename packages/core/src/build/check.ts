@@ -22,8 +22,15 @@ export async function checkTypes(root: string): Promise<void> {
     }),
   )
 
-  const child = Bun.spawn([process.execPath, '--bun', await compilerOf(root), '-p', folder, '--listFiles', '--pretty', 'false'], { cwd: root, stdout: 'pipe', stderr: 'pipe' })
-  const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+  // In a file and not a pipe: on Linux, Bun can end the program before all the text is in the pipe.
+  const list = Bun.file(join(folder, 'check.txt'))
+
+  // Bun writes over the old text, and does not remove the rest of it.
+  await list.write('')
+
+  const child = Bun.spawn([process.execPath, '--bun', await compilerOf(root), '-p', folder, '--listFiles', '--pretty', 'false'], { cwd: root, stdout: list, stderr: 'pipe' })
+  const [err, code] = await Promise.all([new Response(child.stderr).text(), child.exited])
+  const out = await list.text()
 
   const lines = out.split('\n').filter(line => line && !/^\S+\.(d\.)?[cm]?tsx?$/.test(line))
 
