@@ -1,13 +1,11 @@
-name: CI
+# every push to main: lint, types and tests. it is the only workflow that tests.
+#
+#   ci (green) -> tag, only for a commit tag(patch): ... -> release -> npm
+name: ci
 
 on:
   push:
     branches: [main]
-
-  pull_request:
-
-  # The release runs the same checks first.
-  workflow_call:
 
 permissions:
   contents: read
@@ -42,6 +40,6 @@ jobs:
 
       - run: pnpm check
 
-      - name: Build the example site
+      - name: build the example site
         working-directory: examples/site
         run: pnpm build

@@ -1,19 +1,16 @@
-name: Tag
-
-# Makes a release when CI is green on main and a commit since the last tag has
-# a subject like (the most recent one wins, merged commits count):
+# ci is green on a commit of main with one of these subjects: make the tag, and start the release.
 #
 #   tag(patch): fix a typo
 #   tag(minor): a new feature
 #   tag(major): a breaking change
 #   tag(0.9.0): an exact version
 #
-# It runs scripts/release.sh, the same script as make tag. A tag pushed with
-# the workflow token starts no workflow, so this one starts release.yml.
+# it must be the last commit of the push, because ci tests only that one.
+name: tag
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [ci]
     types: [completed]
     branches: [main]
 
@@ -21,54 +18,36 @@ concurrency:
   group: tag
   cancel-in-progress: false
 
-permissions:
-  contents: read
-
 jobs:
   tag:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_commit.message, 'tag(')
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     permissions:
-      contents: write
       actions: write
+      contents: write
 
     steps:
+      # the commit that ci tested, also when main has a newer one now.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
-      # A newer push to main has its own CI run and its own turn here.
-      - name: Check that main is the tested commit
-        id: fresh
+      # a tag from this token starts no workflow, so the last line starts the release.
+      - name: make the tag and start the release
         env:
-          TESTED: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          if [ "$(git rev-parse HEAD)" = "$TESTED" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "main moved on; the next CI run decides"
-          fi
-
-      - name: Read the bump from the commit subjects
-        id: bump
-        if: steps.fresh.outputs.ok == 'true'
-        run: |
-          last=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
-
-          # Only the commits of main itself. A commit inside a pull request must not choose a version.
-          bump=$(git log --first-parent --format=%s "${last:+$last..}HEAD" | sed -nE 's/^tag\((patch|minor|major|v?[0-9]+\.[0-9]+\.[0-9]+)\): .+/\1/p' | head -n1)
-
-          echo "value=$bump" >> "$GITHUB_OUTPUT"
-
-      - name: Make the tags and start the release
-        if: steps.bump.outputs.value != ''
-        env:
-          BUMP: ${{ steps.bump.outputs.value }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          scripts/release.sh "$BUMP" --yes
+          bump=$(git log -1 --format=%s | sed -nE 's/^tag\((patch|minor|major|v?[0-9]+\.[0-9]+\.[0-9]+)\): .+/\1/p')
+
+          if [ -z "$bump" ]; then
+            echo '::error::write the subject as "tag(patch): what changed". minor, major and 0.9.0 are possible too.'
+
+            exit 1
+          fi
+
+          scripts/release.sh "$bump" --yes --tested
 
           gh workflow run release.yml --ref "$(git describe --tags --exact-match --match 'v*' HEAD)"

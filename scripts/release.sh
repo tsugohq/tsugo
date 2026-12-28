@@ -5,11 +5,12 @@
 #   vX.Y.Z                   npm: it starts .github/workflows/release.yml
 #   packages/core/go/vX.Y.Z  the Go module, which is in a folder
 #
-#   scripts/release.sh patch|minor|major|X.Y.Z [--dry-run] [--yes]
+#   scripts/release.sh patch|minor|major|X.Y.Z [--dry-run] [--yes] [--tested]
 #
 # make tag patch (or minor, major) calls it. .github/workflows/tag.yml calls it
-# with --yes when CI is green on main and a commit subject since the last tag
-# starts with tag(patch):, tag(minor):, tag(major): or tag(X.Y.Z):.
+# with --yes --tested when ci is green on a commit of main with the subject
+# tag(patch):, tag(minor):, tag(major): or tag(X.Y.Z):. With --tested, the
+# commit is already on origin/main, and only the tags are pushed.
 #
 # There is no release commit, because the packages stay at 0.0.0 in the
 # repository. scripts/pack.ts writes the version.
@@ -21,6 +22,7 @@ cd "$(dirname "$0")/.."
 bump="${1:-}"
 dry=""
 yes=""
+tested=""
 
 [ $# -gt 0 ] && shift
 
@@ -28,6 +30,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) dry=1 ;;
     --yes | -y) yes=1 ;;
+    --tested) tested=1 ;;
   esac
 done
 
@@ -55,7 +58,7 @@ esac
 
 branch="$(git rev-parse --abbrev-ref HEAD)"
 
-if [ "$branch" != "main" ]; then
+if [ -z "$tested" ] && [ "$branch" != "main" ]; then
   fail "you are on $branch, not main."
 fi
 
@@ -65,8 +68,14 @@ fi
 
 git fetch --quiet --tags origin main
 
-if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+if [ -z "$tested" ] && ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
   fail "origin/main has commits that main does not have. Pull first."
+fi
+
+done_before="$(git tag --points-at HEAD --list 'v*' | head -n 1)"
+
+if [ -n "$done_before" ]; then
+  fail "this commit already has the tag $done_before. If its release failed, run that workflow again."
 fi
 
 last="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
@@ -119,8 +128,12 @@ fi
 git tag "$npm_tag"
 git tag "$go_tag"
 
+set -- "$npm_tag" "$go_tag"
+
+[ -n "$tested" ] || set -- main "$@"
+
 # All or nothing. After a failure the tags go away, so that you can run it again.
-if ! git push --quiet --atomic origin main "$npm_tag" "$go_tag"; then
+if ! git push --quiet --atomic origin "$@"; then
   git tag -d "$npm_tag" "$go_tag" >/dev/null
 
   fail "the push failed, and the tags are removed."

@@ -43,6 +43,11 @@ function read(response: Response) {
   return { messages, names, ended }
 }
 
+/** A busy computer gives the messages later. If they never come, the "expect" after it shows what is missing. */
+async function until(isTrue: () => boolean) {
+  for (let i = 0; i < 1000 && !isTrue(); i++) await Bun.sleep(10)
+}
+
 test('a tag goes to all who listen, and to no other team', async () => {
   const root = await makeApp(LIVE)
   const { answer, leave } = await serve(root)
@@ -58,6 +63,9 @@ test('a tag goes to all who listen, and to no other team', async () => {
   const pages = [response, await bia.listen(), await other.listen()].map(read)
 
   await ana.send('/chat', { text: '<b>hello</b>' })
+  await until(() => pages[0]!.messages.length > 0 && pages[1]!.messages.length > 0)
+
+  // If the other team gets it by mistake, it is a moment later.
   await Bun.sleep(50)
 
   expect(pages.map(({ messages }) => messages.length)).toEqual([1, 1, 0])
@@ -106,7 +114,7 @@ test('the tags keep their order, an error stops only one, and the person has a n
   const log = spyOn(console, 'error').mockImplementation(() => {})
 
   await ana.send('/chat/again', {}, { 'x-turbo-request-id': 'number-1' })
-  await Bun.sleep(150)
+  await until(() => page.messages.length >= 3)
 
   expect(page.messages.map(text => /first|second|from an action/.exec(text)?.[0])).toEqual(['first', 'second', 'from an action'])
   expect(page.messages[1]).toEndWith('<turbo-stream request-id="number-1" action="refresh"></turbo-stream>')
@@ -114,7 +122,7 @@ test('the tags keep their order, an error stops only one, and the person has a n
 
   // A text from outside cannot become HTML.
   await ana.send('/chat/again', {}, { 'x-turbo-request-id': '"><script>' })
-  await Bun.sleep(150)
+  await until(() => page.messages.length >= 6)
 
   expect(page.messages.at(-2)).toEndWith('<turbo-stream action="refresh"></turbo-stream>')
 
@@ -191,7 +199,7 @@ func Tell(c *tsugo.Ctx[TellContext], _ tsugo.None) (tsugo.None, error) {
 
   expect(told.status).toBe(204)
 
-  await Bun.sleep(300)
+  await until(() => page.messages.length >= 2)
 
   expect(page.messages).toEqual(['<turbo-stream request-id="n1" action="refresh">\n</turbo-stream>', '<turbo-stream action="remove" target="b"></turbo-stream>'])
 

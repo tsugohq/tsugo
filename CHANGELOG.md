@@ -2,7 +2,9 @@
 
 All the packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
-## 0.17.0 (unreleased)
+## 0.17.1 (2026-12-28)
+
+There is no 0.17.0 on npm.
 
 ### Added
 
