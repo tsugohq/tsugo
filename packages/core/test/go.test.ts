@@ -1,5 +1,5 @@
 import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
-import { rmSync, statSync, symlinkSync } from 'node:fs'
+import { rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
@@ -17,10 +17,9 @@ import { createCookies } from '@tsugo/core/runtime/cookies'
 import { flashOf } from '@tsugo/core/runtime/flash'
 import { Session } from '@tsugo/core/runtime/session'
 
-import { exists, type Files, makeApp, page, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
+import { exists, type Files, makeApp, makeGoApp, page, read, removeApps, routesFile, SECRET, SERVER, TSCONFIG, writeFiles } from '@test/app'
 import { local } from '@test/local'
 
-const library = join(import.meta.dir, '..')
 const closing: Array<() => unknown> = []
 
 afterEach(async () => {
@@ -121,21 +120,7 @@ func Report(c *tsugo.Ctx[ReportContext], in ReportInput) (out ReportOutput, err 
 
 const inGo: Files = { 'app/actions/account/report.go': REPORT }
 
-async function goApp(files: Files) {
-  const required = (await Bun.file(join(library, 'go/go.mod')).text()).replace(/^module.*\n\ngo.*\n/, '')
-
-  const root = await makeApp({
-    ...base,
-    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire go.tsugo.dev/sdk v0.0.0\n\nreplace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go\n${required}`,
-    'go.sum': await Bun.file(join(library, 'go/go.sum')).text(),
-    'node_modules/@tsugo/.keep': '',
-    ...files,
-  })
-
-  symlinkSync(library, join(root, 'node_modules/@tsugo/core'))
-
-  return root
-}
+const goApp = (files: Files) => makeGoApp({ ...base, ...files })
 
 async function serve(root: string) {
   const { config, manifest, assets, entry, go } = await prepare(root)

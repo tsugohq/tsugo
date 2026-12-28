@@ -20,11 +20,19 @@ type Handlers = SocketHandlers | void
 
 type Open = (connection: Connection) => Handlers | Promise<Handlers>
 
+/** Closes the connection with an error that did not come from one of the functions. */
+type Fail = (error: unknown) => void
+
+type OpenInside = (connection: Connection, fail: Fail) => Handlers | Promise<Handlers>
+
 /** What the port calls. */
 export type Events = {
-  open: (connection: Connection) => Promise<void>
+  open: (connection: Connection, fail: Fail) => Promise<void>
   message: (data: Message) => unknown
   close: () => Promise<void>
+
+  /** Instead of "open": nobody will open this WebSocket. */
+  refuse?: () => void
 }
 
 /** A request that is not a WebSocket gets this status. */
@@ -36,8 +44,9 @@ const LEAVES = 1001
 /** Milliseconds. A "close" of the app that never ends must not stop the stop. */
 const PATIENCE = 3000
 
-class SocketResponse extends Response {
-  constructor(readonly open: Open) {
+/** "refuse" runs instead of "open", when a hook or the server does not permit the connection. */
+export class SocketResponse extends Response {
+  constructor(readonly open: OpenInside, readonly refuse = () => {}) {
     super('This address needs a WebSocket', { status: NEEDS_UPGRADE, headers: { 'upgrade': 'websocket', 'content-type': 'text/plain; charset=utf-8' } })
   }
 }
@@ -52,7 +61,7 @@ class SocketResponse extends Response {
  * }))
  */
 export function socket(open: Open): Response {
-  return new SocketResponse(open)
+  return new SocketResponse(connection => open(connection))
 }
 
 export const isUpgrade = ({ method, headers }: Request) => method === 'GET' && headers.get('upgrade')?.toLowerCase() === 'websocket'
@@ -68,7 +77,7 @@ export function createSockets() {
   const working = new Set<Promise<void>>()
   let isClosed = false
 
-  function eventsFor(open: Open): Events {
+  function eventsFor({ open, refuse }: SocketResponse): Events {
     const { promise: ready, resolve } = Promise.withResolvers<Handlers>()
     const { promise: ended, resolve: end } = Promise.withResolvers<void>()
 
@@ -76,11 +85,14 @@ export function createSockets() {
     let handlers: Handlers
 
     return {
-      async open(connection) {
+      refuse,
+
+      async open(connection, fail) {
         own = connection
 
         // The action was still running when the server began to stop.
         if (isClosed) {
+          refuse()
           resolve()
 
           return connection.close(LEAVES)
@@ -90,7 +102,7 @@ export function createSockets() {
         working.add(ended)
 
         try {
-          handlers = await open(connection)
+          handlers = await open(connection, fail)
         } finally {
           resolve(handlers)
         }
@@ -115,12 +127,15 @@ export function createSockets() {
   return {
     /** Remembers what the action returned, if the browser asked for a WebSocket. The hooks can still refuse it. */
     remember(value: Response, request: Request) {
-      if (value instanceof SocketResponse && isUpgrade(request)) accepted.set(request, eventsFor(value.open))
+      if (value instanceof SocketResponse && isUpgrade(request)) accepted.set(request, eventsFor(value))
     },
 
     /** "response" is the last answer. Another one, for example of a hook or of an error, refuses the WebSocket. */
     decide(request: Request, response: Response) {
-      if (response.status !== NEEDS_UPGRADE) accepted.delete(request)
+      if (response.status === NEEDS_UPGRADE) return
+
+      accepted.get(request)?.refuse?.()
+      accepted.delete(request)
     },
 
     /** Closes all of them, and waits for the "close" of the app, because it can use the deps. */

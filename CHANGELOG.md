@@ -6,7 +6,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
-- **An action can open a WebSocket:** `return socket(connection => ({ message, close }))`. The function runs one time for each connection, so its variables belong to one browser. The hooks, `params`, `session`, the deps and `config/routes.ts` are the same as for each action, and a `Response` such as a 401 refuses the connection. It accepts and sends text and bytes. In Go it does not exist yet.
+- **An action can open a WebSocket:** `return socket(connection => ({ message, close }))`. The function runs one time for each connection, so its variables belong to one browser. The hooks, `params`, `session`, the deps and `config/routes.ts` are the same as for each action, and a `Response` such as a 401 refuses the connection. It accepts and sends text and bytes.
+- **The same in Go:** the action returns `tsugo.NewSocket(func(conn *tsugo.Connection) tsugo.Handlers { … })`. The hooks stay in TypeScript, and run before Go. `c` lives as long as the connection, so `c.HTTP` is still the same person. `Message` gets one message at a time, and `conn.Send` works from all the goroutines.
 - **`maxMessage`** in `tsugo.config.ts` is the largest message that such a WebSocket accepts. The default is `1mb`.
 
 What to know:
@@ -16,7 +17,8 @@ What to know:
 - A request that is not a WebSocket gets the status 426.
 - An error in a function closes only its connection, with the code 1011. The log and `config/errors.ts` get it with the request.
 - When the server stops, or `tsugo dev` has a new version of the app, the connections close with the code 1001. The page must connect again.
-- More than 16 MB that wait for a slow browser close its connection.
+- More than 16 MB that wait for a slow browser close its connection. In Go, also more than 16 MB that wait for `Message`.
+- In Go, `c` already ended when `Close` runs. To write in the database there, use `context.WithoutCancel(c)`.
 
 ## 0.15.1 (2026-12-28)
 

@@ -21,8 +21,11 @@ export type GoRoute = {
 /** Brings a request of the Go function to an action of the app, as the same user. */
 export type ToApp = (path: string, init: RequestInit) => Promise<Response>
 
+/** "isSocket" says that the browser asks for a WebSocket. */
+export type GoPerson = { toApp?: ToApp; cookies?: Cookies; isSocket?: boolean }
+
 /** Sends a request to the Go program. */
-export type GoSend = (name: string, body: string, signal: AbortSignal, person?: { toApp?: ToApp; cookies?: Cookies }) => Promise<Response>
+export type GoSend = (name: string, body: string, signal: AbortSignal, person?: GoPerson) => Promise<Response>
 
 /** The TypeScript type, as text. */
 export function typeText({ kind, nullable, items, fields = [] }: GoShape): string {

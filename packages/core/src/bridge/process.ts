@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { type Line, openLine } from '@tsugo/core/bridge/post'
+import { GoSocket } from '@tsugo/core/bridge/socket'
 import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
 import type { Cookies, SealedCookies } from '@tsugo/core/runtime/cookies'
 import { keepPerson } from '@tsugo/core/runtime/person'
@@ -69,7 +70,7 @@ export function createBridge(binary: string, env: Record<string, string | undefi
   return {
     start: async () => void (await open()),
 
-    async send(name, body, signal, { toApp, cookies } = {}) {
+    async send(name, body, signal, { toApp, cookies, isSocket } = {}) {
       const key = crypto.randomUUID()
       const end = () => void app.calls.delete(key)
 
@@ -82,7 +83,7 @@ export function createBridge(binary: string, env: Record<string, string | undefi
         const program = await open()
 
         try {
-          return await program.line.post(headers, body, signal)
+          return await program.line.post(headers, body, signal, isSocket)
         } catch (error) {
           if (signal.aborted) throw error
 
@@ -102,6 +103,12 @@ export function createBridge(binary: string, env: Record<string, string | undefi
 
       try {
         const response = await post()
+
+        if (response instanceof GoSocket) {
+          void response.ended.then(end)
+
+          return response
+        }
 
         if (response.headers.has('x-tsugo-response') && response.body) return new Response(withEnd(response.body, end), response)
 

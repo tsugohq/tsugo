@@ -1,17 +1,22 @@
 import { REPLY_HEADER, replyFrom } from '@tsugo/core/bridge/reply'
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
 import { COOKIES_HEADER, cookiesFrom } from '@tsugo/core/bridge/cookies'
+import { GoSocket } from '@tsugo/core/bridge/socket'
 import type { CookieJar } from '@tsugo/core/runtime/cookies'
 import { type Flash, FLASH_HEADER, flashFrom } from '@tsugo/core/runtime/flash'
 import { TO_APP } from '@tsugo/core/runtime/http'
 import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
 import { answerWith, EMPTY, type Reply } from '@tsugo/core/runtime/reply'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
+import { isUpgrade, socket } from '@tsugo/core/runtime/socket'
 
 type Ctx = Record<string, unknown> & { request: Request; ip?: string; requestId?: string; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
 
 /** JSON can have a half of a character, and Go refuses the complete call. A person can also write these letters themselves. */
 const BROKEN = /\\ud[89a-f][\da-f]{2}/
+
+/** Between the two processes. The browser never receives them. */
+const OWN_HEADERS = [FLASH_HEADER, COOKIES_HEADER, REPLY_HEADER]
 
 const isBroken = (value: unknown): boolean => (typeof value === 'string' ? !value.isWellFormed() : typeof value === 'object' && value !== null && Object.entries(value).some(([name, item]) => !name.isWellFormed() || isBroken(item)))
 
@@ -30,11 +35,17 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     if (BROKEN.test(call) && isBroken(body.value)) return new Invalid({ input: ['The text is not valid'] }, 400)
 
-    const response = await send(name, call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies })
+    const response = await send(name, call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies, isSocket: isUpgrade(ctx.request) })
 
     flashFrom(response.headers, ctx.flash)
     cookiesFrom(response.headers, ctx.cookies)
     replyFrom(response.headers, ctx.response)
+
+    if (response instanceof GoSocket) {
+      for (const name of OWN_HEADERS) response.headers.delete(name)
+
+      return response
+    }
 
     if (response.headers.has('x-tsugo-response')) return ownResponse(response)
 
@@ -55,6 +66,10 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
       case 422:
         return new Invalid(((await response.json()) as { errors: Errors }).errors)
 
+      // The function returned a WebSocket, and the request did not ask for one.
+      case 426:
+        return socket(() => {})
+
       default:
         throw new Error(`${name} (Go): ${((await response.json()) as { error: string }).error}`)
     }
@@ -65,7 +80,7 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 function ownResponse({ body, status, headers: all }: Response): Response {
   const headers = new Headers(all)
 
-  for (const name of ['x-tsugo-response', FLASH_HEADER, COOKIES_HEADER, REPLY_HEADER, 'transfer-encoding']) headers.delete(name)
+  for (const name of [...OWN_HEADERS, 'x-tsugo-response', 'transfer-encoding']) headers.delete(name)
 
   return new Response(EMPTY.has(status) ? null : body, { status, headers })
 }

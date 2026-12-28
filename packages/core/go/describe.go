@@ -62,7 +62,7 @@ func checkTags(t reflect.Type, seen []reflect.Type) {
 
 func describe(t reflect.Type, seen []reflect.Type) shape {
 	// As in TypeScript, nobody knows what is in a complete answer.
-	if t == reflect.TypeFor[*http.Response]() {
+	if t == reflect.TypeFor[*http.Response]() || t == reflect.TypeFor[*Socket]() {
 		return shape{Kind: "never"}
 	}
 

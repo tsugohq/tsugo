@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { build } from '@tsugo/core/build/build'
@@ -58,4 +58,22 @@ export const exists = (root: string, name: string) => Bun.file(join(root, name))
 
 export function removeApps() {
   rmSync(folder, { recursive: true, force: true })
+}
+
+const library = join(import.meta.dir, '..')
+
+/** An app with Go actions, and the module of this repository. */
+export async function makeGoApp(files: Files): Promise<string> {
+  const required = (await Bun.file(join(library, 'go/go.mod')).text()).replace(/^module.*\n\ngo.*\n/, '')
+
+  const root = await makeApp({
+    'go.mod': `module example.com/app\n\ngo 1.27\n\nrequire go.tsugo.dev/sdk v0.0.0\n\nreplace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go\n${required}`,
+    'go.sum': await Bun.file(join(library, 'go/go.sum')).text(),
+    'node_modules/@tsugo/.keep': '',
+    ...files,
+  })
+
+  symlinkSync(library, join(root, 'node_modules/@tsugo/core'))
+
+  return root
 }

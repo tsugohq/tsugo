@@ -97,6 +97,9 @@ type answer struct {
 
 	// response is the answer that the function made itself.
 	response *http.Response
+
+	// socket keeps the connection open.
+	socket *Socket
 }
 
 // Action makes a route from a function. The compiler checks that the function has the correct shape.
@@ -160,6 +163,10 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				return fromResponse(response)
 			}
 
+			if socket, ok := any(out).(*Socket); ok {
+				return fromSocket(socket)
+			}
+
 			body, err := json.Marshal(out, json.Deterministic(true))
 
 			if err != nil {
@@ -190,6 +197,15 @@ func fromResponse(response *http.Response) answer {
 	}
 
 	return answer{response: response}
+}
+
+func fromSocket(socket *Socket) answer {
+	if socket == nil || socket.open == nil {
+		return failure(errors.New("the function gave no *tsugo.Socket, and no error"))
+	}
+
+	// The status is for a request that is not a WebSocket.
+	return answer{status: http.StatusUpgradeRequired, socket: socket}
 }
 
 func fromError(err error) answer {

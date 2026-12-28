@@ -51,9 +51,14 @@ export function openPort({ fetch, socketFor, onError = error => console.error(er
   const run = (connection: Bun.ServerWebSocket<Data>, event: Event) => runEvent(connection, event, onError)
   const ofAction: Limits = { message: maxMessage, waiting: MAX_WAITING }
 
-  // After a correct upgrade, Bun already sent the answer.
-  const upgrade = (server: Bun.Server<Data>, request: Request, data: Data, headers?: Headers) =>
-    server.upgrade(request, { data, headers }) ? undefined : new Response(null, { status: 400 })
+  const upgrade = (server: Bun.Server<Data>, request: Request, data: Data, headers?: Headers) => {
+    // Bun already sent the answer.
+    if (server.upgrade(request, { data, headers })) return undefined
+
+    data.events.refuse?.()
+
+    return new Response(null, { status: 400 })
+  }
 
   return Bun.serve<Data>({
     ...options,
@@ -102,7 +107,7 @@ export function openPort({ fetch, socketFor, onError = error => console.error(er
       open(connection) {
         connection.binaryType = 'uint8array'
 
-        return run(connection, events => events.open(connectionOf(connection)))
+        return run(connection, events => events.open(connectionOf(connection), error => failWith(connection, error, onError)))
       },
 
       message(connection, data) {
@@ -152,10 +157,14 @@ async function runEvent(connection: Bun.ServerWebSocket<Data>, event: Event, onE
   try {
     await event(connection.data.events)
   } catch (error) {
-    onError(error, connection.data.request)
-
-    connection.close(FAILED)
+    failWith(connection, error, onError)
   }
+}
+
+function failWith(connection: Bun.ServerWebSocket<Data>, error: unknown, onError: NonNullable<Parts['onError']>) {
+  onError(error, connection.data.request)
+
+  connection.close(FAILED)
 }
 
 /** A person can send this ID with a problem, and the log has the same one. */

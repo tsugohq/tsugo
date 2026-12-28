@@ -110,6 +110,11 @@ func handler(routes []Route, client *http.Client) http.Handler {
 		var result answer
 		var call call
 
+		// The context of the request does not see when a WebSocket ends.
+		ctx, cancel := context.WithCancel(r.Context())
+
+		defer cancel()
+
 		route, ok := byName[r.Header.Get("X-Tsugo-Action")]
 
 		if !ok {
@@ -117,13 +122,19 @@ func handler(routes []Route, client *http.Client) http.Handler {
 		} else if err := json.UnmarshalRead(r.Body, &call); err != nil {
 			result = failure(err)
 		} else {
-			call.http = HTTP{ctx: r.Context(), app: client, call: r.Header.Get(callHeader)}
-			call.open = openerOf(r.Context(), client, r.Header.Get(callHeader))
-			result = route.run(app.With(r.Context(), senderOf(client, r.Header.Get(callHeader))), call)
+			call.http = HTTP{ctx: ctx, app: client, call: r.Header.Get(callHeader)}
+			call.open = openerOf(ctx, client, r.Header.Get(callHeader))
+			result = route.run(app.With(ctx, senderOf(client, r.Header.Get(callHeader))), call)
 		}
 
 		if result.response != nil {
-			writeResponse(r.Context(), w, result)
+			writeResponse(ctx, w, result)
+
+			return
+		}
+
+		if result.socket != nil && r.Header.Get(upgradeHeader) != "" {
+			writeSocket(cancel, w, result)
 
 			return
 		}

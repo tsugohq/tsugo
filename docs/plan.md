@@ -557,7 +557,22 @@ each with its own connection to the other server.
 
 A program in Python or in another language stays a server of its own, and an action forwards to it. tsugo starts no other language than Go.
 
-**Next: Go**, with the same idea: the action returns a `*tsugo.Socket`. The messages must go from the server to the Go program and back.
+**In Go**, decided by the user on 2026-12-28: the same form as in TypeScript, with a function for each event, and not a loop over the messages.
+
+```go
+return tsugo.NewSocket(func(conn *tsugo.Connection) tsugo.Handlers {
+	return tsugo.Handlers{Message: conn.Send, Close: func() { leave(conn) }}
+}), nil
+```
+
+The browser stays connected to the TypeScript server. When it asks for a WebSocket, the call to the Go program asks for an upgrade too,
+and the Unix connection of this call then carries the frames: one byte for the kind, four for the length, and the data
+(`go/socket.go` and `src/bridge/socket.ts`). Go waits for an "open" frame, because a hook after the action can still refuse it.
+The key of the call lives as long as the connection, so `c.HTTP` and the sealed cookies work. Go always reads, also when the function is slow,
+so it sees when the browser leaves, and ends `c`. The Go module has no new dependency.
+
+Measured on 2026-12-28 on a Mac: a message and its echo need 0.04 ms, and 0.02 ms in TypeScript. 300 connections add 9 MB to the Go program,
+and it gives all its goroutines back when they close.
 
 ### Later
 
