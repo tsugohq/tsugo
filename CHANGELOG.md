@@ -2,6 +2,13 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.18.0 (unreleased)
+
+### Added
+
+- **`npm i -g @tsugo/cli`** gives the command `tsugo` in all folders: `tsugo new my-app`, and then `tsugo dev` in the app. In an app, it runs the `@tsugo/cli` of that app, so an old app keeps its version. Before, it stopped with "This folder has no @tsugo/core".
+- Outside an app, `tsugo` shows its help and `tsugo --version` its version. In an app without `node_modules`, it says that the packages are not installed.
+
 ## 0.17.1 (2026-12-28)
 
 There is no 0.17.0 on npm.
