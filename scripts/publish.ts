@@ -5,8 +5,8 @@ import { join } from 'node:path'
 
 import { $ } from 'bun'
 
-// Each package is after the package that it needs. "tsugo" is the last one: it is not in the @tsugo organization, so npm can refuse only it.
-const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications', '@tsugo/turbo', '@tsugo/anway', 'tsugo']
+// Each package is after the package that it needs.
+const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications', '@tsugo/turbo', '@tsugo/anway']
 
 const [version = ''] = process.argv.slice(2)
 const folder = mkdtempSync(join(tmpdir(), 'tsugo-release-'))
