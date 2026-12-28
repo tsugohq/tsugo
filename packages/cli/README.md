@@ -3,10 +3,11 @@
 The command of [tsugo](https://www.npmjs.com/package/@tsugo/core). It makes a new app:
 
 ```sh
-pnpm dlx @tsugo/cli new my-app
+npm i -g @tsugo/cli
+tsugo new my-app
 ```
 
-`npx`, `yarn dlx` and `bunx` work too. The options are `--server`, `--go`, `--tailwind`, `--docs` and `--skip-install`.
+Without a global command, use `npx @tsugo/cli new my-app`. The options are `--server`, `--go`, `--tailwind`, `--docs` and `--skip-install`.
 
 | Command | What it does |
 |---|---|

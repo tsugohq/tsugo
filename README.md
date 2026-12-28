@@ -33,10 +33,11 @@ This file is `app/actions/echo.ts`, and it opens a WebSocket at `/echo`.
 ## Start
 
 ```sh
-pnpm dlx @tsugo/cli new my-app
+npm i -g @tsugo/cli
+tsugo new my-app
 ```
 
-`npx`, `yarn dlx` and `bunx` work too. You need [Bun](https://bun.sh) 1.4.5 or later.
+Without a global command, use `npx @tsugo/cli new my-app`. You need [Bun](https://bun.sh) 1.4.5 or later.
 
 ## Plugins
 

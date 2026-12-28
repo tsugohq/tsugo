@@ -3,10 +3,11 @@
 A web framework where a file is a route. It makes static sites, and apps with a server.
 
 ```sh
-pnpm dlx @tsugo/cli new my-app
+npm i -g @tsugo/cli
+tsugo new my-app
 ```
 
-`npx`, `yarn dlx` and `bunx` work too. The first page is `app/views/index.tsx`:
+Without a global command, use `npx @tsugo/cli new my-app`. The first page is `app/views/index.tsx`:
 
 ```tsx
 export default function HomePage() {
