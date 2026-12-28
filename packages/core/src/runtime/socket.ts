@@ -1,0 +1,139 @@
+/** What arrives on a WebSocket: text, or bytes. */
+export type Message = string | Uint8Array<ArrayBuffer>
+
+/** One WebSocket of an action. After its end, the two functions do nothing. */
+export type Connection = {
+  send: (data: string | ArrayBuffer | Uint8Array) => void
+
+  /** The usual code is 1000. An app can use the numbers from 4000 to 4999 for its own reasons. */
+  close: (code?: number, reason?: string) => void
+}
+
+export type SocketHandlers = {
+  message?: (data: Message) => unknown
+
+  /** The connection ended, from one side or the other. */
+  close?: () => unknown
+}
+
+type Handlers = SocketHandlers | void
+
+type Open = (connection: Connection) => Handlers | Promise<Handlers>
+
+/** What the port calls. */
+export type Events = {
+  open: (connection: Connection) => Promise<void>
+  message: (data: Message) => unknown
+  close: () => Promise<void>
+}
+
+/** A request that is not a WebSocket gets this status. */
+const NEEDS_UPGRADE = 426
+
+/** The close code of a server that stops. */
+const LEAVES = 1001
+
+/** Milliseconds. A "close" of the app that never ends must not stop the stop. */
+const PATIENCE = 3000
+
+class SocketResponse extends Response {
+  constructor(readonly open: Open) {
+    super('This address needs a WebSocket', { status: NEEDS_UPGRADE, headers: { 'upgrade': 'websocket', 'content-type': 'text/plain; charset=utf-8' } })
+  }
+}
+
+/**
+ * The answer of an action that keeps the connection open. The function runs one time for each connection, after the hooks
+ * and the action, so its variables belong to one browser.
+ *
+ * @example
+ * export default ({ params }: Action) => socket(connection => ({
+ *   message: data => connection.send(data),
+ * }))
+ */
+export function socket(open: Open): Response {
+  return new SocketResponse(open)
+}
+
+export const isUpgrade = ({ method, headers }: Request) => method === 'GET' && headers.get('upgrade')?.toLowerCase() === 'websocket'
+
+const accepted = new WeakMap<Request, Events>()
+
+/** The events of a request that must become a WebSocket now. Undefined for all the others. */
+export const eventsOf = (request: Request): Events | undefined => accepted.get(request)
+
+/** The WebSockets of one app. */
+export function createSockets() {
+  const connections = new Set<Connection>()
+  const working = new Set<Promise<void>>()
+  let isClosed = false
+
+  function eventsFor(open: Open): Events {
+    const { promise: ready, resolve } = Promise.withResolvers<Handlers>()
+    const { promise: ended, resolve: end } = Promise.withResolvers<void>()
+
+    let own: Connection
+    let handlers: Handlers
+
+    return {
+      async open(connection) {
+        own = connection
+
+        // The action was still running when the server began to stop.
+        if (isClosed) {
+          resolve()
+
+          return connection.close(LEAVES)
+        }
+
+        connections.add(connection)
+        working.add(ended)
+
+        try {
+          handlers = await open(connection)
+        } finally {
+          resolve(handlers)
+        }
+      },
+
+      // A message can arrive while "open" waits, for example for the database.
+      message: data => (handlers ? handlers.message?.(data) : ready.then(late => late?.message?.(data))),
+
+      async close() {
+        connections.delete(own)
+
+        try {
+          await (await ready)?.close?.()
+        } finally {
+          end()
+          working.delete(ended)
+        }
+      },
+    }
+  }
+
+  return {
+    /** Remembers what the action returned, if the browser asked for a WebSocket. The hooks can still refuse it. */
+    remember(value: Response, request: Request) {
+      if (value instanceof SocketResponse && isUpgrade(request)) accepted.set(request, eventsFor(value.open))
+    },
+
+    /** "response" is the last answer. Another one, for example of a hook or of an error, refuses the WebSocket. */
+    decide(request: Request, response: Response) {
+      if (response.status !== NEEDS_UPGRADE) accepted.delete(request)
+    },
+
+    /** Closes all of them, and waits for the "close" of the app, because it can use the deps. */
+    async close() {
+      isClosed = true
+
+      for (const connection of connections) connection.close(LEAVES)
+
+      let timer: ReturnType<typeof setTimeout> | undefined
+
+      await Promise.race([Promise.all(working), new Promise(done => (timer = setTimeout(done, PATIENCE)))])
+
+      clearTimeout(timer)
+    },
+  }
+}

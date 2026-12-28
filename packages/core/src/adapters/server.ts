@@ -22,6 +22,7 @@ import { addHeaders, headersFor, SAFE_HEADERS } from '@tsugo/core/runtime/header
 import { createReporter } from '@tsugo/core/runtime/report'
 import { readSecrets } from '@tsugo/core/runtime/seal'
 import { createSessions } from '@tsugo/core/runtime/session'
+import { eventsOf } from '@tsugo/core/runtime/socket'
 import { startTasks } from '@tsugo/core/runtime/tasks'
 import type { Initializer } from '@tsugo/core/runtime/types'
 
@@ -160,9 +161,9 @@ export async function createServer({ modules, manifest, config, assets, go, text
   // Bun stops what is larger than all the limits, before it arrives. The app looks at the limit of each route.
   const maxBody = Math.max(config.maxBody, ...routes.actions.map(({ maxBody = 0 }) => maxBody))
 
-  const onSocketError = (error: unknown) => {
-    log.error(error)
-    report(error)
+  const onSocketError = (error: unknown, request?: Request) => {
+    log.error(error, request)
+    report(error, request)
   }
 
   return { fetch, socketFor, runTasks, onSocketError, log, maxBody, leave: app.close, stop: close }
@@ -186,6 +187,7 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
     maxRequestBodySize: maxBody,
     idleTimeout: IDLE,
     ipHeader: input.config.ipHeader,
+    maxMessage: input.config.maxMessage,
 
     async fetch(request, server) {
       const start = performance.now()
@@ -196,7 +198,8 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 
       if (new URL(request.url).pathname === HEALTH && response.ok) return response
 
-      log.answer(request, response.status, Math.round(performance.now() - start))
+      // The port changes the answer of an action with a WebSocket into this status.
+      log.answer(request, eventsOf(request) ? 101 : response.status, Math.round(performance.now() - start))
 
       return response
     },

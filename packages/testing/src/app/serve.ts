@@ -70,7 +70,7 @@ export async function serve(root: string, env: Record<string, string | undefined
     return app.fetch(request)
   }
 
-  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, ipHeader: config.ipHeader, fetch, socketFor: app.socketFor })
+  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, ipHeader: config.ipHeader, maxMessage: config.maxMessage, fetch, socketFor: app.socketFor })
 
   const close = async () => {
     await app.close()

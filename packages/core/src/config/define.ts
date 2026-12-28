@@ -84,6 +84,9 @@ export type Config = {
   /** The largest body that an action accepts. The default is '10mb'. One route can have its own: post('/videos', 'videos/create', { maxBody: '200mb' }). */
   maxBody?: Size
 
+  /** The largest message that a WebSocket of an action accepts. The default is '1mb'. tsugo dev reads it only when it starts. */
+  maxMessage?: Size
+
   /** The header where the proxy of the internet puts the address of the person, for example 'cf-connecting-ip' of Cloudflare. A proxy in the private network needs no line. */
   ipHeader?: string
 

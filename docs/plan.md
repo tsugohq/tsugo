@@ -533,6 +533,32 @@ not here.
 | M12: proof | A dashboard with two browsers in the tests, the memory, and a guide |
 | M13: WebSocket | Done on 2026-12-25. SSE stays for a proxy that does not permit it, and no app changes |
 
+### A WebSocket in an action
+
+Decided by the user on 2026-12-28: no new folder. A WebSocket starts as a `GET`, so an action returns it, as it returns `redirect()`:
+
+```ts
+// app/actions/agent/ws.ts, at /agent/ws
+export default ({ settings }: Action) => socket(connection => {
+  const other = new WebSocket(settings.ttsUrl)
+
+  other.onmessage = ({ data }) => connection.send(data)
+
+  return { message: data => other.send(data), close: () => other.close() }
+})
+```
+
+`socket()` gives an answer with the status 426. The hooks, the session and the errors work with it as with all the others, and
+`adapters/port.ts` upgrades the connection only if the last answer still has this status. A hook can so refuse it before or after the action.
+The variables of the function are the state of one connection, so an app writes no class.
+
+Measured on 2026-12-28 on a Mac, with a production server that forwards audio from another server: 300 more connections add 12 MB,
+each with its own connection to the other server.
+
+A program in Python or in another language stays a server of its own, and an action forwards to it. tsugo starts no other language than Go.
+
+**Next: Go**, with the same idea: the action returns a `*tsugo.Socket`. The messages must go from the server to the Go program and back.
+
 ### Later
 
 Actions in a Worker for static sites, slices, i18n, HTTP cache.

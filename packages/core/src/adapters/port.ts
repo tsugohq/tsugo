@@ -1,40 +1,59 @@
 import type { Socket, SocketEvents } from '@tsugo/core/plugin'
 import { callerOf, ID_HEADER, readCaller, setCaller } from '@tsugo/core/runtime/caller'
+import { drop } from '@tsugo/core/runtime/drop'
+import { type Connection, type Events, eventsOf, isUpgrade, type Message } from '@tsugo/core/runtime/socket'
 
-type Data = { events: SocketEvents; socket?: Socket }
+/** An open WebSocket: of an action with its request, or of a plugin. */
+type Data = { events: Events; limits: Limits; request?: Request }
+
+/** Bytes: of one message that arrives, and of all that waits for a slow browser. A larger number closes the connection. */
+type Limits = { message: number; waiting: number }
 
 type Parts = {
   fetch: (request: Request, server: Bun.Server<Data>) => Response | Promise<Response>
 
-  /** Who gets the WebSocket of this request. A Response refuses it, and undefined says that the address has none. */
+  /** The plugin that gets the WebSocket of this request. A Response refuses it, and undefined says that no plugin has the address. */
   socketFor: (request: Request) => SocketEvents | Response | undefined | Promise<SocketEvents | Response | undefined>
 
-  /** Gets the errors of a WebSocket. Without it, they go to the terminal. */
-  onError?: (error: unknown) => void
+  /** Gets the errors of a WebSocket. Without it, they go to the terminal. Only the one of an action has a request. */
+  onError?: (error: unknown, request?: Request) => void
 
   /** See "ipHeader" in the config. */
   ipHeader?: string
+
+  /** See "maxMessage" in the config. */
+  maxMessage?: number
 }
 
-type Event = (events: SocketEvents, socket: Socket) => void | Promise<void>
+type Event = (events: Events) => unknown
 
 type Options = { port: number; hostname: string; idleTimeout: number; maxRequestBodySize?: number }
 
-/** Bytes. What a browser sends to a plugin is short. */
-const MAX_MESSAGE = 64 * 1024
+/** What a browser sends to a plugin is short. */
+const OF_PLUGIN: Limits = { message: 64 * 1024, waiting: 1024 * 1024 }
 
-/** Bytes that wait for one slow browser. After that, the connection closes. */
-const MAX_WAITING = 1024 * 1024
+/** The default of tsugo.config.ts, 1mb. */
+const MAX_MESSAGE = 1024 * 1024
+
+/** An action can send audio or a file faster than the network. */
+const MAX_WAITING = 16 * 1024 * 1024
 
 /** The close codes of WebSocket. */
 const NOT_TEXT = 1003
+const TOO_LARGE = 1009
 const FAILED = 1011
 
-const isSocket = ({ method, headers }: Request) => method === 'GET' && headers.get('upgrade')?.toLowerCase() === 'websocket'
+/** The server writes these itself. */
+const OF_UPGRADE = ['upgrade', 'connection', 'content-type', 'content-length']
 
 /** Opens a port for the app. A request that asks for a WebSocket keeps its connection, and all the others are HTTP. */
-export function openPort({ fetch, socketFor, onError = console.error, ipHeader, ...options }: Parts & Options) {
+export function openPort({ fetch, socketFor, onError = error => console.error(error), ipHeader, maxMessage = MAX_MESSAGE, ...options }: Parts & Options) {
   const run = (connection: Bun.ServerWebSocket<Data>, event: Event) => runEvent(connection, event, onError)
+  const ofAction: Limits = { message: maxMessage, waiting: MAX_WAITING }
+
+  // After a correct upgrade, Bun already sent the answer.
+  const upgrade = (server: Bun.Server<Data>, request: Request, data: Data, headers?: Headers) =>
+    server.upgrade(request, { data, headers }) ? undefined : new Response(null, { status: 400 })
 
   return Bun.serve<Data>({
     ...options,
@@ -54,42 +73,86 @@ export function openPort({ fetch, socketFor, onError = console.error, ipHeader, 
 
       setCaller(request, readCaller(request, server.requestIP(request)?.address, ipHeader))
 
-      const events = isSocket(request) ? await socketFor(request) : undefined
+      const ofPlugin = isUpgrade(request) ? await socketFor(request) : undefined
 
-      if (!events) return withId(await fetch(request, server), callerOf(request).id)
+      if (ofPlugin instanceof Response) return ofPlugin
 
-      if (events instanceof Response) return events
+      if (ofPlugin) return upgrade(server, request, { events: textOnly(ofPlugin), limits: OF_PLUGIN })
 
-      // After a correct upgrade, Bun already sent the answer.
-      return server.upgrade(request, { data: { events } }) ? undefined : new Response(null, { status: 400 })
+      const response = withId(await fetch(request, server), callerOf(request).id)
+      const events = eventsOf(request)
+
+      if (!events) return response
+
+      const headers = new Headers(response.headers)
+
+      for (const name of OF_UPGRADE) headers.delete(name)
+
+      drop(response)
+
+      return upgrade(server, request, { events, limits: ofAction, request }, headers)
     },
 
     websocket: {
-      maxPayloadLength: MAX_MESSAGE,
+      // Bun has one limit for all the connections, and each one has its own below.
+      maxPayloadLength: Math.max(maxMessage, OF_PLUGIN.message),
       backpressureLimit: MAX_WAITING,
       closeOnBackpressureLimit: true,
 
-      open: connection => {
-        connection.data.socket = { send: text => void connection.send(text), close: () => connection.close() }
+      open(connection) {
+        connection.binaryType = 'uint8array'
 
-        return run(connection, ({ open }, socket) => open(socket))
+        return run(connection, events => events.open(connectionOf(connection)))
       },
 
-      message: (connection, text) => (typeof text === 'string' ? run(connection, ({ message }, socket) => message(socket, text)) : connection.close(NOT_TEXT)),
+      message(connection, data) {
+        if (Buffer.byteLength(data) > connection.data.limits.message) return connection.close(TOO_LARGE)
 
-      close: connection => run(connection, ({ close }, socket) => close(socket)),
+        return run(connection, events => events.message(data as Message))
+      },
+
+      close: connection => run(connection, events => events.close()),
     },
   })
 }
 
-/** An error closes one connection, and not the server. */
-async function runEvent(connection: Bun.ServerWebSocket<Data>, event: Event, onError: (error: unknown) => void) {
-  const { events, socket } = connection.data
+function connectionOf(connection: Bun.ServerWebSocket<Data>): Connection {
+  return {
+    send(data) {
+      connection.send(data)
 
+      // This browser does not read, and what waits for it is in the memory.
+      if (connection.getBufferedAmount() > connection.data.limits.waiting) connection.terminate()
+    },
+
+    close: (code, reason) => connection.close(code, reason),
+  }
+}
+
+/** The events of a plugin get the socket each time, and never bytes. */
+function textOnly({ open, message, close }: SocketEvents): Events {
+  let socket: Socket
+  let own: Connection
+
+  return {
+    async open(connection) {
+      own = connection
+      socket = { send: text => connection.send(text), close: () => connection.close() }
+
+      await open(socket)
+    },
+
+    message: data => (typeof data === 'string' ? message(socket, data) : own.close(NOT_TEXT)),
+    close: async () => close(socket),
+  }
+}
+
+/** An error closes one connection, and not the server. */
+async function runEvent(connection: Bun.ServerWebSocket<Data>, event: Event, onError: NonNullable<Parts['onError']>) {
   try {
-    await event(events, socket!)
+    await event(connection.data.events)
   } catch (error) {
-    onError(error)
+    onError(error, connection.data.request)
 
     connection.close(FAILED)
   }

@@ -26,6 +26,7 @@ import { render } from '@tsugo/core/runtime/render'
 import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
+import { createSockets, isUpgrade } from '@tsugo/core/runtime/socket'
 import type { ActionRoute, Initializer, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
 import { ERRORS, forVisit, GO, visitOf } from '@tsugo/core/runtime/visit'
 
@@ -62,7 +63,7 @@ export type App = {
   /** The plugin that gets the WebSocket of this request, or the refusal. Undefined if the address has none. */
   socketFor: (request: Request) => SocketEvents | Response | undefined
 
-  /** Stops the initializers, and then the connections of the plugins. The other requests can finish. */
+  /** Stops the initializers, and then the WebSockets and the connections of the plugins. The other requests can finish. */
   close: () => Promise<void>
 
   /** The plugins and the initializers started. Without this, the app must not answer. */
@@ -89,6 +90,8 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   const base = url && new URL(url)
   const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
+
+  const sockets = createSockets()
 
   /** The subdomain of a request, or an empty text for the main site. */
   const hostArea = (request: Request) => {
@@ -199,8 +202,11 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   }
 
   const act = async (route: ActionRoute, raw: Request, params: Record<string, string>) => {
-    if (!route.isOpen && !isFromHere(raw, urlOf(raw))) {
-      if (route.isDefault) onHint?.(`Another site has a link to ${route.path}, and tsugo refused it, because no line in config/routes.ts names the action. To open it, write:\n\n${fileFor('GET', route.path, route.name)}\n`)
+    // A browser lets each site open a WebSocket with the cookies of the person, so this check is also for an open route.
+    const isAccepted = isUpgrade(raw) ? isSocketFromHere(raw, urlOf(raw)) : route.isOpen || isFromHere(raw, urlOf(raw))
+
+    if (!isAccepted) {
+      if (route.isDefault && !isUpgrade(raw)) onHint?.(`Another site has a link to ${route.path}, and tsugo refused it, because no line in config/routes.ts names the action. To open it, write:\n\n${fileFor('GET', route.path, route.name)}\n`)
 
       return Response.json({ ok: false, errors: { input: ['The request came from another site'] } }, { status: 403 })
     }
@@ -213,7 +219,13 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
-      const response = await runHooks(route.hooks, ctx, () => runAction(route, ctx, { assets, jsxType, onHint }))
+      const response = await runHooks(route.hooks, ctx, async () => {
+        const result = await runAction(route, ctx, { assets, jsxType, onHint })
+
+        sockets.remember(result, raw)
+
+        return result
+      })
 
       return backToForm(request, response, ctx.session, jsxType)
     })
@@ -386,6 +398,8 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     await running.stop()
 
     for (const { server } of plugins) server.stop?.()
+
+    await sockets.close()
   }
 
   return {
@@ -394,6 +408,8 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       setCaller(request, callerOf(request))
 
       const response = await apps[hostArea(request)]!.fetch(request)
+
+      sockets.decide(request, response)
 
       // Only forVisit() writes this address. An action can give the answer of another server.
       if (response.headers.has(GO)) response.headers.delete(GO)

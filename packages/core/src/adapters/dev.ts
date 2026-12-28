@@ -159,7 +159,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     if ('stop' in state) await state.stop()
   }
 
-  return { fetch, socketFor, close }
+  return { fetch, socketFor, maxMessage: 'project' in first ? first.project.config.maxMessage : undefined, close }
 }
 
 /** The normal worker would stay in the browser, and then answer for another app on the same port. */

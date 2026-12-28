@@ -2,6 +2,22 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.16.0 (unreleased)
+
+### Added
+
+- **An action can open a WebSocket:** `return socket(connection => ({ message, close }))`. The function runs one time for each connection, so its variables belong to one browser. The hooks, `params`, `session`, the deps and `config/routes.ts` are the same as for each action, and a `Response` such as a 401 refuses the connection. It accepts and sends text and bytes. In Go it does not exist yet.
+- **`maxMessage`** in `tsugo.config.ts` is the largest message that such a WebSocket accepts. The default is `1mb`.
+
+What to know:
+
+- The hooks run when the connection opens, and not for each message. A cookie or the session can change only before that.
+- Another site cannot open it, also if the route has a `get` line.
+- A request that is not a WebSocket gets the status 426.
+- An error in a function closes only its connection, with the code 1011. The log and `config/errors.ts` get it with the request.
+- When the server stops, or `tsugo dev` has a new version of the app, the connections close with the code 1001. The page must connect again.
+- More than 16 MB that wait for a slow browser close its connection.
+
 ## 0.15.1 (2026-12-28)
 
 There is no 0.15.0 on npm. This version prepares an app for production. It has the corrections of two security reviews.

@@ -34,6 +34,8 @@ const headers = z.record(
   z.record(z.string().regex(HEADER, 'is not the name of a header').refine(name => name.toLowerCase() !== 'set-cookie', 'would give the same cookie to all the people. Use "cookies" in an action'), z.string().regex(/^[\x20-\x7e]+$/, 'must be a text of one line, without accents')),
 )
 
+const size = z.string().refine(size => bytesOf(size) !== undefined, 'is not a size. Write it as in these examples: 500kb, 10mb, 1gb')
+
 const schema = z.strictObject({
   name: z.string().min(1),
   url: z.union([z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'), z.strictObject({ env: z.string().min(1) })]),
@@ -44,7 +46,8 @@ const schema = z.strictObject({
   seo: z.boolean().default(true),
   csp: z.union([z.boolean(), csp]).default(false),
   headers: headers.default({}),
-  maxBody: z.string().refine(size => bytesOf(size) !== undefined, 'is not a size. Write it as in these examples: 500kb, 10mb, 1gb').default('10mb').transform(size => bytesOf(size)!),
+  maxBody: size.default('10mb').transform(size => bytesOf(size)!),
+  maxMessage: size.default('1mb').transform(size => bytesOf(size)!),
   ipHeader: z.string().regex(HEADER, 'is not the name of a header').transform(name => name.toLowerCase()).optional(),
   logs: z.enum(['text', 'json']).default('text'),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
