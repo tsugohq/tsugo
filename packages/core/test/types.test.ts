@@ -93,7 +93,7 @@ test('a correct app passes, and the types of its parts are there', async () => {
   const types = await read(root, '.tsugo/types.d.ts')
 
   for (const name of ['store:', '"key": string', '"/account":', '"POST /account/save":', '"items/remove": true', '"DELETE /items/:id":']) expect(types).toContain(name)
-}, 20000)
+})
 
 const page = (load: string) => `import type { Load } from '@tsugo/core'\n${load}\nexport default () => null`
 
@@ -132,7 +132,7 @@ const refused: Array<[string, Files, string]> = [
 
 test.concurrent.each(refused)('the types stop: %s', async (_, files, message) => {
   await expect(check(files)).rejects.toThrow(message)
-}, 30000)
+})
 
 test('the executable answers, hides its folder, and stops when it is asked', async () => {
   const root = await makeApp({ ...base, 'public/a.txt': 'public', 'app/views/index.tsx': 'import Save from "@/save.client"\nexport default () => <Save />' })
@@ -161,4 +161,4 @@ test('the executable answers, hides its folder, and stops when it is asked', asy
   server.kill('SIGTERM')
 
   expect(await server.exited).toBe(0)
-}, 60000)
+})

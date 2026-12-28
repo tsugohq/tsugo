@@ -486,7 +486,7 @@ func Where(c *tsugo.Ctx[WhereContext], _ tsugo.None) (WhereOutput, error) {
   const { ask } = await serve(root)
 
   expect(await (await ask('/where?a=1')).json()).toEqual({ url: 'https://example.com', fullUrl: 'https://example.com/where?a=1' })
-}, 60000)
+})
 
 /** One file of the package "account". */
 const goFile = (imports: string[], code: string) => `package account\n\nimport (\n${[...imports, 'go.tsugo.dev/sdk'].map(name => `\t"${name}"\n`).join('')})\n${code}`

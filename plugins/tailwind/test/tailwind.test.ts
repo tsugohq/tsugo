@@ -38,7 +38,7 @@ test('the classes of the pages, the islands and the content are in the CSS', asy
   })
 
   for (const value of ['13px', '17px', '19px', '#123456']) expect(css).toContain(value)
-}, 30000)
+})
 
 test('an old build, and the folders that the CSS refuses, are not source', async () => {
   const { css } = await built({
@@ -51,14 +51,14 @@ test('an old build, and the folders that the CSS refuses, are not source', async
   expect(css).toContain('13px')
 
   for (const value of ['91px', '92px', '93px']) expect(css).not.toContain(value)
-}, 30000)
+})
 
 test('without automatic source, the CSS says what it needs', async () => {
   const { css } = await built({ 'app/site.css': '@import "tailwindcss" source(none);\n@source inline("mt-[21px]");' })
 
   expect(css).toContain('21px')
   expect(css).not.toContain('13px')
-}, 30000)
+})
 
 test('CSS Modules, normal CSS and images continue to work', async () => {
   const { html, css } = await built({
@@ -77,7 +77,7 @@ test('CSS Modules, normal CSS and images continue to work', async () => {
   expect(css).toContain('23px')
   expect(css).toContain('.plain')
   expect(css).toMatch(/url\("?(data:image\/svg|\/_tsugo\/dot-)/)
-}, 30000)
+})
 
 test('the documentation keeps its look, and the page can use classes', async () => {
   const { css } = await built({
@@ -92,8 +92,8 @@ test('the documentation keeps its look, and the page can use classes', async () 
   // The later layer wins: the reset of Tailwind must not remove the look of the documentation.
   expect(css.indexOf('@layer base')).toBeGreaterThan(-1)
   expect(css.indexOf('@layer tsugo-docs')).toBeGreaterThan(css.indexOf('@layer base'))
-}, 30000)
+})
 
 test('an error has the name of the file', async () => {
   expect(built({ 'app/site.css': '@import "tailwindcss";\n.a { @apply nothing-here; }' })).rejects.toThrow('app/site.css: Cannot apply unknown utility class `nothing-here`')
-}, 30000)
+})

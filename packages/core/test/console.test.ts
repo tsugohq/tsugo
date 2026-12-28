@@ -21,4 +21,4 @@ test('the console has the deps, reads the app again, and stops the deps', async 
   expect(code).toBe(0)
 
   for (const text of ['You have: settings, store', '42', '43', '44', 'stopped']) expect(out).toContain(text)
-}, 15000)
+})

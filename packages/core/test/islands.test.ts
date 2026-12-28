@@ -98,7 +98,7 @@ test.if(process.platform === 'darwin')('islands start in a real browser, with no
   await server.stop(true)
 
   expect(state).toEqual({ text: ['1', '6'], ids: 2, color: 'rgb(255, 0, 0)', errors: [] })
-}, 20000)
+})
 
 test('the value of an environment variable does not go to the browser', async () => {
   process.env.TSUGO_TEST_SECRET = 'very-secret'

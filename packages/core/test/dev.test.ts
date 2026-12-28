@@ -196,7 +196,7 @@ test('each module of an island has its own file, and only the changed ones get a
 
   expect(changed).toHaveLength(2)
   expect(changed.some(text => text.includes('new '))).toBe(true)
-}, 20000)
+})
 
 test('only localhost can use the server', async () => {
   const { dev } = await start({ 'app/views/index.tsx': page('one') })

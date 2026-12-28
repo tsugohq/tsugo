@@ -262,7 +262,7 @@ test('dev has the subdomains at admin.localhost, and a sitemap has only the main
   await build(root)
 
   expect(await read(root, 'out/public/sitemap.xml')).not.toContain('admin')
-}, 60000)
+})
 
 test.each([
   ["patch('/a/:id', 'a', { constraints: { idd: 'uuid' } })", 'has "idd", but /a/:id has no :idd'],

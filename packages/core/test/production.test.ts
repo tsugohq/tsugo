@@ -160,7 +160,7 @@ test('one build works at more than one address', async () => {
   expect(JSON.stringify([one, two])).not.toContain(AT_START)
   expect(none).toEqual([expect.stringContaining('APP_URL (url) has no value'), 1])
   expect(wrong).toEqual([expect.stringContaining('APP_URL (url) has the value "one.example.com"'), 1])
-}, 60_000)
+})
 
 test('a file of public/ stays, and a static site reads the address in the build', async () => {
   const own = await makeApp({ 'tsconfig.json': TSCONFIG, 'tsugo.config.ts': configOf("url: env('APP_URL')"), 'app/views/index.tsx': page('Home'), 'public/robots.txt': 'mine' })
@@ -182,7 +182,7 @@ test('a file of public/ stays, and a static site reads the address in the build'
   await expect(build(site)).rejects.toThrow('is not an address with no path')
 
   delete process.env.SITE_ADDRESS
-}, 60_000)
+})
 
 const SIZES: Files = {
   'tsugo.config.ts': configOf("url: 'https://example.com', maxBody: '100kb'"),

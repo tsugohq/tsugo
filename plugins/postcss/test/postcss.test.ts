@@ -49,7 +49,7 @@ test('the plugins change the CSS of the app, and not of a package', async () => 
 
   expect(css).toMatch(/\.a \{\s*width: 10px;\s*height: 10px;/)
   expect(css).toContain('size: 5px')
-}, 20000)
+})
 
 test('shows the warnings and the errors with the file', async () => {
   const warn = spyOn(console, 'warn').mockImplementation(() => {})
@@ -61,7 +61,7 @@ test('shows the warnings and the errors with the file', async () => {
   warn.mockRestore()
 
   expect(built('.a {')).rejects.toThrow('site.css:1:1: Unclosed block')
-}, 20000)
+})
 
 test('an empty list is a mistake', () => {
   expect(() => postcss([])).toThrow('needs a list of plugins')

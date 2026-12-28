@@ -205,6 +205,6 @@ func Tell(c *tsugo.Ctx[TellContext], _ tsugo.None) (tsugo.None, error) {
   await next.ended
 
   expect(next.names).toEqual(['open'])
-}, 60_000)
+})
 
 const enterCookie = async (answer: Fetch, team: string) => (await answer(ask('/enter', { method: 'POST', body: new URLSearchParams({ team }) }))).headers.get('set-cookie')!.split(';')[0]!

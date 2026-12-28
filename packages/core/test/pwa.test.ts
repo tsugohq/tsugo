@@ -125,7 +125,7 @@ test('an app with an icon is a PWA', async () => {
 
   expect(await read(root, 'out/_offline.html')).toContain('You are offline')
   expect(await read(root, 'out/sitemap.xml')).not.toContain('offline')
-}, 30000)
+})
 
 test('the config and the other images change the PWA', async () => {
   const values = '{ shortName: "T", description: "A test", color: { light: "#fff", dark: "#000" }, background: "#123456", start: "/app", display: "minimal-ui", statusBar: "black-translucent" }'
@@ -154,7 +154,7 @@ test('the config and the other images change the PWA', async () => {
   log.mockRestore()
 
   expect(lines.join('\n')).toContain('app/views/_offline.tsx')
-}, 30000)
+})
 
 test('one color goes to the manifest and to the page, and public/ can replace the worker', async () => {
   const root = await pwaApp({ 'tsugo.config.ts': withPwa('{ color: "#abc" }'), 'public/sw.js': '// my worker' })
@@ -164,7 +164,7 @@ test('one color goes to the manifest and to the page, and public/ can replace th
   expect(await read(root, 'out/index.html')).toContain('<meta name="theme-color" content="#abc"/>')
   expect(await read(root, 'out/manifest.webmanifest')).toContain('"theme_color": "#abc"')
   expect(await read(root, 'out/sw.js')).toBe('// my worker')
-}, 30000)
+})
 
 test('an app without an icon is not a PWA', async () => {
   const root = await makeApp(home)
@@ -174,7 +174,7 @@ test('an app without an icon is not a PWA', async () => {
   expect(await read(root, 'out/index.html')).not.toContain('manifest')
 
   for (const name of ['manifest.webmanifest', 'sw.js', '_offline.html']) expect(await exists(root, `out/${name}`)).toBe(false)
-}, 30000)
+})
 
 test('with "pwa: false", the worker of an old version removes itself', async () => {
   const root = await pwaApp({ 'tsugo.config.ts': withPwa('false') })
@@ -191,7 +191,7 @@ test('with "pwa: false", the worker of an old version removes itself', async () 
 
   expect([...saved.keys()]).toEqual(['other'])
   expect(state.removed).toBe(true)
-}, 30000)
+})
 
 test('the server answers the offline page without the hooks and without the user', async () => {
   const root = await pwaApp({
@@ -211,7 +211,7 @@ test('the server answers the offline page without the hooks and without the user
   expect((await server.fetch(new Request('https://example.com/'))).status).toBe(401)
 
   await server.stop()
-}, 30000)
+})
 
 test('development shows the PWA, but removes the worker', async () => {
   const root = await pwaApp()
@@ -228,7 +228,7 @@ test('development shows the PWA, but removes the worker', async () => {
   expect(await (await get('/_offline')).text()).toContain('You are offline')
 
   await dev.close()
-}, 30000)
+})
 
 describe('the worker', () => {
   const start = async () => {
@@ -250,7 +250,7 @@ describe('the worker', () => {
 
     expect(asked).toEqual([{ path: '/_offline', credentials: 'omit' }, { path: css, credentials: undefined }])
     expect([...saved.keys()]).toEqual(['other', expect.stringMatching(/^tsugo-\w+$/)])
-  }, 30000)
+  })
 
   test('never saves a page, and shows the offline page without a network', async () => {
     const { saved, network, ask } = await start()
@@ -261,7 +261,7 @@ describe('the worker', () => {
 
     expect(await (await ask('/account', { mode: 'navigate' }))!.text()).toBe('text of /_offline')
     expect([...saved.values()].flatMap(cache => [...cache.keys()])).not.toContain('/account')
-  }, 30000)
+  })
 
   test('saves the files with a hash, and leaves all other requests to the browser', async () => {
     const { network, ask, css } = await start()
@@ -280,7 +280,7 @@ describe('the worker', () => {
     expect(await ask('/_tsugo/events')).toBeUndefined()
     expect(await ask('/notes', { method: 'POST', mode: 'navigate' })).toBeUndefined()
     expect(await ask('https://other.com/_tsugo/a.js', file)).toBeUndefined()
-  }, 30000)
+  })
 
   test('does not start with an offline page that is not correct', async () => {
     const root = await pwaApp()
@@ -290,7 +290,7 @@ describe('the worker', () => {
     const { send } = await startWorker(await read(root, 'out/sw.js'), () => new Response(null, { status: 500 }))
 
     expect(send('install')).rejects.toThrow('The offline page is not available')
-  }, 30000)
+  })
 })
 
 const refused: Array<[string, Files, () => Promise<Record<string, Uint8Array>>, string]> = [
@@ -306,4 +306,4 @@ const refused: Array<[string, Files, () => Promise<Record<string, Uint8Array>>, 
 
 test.each(refused)('the build stops: %s', async (_, files, images, message) => {
   await expect(build(await pwaApp(files, await images()))).rejects.toThrow(message)
-}, 30000)
+})

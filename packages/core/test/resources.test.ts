@@ -270,4 +270,4 @@ func helper(text string) string { return text }
   expect(await read(root, '.tsugo/types.d.ts')).toContain('"v1/clients/cancelAll": true')
 
   await stop()
-}, 60_000)
+})

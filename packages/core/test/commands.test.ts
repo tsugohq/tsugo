@@ -164,7 +164,7 @@ test('build shows the pages, the redirects and the routes of a server', async ()
   await runBuild(await makeApp({ ...home, 'tsugo.config.ts': SERVER, 'tsconfig.json': TSCONFIG, 'public/a.txt': 'a' }))
 
   expect(lines).toEqual([expect.stringMatching(/^✓ 1 routes in out\/server/)])
-}, 30000)
+})
 
 local('a command in another mode runs in a new process', async () => {
   const root = await makeApp(home)
@@ -176,7 +176,7 @@ local('a command in another mode runs in a new process', async () => {
 
   expect(process.exitCode).toBe(0)
   expect(await Bun.file(join(root, 'out/index.html')).text()).toContain('home')
-}, 20000)
+})
 
 local('start serves a static build, and runs an executable', async () => {
   process.env.NODE_ENV = 'production'

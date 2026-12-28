@@ -151,7 +151,7 @@ test.if(process.platform === 'darwin')('difficult cases in a real browser', asyn
   expect(await view.evaluate('errors')).toEqual([])
 
   await server.stop(true)
-}, 40000)
+})
 
 test('the useful errors of a live page in a static site', async () => {
   const live = (body: string) => ({ 'app/views/a/[id].web.tsx': body, 'app/views/index.tsx': page('a') })

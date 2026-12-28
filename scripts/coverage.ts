@@ -1,6 +1,6 @@
 /** Runs the tests of all the packages, and stops if one covers less than 90% of its source. */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 
 import { Glob } from 'bun'
@@ -10,6 +10,9 @@ const MINIMUM = 90
 // Milliseconds for a test or a hook. The 5 seconds of Bun are too few for a build on a slow computer.
 const LIMIT = 60_000
 
+// A suite makes builds, and Go compiles with all the cores. More suites at a time only take the time from each other.
+const AT_ONCE = Math.max(2, Math.floor(availableParallelism() / 4))
+
 // In "bun test", the name "vitest" is another one for "bun:test". A real Vitest runs this file, in packages/testing/test/vitest.test.ts.
 const ONLY_IN_VITEST = 'src/vitest.ts'
 
@@ -17,10 +20,18 @@ const root = join(import.meta.dir, '..')
 
 type Count = { file: string; lines: number; linesHit: number; functions: number; functionsHit: number }
 
+// The core takes the longest, and it is in the first group.
 const packages = [...new Glob('{packages,plugins}/*/test').scanSync({ cwd: root, onlyFiles: false })].map(path => join(root, path, '..')).sort()
-const results = await Promise.all([...packages.map(measure), measureGo(join(root, 'packages/core/go'))])
+const waiting = [...packages.map(folder => () => measure(folder)), () => measureGo(join(root, 'packages/core/go'))]
+const results: boolean[] = []
+
+await Promise.all(Array.from({ length: AT_ONCE }, runNext))
 
 process.exit(results.every(Boolean) ? 0 : 1)
+
+async function runNext(): Promise<void> {
+  for (let next = waiting.shift(); next; next = waiting.shift()) results.push(await next())
+}
 
 async function measure(folder: string): Promise<boolean> {
   const report = mkdtempSync(join(tmpdir(), 'tsugo-coverage-'))

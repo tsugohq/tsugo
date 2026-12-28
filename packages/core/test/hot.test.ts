@@ -154,4 +154,4 @@ test.if(process.platform === 'darwin')('a change keeps the state of the page, in
 
   await dev.close()
   await server.stop(true)
-}, 30000)
+})

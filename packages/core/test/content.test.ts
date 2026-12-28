@@ -69,7 +69,7 @@ test('200 pages of documentation', async () => {
   expect(html).toContain('aria-current="page">Page 13</a>')
   expect(html).toContain('<span>Part 3</span>')
   expect(await read(root, 'out/docs/search.json')).toContain('"/docs/part-3/page-13#one"')
-}, 30000)
+})
 
 test.if(process.platform === 'darwin')('search, tabs and copy work in a real browser', async () => {
   const { root } = await built({
@@ -110,7 +110,7 @@ test.if(process.platform === 'darwin')('search, tabs and copy work in a real bro
   await server.stop(true)
 
   expect(state).toEqual({ tabs: ['none', 'block'], links: ['/docs/other#instalação'], copy: 1 })
-}, 20000)
+})
 
 const refused: Array<[string, Files, string]> = [
   ['content without a title', { 'content/a.md': 'text' }, 'content/a.md needs a title'],

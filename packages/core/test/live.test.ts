@@ -175,7 +175,7 @@ test.if(process.platform === 'darwin')('children and live pages work in a real b
   await useLive(view, `${server.url.href}client`, 'client')
 
   await server.stop(true)
-}, 30000)
+})
 
 test.if(process.platform === 'darwin')('a change of the children keeps the state in dev', async () => {
   const root = await makeApp(FILES)
@@ -206,4 +206,4 @@ test.if(process.platform === 'darwin')('a change of the children keeps the state
 
   await dev.close()
   await server.stop(true)
-}, 40000)
+})
