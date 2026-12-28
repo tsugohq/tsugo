@@ -1,6 +1,12 @@
 # Changelog
 
-All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
+All the packages and the Go module have the same version. Before 1.0, a minor version can break an app.
+
+## 0.17.0 (unreleased)
+
+### Added
+
+- **`npx tsugo new my-app`:** the package `tsugo` is the short name of `@tsugo/cli`. In an app nothing changes: it has `@tsugo/cli`, and `npx tsugo dev` already works there.
 
 ## 0.16.0 (2026-12-28)
 

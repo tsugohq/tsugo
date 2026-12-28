@@ -5,8 +5,8 @@ import { join } from 'node:path'
 
 import { $ } from 'bun'
 
-// Each package is after the package that it needs.
-const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications', '@tsugo/turbo', '@tsugo/anway']
+// Each package is after the package that it needs. "tsugo" is the last one: it is not in the @tsugo organization, so npm can refuse only it.
+const NAMES = ['@tsugo/core', '@tsugo/cli', '@tsugo/docs', '@tsugo/tailwind', '@tsugo/postcss', '@tsugo/testing', '@tsugo/push-notifications', '@tsugo/turbo', '@tsugo/anway', 'tsugo']
 
 const [version = ''] = process.argv.slice(2)
 const folder = mkdtempSync(join(tmpdir(), 'tsugo-release-'))
@@ -33,7 +33,7 @@ try {
 async function publish(name: string) {
   if (!(await $`npm view ${name}@${version} version`.nothrow().quiet()).exitCode) return console.log(`${name}@${version} is already on npm`)
 
-  const file = join(folder, `${name.slice(1).replace('/', '-')}-${version}.tgz`)
+  const file = join(folder, `${name.replace('@', '').replace('/', '-')}-${version}.tgz`)
   const tag = version.includes('-') ? 'next' : 'latest'
 
   // npm can prove where a package comes from only in GitHub Actions.

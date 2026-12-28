@@ -21,6 +21,7 @@
     "tsugo": "./bin/tsugo.mjs"
   },
   "exports": {
+    "./bin": "./bin/tsugo.mjs",
     "./*": "./src/*.ts"
   },
   "preferUnplugged": true,
