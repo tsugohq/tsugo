@@ -1,0 +1,22 @@
+:root {
+  --tsugo-green-page: #0f4a3a;
+  --tsugo-green-text: #fbf3e2;
+  --tsugo-green-button: #ffc98f;
+  --tsugo-green-code: #08291f;
+  --tsugo-green-section: #dcefe0;
+  --tsugo-green-section-2: #f6c491;
+
+  --tsugo-yellow-page: #ffce3d;
+  --tsugo-yellow-text: #1d1822;
+  --tsugo-yellow-button: #1d1822;
+  --tsugo-yellow-code: #1d1822;
+  --tsugo-yellow-section: #fff3cf;
+  --tsugo-yellow-section-2: #ffb79f;
+
+  --tsugo-black-page: #000;
+  --tsugo-black-text: #fff4ea;
+  --tsugo-black-button: #ff8fb0;
+  --tsugo-black-code: #121014;
+  --tsugo-black-section: #211d27;
+  --tsugo-black-section-2: #211d27;
+}

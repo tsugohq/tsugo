@@ -116,6 +116,10 @@ The two ways push the tag `vX.Y.Z` for npm and the tag `packages/core/go/vX.Y.Z`
 To publish a tag from your computer: `npm login`, and then `pnpm publish:npm 0.3.0`. It skips a package that is on npm
 already.
 
+## Brand
+
+The logo, the dog, the colors and the guide in PDF are in [`brand/`](brand).
+
 ## License
 
 MIT
