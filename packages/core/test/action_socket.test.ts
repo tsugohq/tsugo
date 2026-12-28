@@ -225,6 +225,51 @@ test('the answer of the upgrade has the headers and the session, and all the oth
   expect(output.error).not.toHaveBeenCalled()
 })
 
+const ACCOUNTS: Files = {
+  'config/routes.ts': routesFile("get('/open', 'open')", "post('/in/:id', 'in')"),
+  'app/actions/in.ts': "import type { Action } from '@tsugo/core'\n\nexport default ({ session, params }: Action) => { session.set('room', params.id!); return { ok: true } }",
+
+  // Who the person is, for all of /calls.
+  'app/hooks/calls.ts': `
+    import type { Context } from '@tsugo/core'
+    async function signedIn({ session }: Context) { await Bun.sleep(1); const id = session.get('room'); return id ? { owner: { id } } : new Response(null, { status: 401 }) }
+    export const before = [{ action: signedIn }]`,
+
+  // What the person can open.
+  'app/actions/calls/[id].ts': `
+    import { type Action, type Context, socket } from '@tsugo/core'
+    type Owner = { owner: { id: string } }
+    const isOwner = ({ owner, params }: Context & Owner) => (params.id === 'of-' + owner.id ? undefined : new Response(null, { status: 403 }))
+    export const before = [{ action: isOwner }]
+    export default ({ owner }: Action & Owner) => { ((globalThis as unknown as { calls: string[] }).calls ??= []).push('opened ' + owner.id); return socket(connection => connection.send('hi ' + owner.id)) }`,
+}
+
+test('the hooks know the person from the session, and refuse a connection before the action', async () => {
+  using output = quiet()
+
+  life.calls = []
+
+  const { root, at, close } = await open(ACCOUNTS)
+
+  await checkTypes(root)
+
+  // The site is https, so a browser on http would not send this cookie. The test sends it itself.
+  const cookie = (await fetch(at('/in/ana'), { method: 'POST' })).headers.get('set-cookie')!.split(';')[0]!
+  const statusOf = async (path: string, headers = {}) => (await fetch(at(path), { headers: { ...UPGRADE, ...headers } })).status
+
+  expect(await statusOf('/calls/of-ana')).toBe(401)
+  expect(await statusOf('/calls/of-ana', { cookie: `${cookie}x` })).toBe(401)
+  expect(await statusOf('/calls/of-bia', { cookie })).toBe(403)
+  expect(life.calls).toEqual([])
+
+  expect(await (await connect(at('/calls/of-ana'), { cookie })).next()).toBe('hi ana')
+  expect(life.calls).toEqual(['opened ana'])
+
+  await close()
+
+  expect(output.error).not.toHaveBeenCalled()
+})
+
 test('the messages wait for "open", and its error closes the connection', async () => {
   using output = quiet()
 
