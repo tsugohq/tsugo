@@ -99,7 +99,7 @@ const INITIALIZERS = 'config/initializers'
 const ERRORS = 'config/errors.ts'
 
 /** Names that the context already has. */
-const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input'])
+const RESERVED = new Set(['request', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input', 'response'])
 
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']

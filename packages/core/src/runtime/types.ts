@@ -12,6 +12,7 @@ import type { Http } from '@tsugo/core/runtime/http'
 import type { InitializerFile } from '@tsugo/core/runtime/initializers'
 import type { TaskGroup } from '@tsugo/core/runtime/tasks'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { Reply } from '@tsugo/core/runtime/reply'
 import type { SeoExport } from '@tsugo/core/runtime/seo'
 import type { Session } from '@tsugo/core/runtime/session'
 
@@ -27,6 +28,9 @@ export type Context = {
 
   /** Reads and writes the cookies of this browser: cookies.set('theme', 'dark'). */
   cookies: Cookies
+
+  /** Changes the answer: response.status = 201, response.headers.set('x-total', '42'). For all of it, return a Response. */
+  response: Reply
 
   /** The public address of the app, for a link in an email for example. */
   url: string

@@ -9,6 +9,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 - **One file in `app/actions` can have all the functions of a resource**, as a controller of Rails: `app/actions/orders.ts` with `index`, `show`, `create`, `update` and `destroy`. `resources("orders")` has a route for each one that the file exports. `schemas` has the schema of each function: `export const schemas = { create: z.object({ ... }) }`. The names in `config/routes.ts` are the same as for a folder, so `orders/cancel` is also the function `cancel`. A file with a default function is one action, as before.
 - **The same in Go**, in `app/actions/orders/orders.go`: the file has the name of its folder, because one Go package cannot have two functions `Create`.
 - **`rescue` in hooks and actions:** a list of functions that change an error into an answer. It also gets `Invalid`, so an API can have its own format for data that is not valid.
+- **`response` in the context of an action, a hook and `load`:** `response.status = 201` and `response.headers.set("x-total", "42")` change the answer, and the function still returns a normal value, so `http` keeps its type. A `Response` that the function returns also works, as before: its own status and headers win, and the other headers of `response` are added. In Go: `c.Response.Status` and `c.Response.Header`.
 - **`config/errors.ts` sends the errors of the server to a service such as Sentry.** It returns a function that gets each error of a page, an action, a job of `app/workers` or a WebSocket, with the request if there is one. The log is the same as before. The server waits for it before it stops. `tsugo dev` and the tests do not run it.
 - **`url: env("APP_URL")`:** the server reads its address when it starts, so one Docker image is good for staging and for production. The server then makes `robots.txt`, `sitemap.xml` and `llms.txt` itself. Without a value, `tsugo dev` uses `http://localhost:3000`, and the server does not start. A fixed address works as before.
 - **`maxBody`** is the largest body that an action accepts: `maxBody: "20mb"` in `tsugo.config.ts`, and `post("/videos", "videos/create", { maxBody: "200mb" })` for one route. The default is still `10mb`.
@@ -18,6 +19,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 - An address that does not exist answers with JSON if the request does not ask for `text/html`. Before, a `GET` always got the page 404.
 - A request that is too large gets JSON with the status 413, and `tsugo dev` has the same limit as the server.
+- `response` is now a name of tsugo: a dep or a hook cannot give a value with this name.
 - `tsugo new` makes a server app with `url: env("APP_URL")`, so its `Dockerfile` has no `ARG APP_URL`.
 
 ## 0.13.0 (2026-12-27)

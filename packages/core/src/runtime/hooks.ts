@@ -1,4 +1,5 @@
 import { Invalid } from '@tsugo/core/runtime/input'
+import { headersOf, replyOf } from '@tsugo/core/runtime/reply'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the build checks the real type, in .tsugo/check.ts
 type Ctx = any
@@ -33,6 +34,8 @@ export function joinHooks(parts: Array<Partial<HookSet>>): HookSet {
 
 /** Runs around → before → handler → after. A Response from "before" stops the request. An error from any of them goes to "rescue". */
 export async function runHooks({ before, after, around, rescue }: HookSet, ctx: Record<string, unknown>, handler: () => Promise<Response>): Promise<Response> {
+  const headers = headersOf(replyOf(ctx))
+
   const center = async () => {
     for (const hook of before) {
       const result = await hook(ctx)
@@ -42,7 +45,8 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
       if (result !== undefined && result !== null) addToContext(ctx, result, hook)
     }
 
-    let response = await handler()
+    // An "after" hook sees the complete headers.
+    let response = headers.add(await handler())
 
     for (const hook of after) {
       const result = await hook(ctx, response)
@@ -74,13 +78,14 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
 
   try {
     const response = await run()
+    const other = response instanceof Invalid ? await rescued(response) : undefined
 
-    return (response instanceof Invalid && (await rescued(response))) || response
+    return other ? headers.add(other, true) : headers.add(response)
   } catch (error) {
     // The browser left, so there is nobody for the answer.
     const response = (ctx.request as Request | undefined)?.signal.aborted ? undefined : await rescued(error)
 
-    if (response) return response
+    if (response) return headers.add(response, true)
 
     throw error
   }

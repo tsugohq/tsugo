@@ -146,6 +146,7 @@ func writeResponse(ctx context.Context, w http.ResponseWriter, result answer) {
 	// The answer can come from another server, which must not write a message or a cookie.
 	headers.Del(flashHeader)
 	headers.Del(cookiesHeader)
+	headers.Del(replyHeader)
 
 	if result.flash != "" {
 		headers.Set(flashHeader, result.flash)
@@ -153,6 +154,10 @@ func writeResponse(ctx context.Context, w http.ResponseWriter, result answer) {
 
 	if result.cookies != "" {
 		headers.Set(cookiesHeader, result.cookies)
+	}
+
+	if result.reply != "" {
+		headers.Set(replyHeader, result.reply)
 	}
 
 	status := response.StatusCode

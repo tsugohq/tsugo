@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { safeDecode } from '@tsugo/core/adapters/files'
+import { TsugoError } from '@tsugo/core/errors'
 import { fileFor, type Formats, METHODS } from '@tsugo/core/config/routes'
 import { areaOf, comparePaths, fillPath, paramsOf, pluginPath, shapeOf } from '@tsugo/core/manifest/path'
 import type { SocketEvents } from '@tsugo/core/plugin'
@@ -20,6 +21,7 @@ import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
 import { withPerson } from '@tsugo/core/runtime/person'
 import { render } from '@tsugo/core/runtime/render'
+import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import type { ActionRoute, Initializer, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
@@ -130,7 +132,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, cookies, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
+    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
 
     return sessions ? sessions.save(session, cookies.save(response)) : response
   }
@@ -174,6 +176,10 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
       // `load` stopped with notFound(): show the page of the app, with the session of this request.
       const response = first.status === 404 && status !== 404 ? await render(notFound, loadCtx, { assets, status: 404 }) : first
+      const reply = replyOf(ctx)
+
+      if (!sessions && (reply.status !== undefined || [...reply.headers].length)) throw new TsugoError('"response" needs a server, and the output is "static"')
+
       const isRedirect = response.status >= 300 && response.status < 400
 
       // After a redirect, the next page shows the messages.
@@ -181,7 +187,8 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
       if (visitOf(ctx.request) && Object.keys(errors).length) response.headers.set(ERRORS, 'true')
 
-      return response
+      // The 404 of notFound() and the 500 keep their status.
+      return reply.status !== undefined && response.status === 200 ? new Response(response.body, { status: checkStatus(reply.status), headers: response.headers }) : response
     })
 
     // The browser must not keep a page with the errors of one request.

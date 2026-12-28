@@ -136,6 +136,10 @@ func handler(routes []Route, client *http.Client) http.Handler {
 			w.Header().Set(cookiesHeader, result.cookies)
 		}
 
+		if result.reply != "" {
+			w.Header().Set(replyHeader, result.reply)
+		}
+
 		if result.location != "" {
 			w.Header().Set("Location", result.location)
 		}

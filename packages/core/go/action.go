@@ -32,6 +32,9 @@ type Ctx[C any] struct {
 	// Cookies reads and writes the cookies of the browser: c.Cookies.Set("theme", "dark").
 	Cookies Cookies
 
+	// Response has the status and the headers of the answer: c.Response.Status = http.StatusCreated.
+	Response Response
+
 	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
@@ -80,6 +83,7 @@ type answer struct {
 	location string
 	flash    string
 	cookies  string
+	reply    string
 	body     any
 
 	// response is the answer that the function made itself.
@@ -100,7 +104,7 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				}
 			}()
 
-			c := &Ctx[C]{Context: ctx, HTTP: call.http, Cookies: newCookies(call.Cookies, call.open)}
+			c := &Ctx[C]{Context: ctx, HTTP: call.http, Cookies: newCookies(call.Cookies, call.open), Response: Response{Header: http.Header{}}}
 
 			defer func() {
 				result.flash = c.Flash.header()
@@ -113,6 +117,14 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				}
 
 				result.cookies = cookies
+
+				reply, err := c.Response.header()
+
+				if err != nil {
+					result = failure(err)
+				}
+
+				result.reply = reply
 			}()
 
 			if errs := decode(call.Context, &c.Values, false); errs != nil {

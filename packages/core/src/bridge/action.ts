@@ -1,13 +1,14 @@
-import { EMPTY } from '@tsugo/core/bridge/post'
+import { REPLY_HEADER, replyFrom } from '@tsugo/core/bridge/reply'
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
 import { COOKIES_HEADER, cookiesFrom } from '@tsugo/core/bridge/cookies'
 import type { CookieJar } from '@tsugo/core/runtime/cookies'
 import { type Flash, FLASH_HEADER, flashFrom } from '@tsugo/core/runtime/flash'
 import { TO_APP } from '@tsugo/core/runtime/http'
 import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
+import { answerWith, EMPTY, type Reply } from '@tsugo/core/runtime/reply'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 
-type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar }
+type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
 
 /** The Go function as an action. The hooks run before it, in TypeScript. */
 export function goAction({ name, context }: GoRoute, send: GoSend) {
@@ -25,15 +26,16 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     flashFrom(response.headers, ctx.flash)
     cookiesFrom(response.headers, ctx.cookies)
+    replyFrom(response.headers, ctx.response)
 
     if (response.headers.has('x-tsugo-response')) return ownResponse(response)
 
     switch (response.status) {
       case 200:
-        return new Response(response.body, { headers: { 'content-type': 'application/json' } })
+        return answerWith(response.body, 'application/json', ctx.response)
 
       case 204:
-        return new Response(null, { status: 204 })
+        return answerWith(null, '', ctx.response)
 
       case 303:
         return redirect(response.headers.get('location')!, 303)
@@ -57,6 +59,7 @@ function ownResponse({ body, status, headers: all }: Response): Response {
   headers.delete('x-tsugo-response')
   headers.delete(FLASH_HEADER)
   headers.delete(COOKIES_HEADER)
+  headers.delete(REPLY_HEADER)
   headers.delete('transfer-encoding')
 
   return new Response(EMPTY.has(status) ? null : body, { status, headers })

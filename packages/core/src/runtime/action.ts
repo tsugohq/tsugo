@@ -2,6 +2,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { type Errors, Invalid, isForm, readInput } from '@tsugo/core/runtime/input'
 import { isJsx, partToHtml } from '@tsugo/core/runtime/jsx'
+import { answerWith, checkStatus, EMPTY, replyOf } from '@tsugo/core/runtime/reply'
 import { redirect } from '@tsugo/core/runtime/responses'
 import type { Session } from '@tsugo/core/runtime/session'
 import type { ActionRoute } from '@tsugo/core/runtime/types'
@@ -36,10 +37,12 @@ export async function runAction({ schema, run, file, method, path }: ActionRoute
 
   if (value instanceof Response) return value
 
+  const reply = replyOf(ctx)
+
   if (isJsx(value)) {
     if (!jsxType) throw new TsugoError(`${method} ${path} returns JSX. That needs a plugin that knows what to do with it in the browser, for example turbo() from @tsugo/turbo.`)
 
-    return new Response(await partToHtml(value, { params: ctx.params, address: pageOf(ctx.request) ?? undefined }, assets), { headers: { 'content-type': `${jsxType}; charset=utf-8` } })
+    return answerWith(await partToHtml(value, { params: ctx.params, address: pageOf(ctx.request) ?? undefined }, assets), `${jsxType}; charset=utf-8`, reply)
   }
 
   if (onHint) {
@@ -48,7 +51,9 @@ export async function runAction({ schema, run, file, method, path }: ActionRoute
     if (found.length) onHint(`${method} ${path} sends the ${found.join(' and the ')} of its context to the browser. In ${file}, return only the data that the page needs, and not the context.`)
   }
 
-  return value === undefined || value === null ? new Response(null, { status: 204 }) : Response.json(value)
+  const { status = 200, headers } = reply
+
+  return value === undefined || value === null || EMPTY.has(status) ? answerWith(null, '', reply) : Response.json(value, { status: checkStatus(status), headers })
 }
 
 /** JavaScript and React ask for these names, for example to know if a value is a Promise or JSX. */

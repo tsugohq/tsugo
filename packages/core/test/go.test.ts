@@ -284,7 +284,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
     return new Response(null, { status: 204 })
   })
 
-  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies(SECRET, { secure: false })(), flash: flashOf(new Session()) })
+  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies(SECRET, { secure: false })(), response: { headers: new Headers() }, flash: flashOf(new Session()) })
 
   expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true, cookies: {} })
 
@@ -633,6 +633,39 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
   expect((await ask('/account/watch')).status).toBe(401)
 
   expect(await logOf(async () => expect((await ask('/account/wrong', {}, cookie)).status).toBe(500))).toContain('GET /nothing: status 404')
+}, 180000)
+
+test('c.Response changes the status and the headers, as response in TypeScript', async () => {
+  const action = (name: string, output: string, body: string, imports = '') => `package actions\n\nimport (\n\t"net/http"\n${imports}\n\t"go.tsugo.dev/sdk"\n)\n\nfunc ${name}(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (${output}, error) {\n\tc.Response.Header.Set("X-Total", "42")\n${body}\n}\n`
+
+  const root = await goApp({
+    ...inGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')"),
+    'app/hooks/index.ts': 'import type { Context } from "@tsugo/core"\nexport const before = [({ response }: Context) => { response.headers.set("x-limit", "100") }]',
+    'app/actions/made.go': action('Made', 'map[string]int', '\tc.Response.Status = http.StatusCreated\n\tc.Response.Header.Set("Content-Type", "application/vnd.api+json")\n\tc.Response.Header.Add("Set-Cookie", "a=1")\n\tc.Response.Header.Add("Set-Cookie", "b=2")\n\n\treturn map[string]int{"id": 1}, nil'),
+    'app/actions/accepted.go': action('Accepted', 'tsugo.None', '\tc.Response.Status = http.StatusAccepted\n\n\treturn tsugo.None{}, nil'),
+    'app/actions/lost.go': action('Lost', 'tsugo.None', '\tc.Response.Status = http.StatusCreated\n\n\treturn tsugo.None{}, tsugo.ErrNotFound'),
+    'app/actions/own.go': action('Own', '*http.Response', '\tc.Response.Status = http.StatusCreated\n\n\treturn &http.Response{StatusCode: 202, Header: http.Header{"X-Total": {"7"}, "X-Tsugo-Reply": {"evil"}}}, nil'),
+    'app/actions/wrong.go': action('Wrong', 'tsugo.None', '\tc.Response.Status = 20 + http.StatusContinue\n\n\treturn tsugo.None{}, nil'),
+  })
+  const { ask } = await serve(root)
+
+  const of = async (path: string) => {
+    const { status, headers } = await ask(path)
+
+    expect(headers.has('x-tsugo-reply')).toBe(false)
+
+    return [status, headers.get('x-total'), headers.get('x-limit')]
+  }
+
+  const made = await ask('/made')
+
+  expect([made.status, made.headers.get('content-type'), made.headers.getSetCookie(), await made.json()]).toEqual([201, 'application/vnd.api+json', ['a=1', 'b=2'], { id: 1 }])
+  expect(await of('/made')).toEqual([201, '42', '100'])
+  expect(await of('/accepted')).toEqual([202, '42', '100'])
+  expect(await of('/lost')).toEqual([404, '42', '100'])
+  expect(await of('/own')).toEqual([202, '7', '100'])
+  expect(await logOf(async () => expect((await ask('/wrong')).status).toBe(500))).toContain('c.Response.Status is 120')
 }, 180000)
 
 test('c.Cookies reads and writes the same cookies as TypeScript', async () => {

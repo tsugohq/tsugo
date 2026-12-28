@@ -1,7 +1,6 @@
 import { Agent, type IncomingMessage, request } from 'node:http'
 
-/** These answers have no body, and Response refuses one. */
-export const EMPTY = new Set([204, 205, 304])
+import { EMPTY } from '@tsugo/core/runtime/reply'
 
 /** Bytes. An action can write many cookies of 4 KB, and they come in a header. */
 const MAX_HEADERS = 1024 * 1024
