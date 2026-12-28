@@ -4,7 +4,7 @@ import { writeServer } from '@tsugo/core/build/server'
 import { readSettings } from '@tsugo/core/config/load'
 import { startDeps } from '@tsugo/core/runtime/deps'
 
-export type BuildResult = ({ output: 'static' } & StaticResult) | { output: 'server'; out: string; routes: number }
+export type BuildResult = ({ output: 'static' } & StaticResult) | { output: 'server'; out: string; routes: number; guarded: string[] }
 
 export async function build(root: string, target?: string): Promise<BuildResult> {
   const project = await prepare(root)

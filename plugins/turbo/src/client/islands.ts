@@ -1,5 +1,6 @@
 import { morphChildren } from '@hotwired/turbo'
 
+import { fromServer } from '@tsugo/core/client/added'
 import { changeIsland, isIsland, prepareCopy } from '@tsugo/core/client/children'
 import { ISLANDS } from '@tsugo/core/client/events'
 
@@ -38,7 +39,7 @@ export function followIslands() {
       const copy = document.importNode(next, true)
 
       // Turbo still needs the old element to find its place.
-      queueMicrotask(() => old.replaceWith(copy))
+      queueMicrotask(() => fromServer(() => old.replaceWith(copy)))
 
       return
     }

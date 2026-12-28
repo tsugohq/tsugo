@@ -188,6 +188,117 @@ inBrowser('a form changes the same page, and the person keeps their text, their 
   view.close()
 })
 
+const BOXES: Files = {
+  'app/views/boxes.tsx': `
+    import type { Page } from '@tsugo/core'
+    import { shop } from '@/data'
+    export const load = () => ({ orders: [...shop.orders] })
+    export default function Boxes({ orders }: Page<typeof load>) {
+      return (
+        <main>
+          <ul id="orders">{orders.map(name => <li key={name} id={'order_' + name} className={orders.length > 3 ? 'row busy' : 'row'}>{name}</li>)}</ul>
+          <div id="plain" className={orders.length > 3 ? undefined : 'first'} hidden><p>{orders.length} orders</p></div>
+          <button id="save" title={'save ' + orders.length} aria-expanded="false">Save</button>
+          <div id="wide"><table><tbody><tr><td>{orders.length}</td></tr></tbody></table></div>
+        </main>
+      )
+    }`,
+}
+
+inBrowser('a refresh keeps the classes, the attributes and the elements of a script, and changes what the server changed', async () => {
+  using app = await start(BOXES)
+  const { view, read, until } = await open(`${app.server.url}boxes`)
+
+  const refresh = async (orders: string[]) => {
+    app.shop.orders = orders
+
+    await read('Turbo.session.refresh(location.href)')
+    await until(`${text('#plain p')} === '${orders.length} orders'`)
+  }
+
+  await read(`(() => {
+    const get = name => document.querySelector(name)
+
+    document.body.classList.add('menu-open')
+    get('#order_pen').classList.add('is-chosen')
+    get('#order_paper').classList.remove('row')
+    get('#order_paper').insertAdjacentHTML('beforeend', '<i class="mark">new</i>')
+    get('#orders').insertAdjacentHTML('afterbegin', '<li class="hint">hint</li>')
+    get('#plain').hidden = false
+    get('#plain').style.width = '40px'
+    get('#save').setAttribute('aria-expanded', 'true')
+    get('#save').title = 'by a script'
+    get('#save').insertAdjacentHTML('afterend', '<div class="menu">menu</div>')
+  })()`)
+
+  // Turbo brings an element of the server, and the next page does not have it.
+  await read(`Turbo.renderStreamMessage('<turbo-stream action="append" target="orders"><template><li id="order_old"><b>old</b></li></template></turbo-stream>')`)
+  await until(`document.querySelector('#order_old b')`)
+
+  await refresh(['pen', 'paper', 'pencil', 'ruler'])
+
+  const state = `(() => {
+    const get = name => document.querySelector(name)
+
+    return {
+      isSame, errors,
+      body: document.body.className,
+      items: [...document.querySelectorAll('#orders > li')].map(({ textContent, className }) => [textContent, className].join(':')),
+      plain: [get('#plain').hidden, get('#plain').style.width, get('#plain').className],
+      save: [get('#save').title, get('#save').getAttribute('aria-expanded')],
+      menu: document.querySelectorAll('.menu').length,
+      names: document.querySelectorAll('[id^=tsugo-added]').length,
+    }
+  })()`
+
+  expect(await read<object>(state)).toEqual({
+    isSame: true,
+    errors: [],
+    body: 'menu-open',
+    items: ['hint:hint', 'pen:row busy is-chosen', 'papernew:busy', 'pencil:row busy', 'ruler:row busy'],
+    plain: [false, '40px', ''],
+    save: ['save 4', 'true'],
+    menu: 1,
+    names: 0,
+  })
+
+  // The second time is the same, and an element that the server removes takes the ones inside it.
+  await refresh(['pen', 'pencil'])
+
+  expect(await read<object>(state)).toMatchObject({
+    errors: [],
+    body: 'menu-open',
+    items: ['hint:hint', 'pen:row is-chosen', 'pencil:row'],
+    plain: [false, '40px', 'first'],
+    save: ['save 2', 'true'],
+    menu: 1,
+  })
+
+  view.close()
+})
+
+inBrowser('a script can put an element around one of the server, and a refresh does not show it two times', async () => {
+  using app = await start(BOXES)
+  const { view, read, until } = await open(`${app.server.url}boxes`)
+
+  await read(`(() => {
+    const table = document.querySelector('table')
+    const box = document.createElement('div')
+
+    table.replaceWith(box)
+    box.append(table)
+  })()`)
+
+  app.shop.orders = ['pen']
+
+  await read('Turbo.session.refresh(location.href)')
+  await until(`${text('#plain p')} === '1 orders'`)
+
+  expect(await read<object>(`({ errors, wide: document.querySelector('#wide').textContent, tables: document.querySelectorAll('table').length })`)).toEqual({ errors: [], wide: '1', tables: 1 })
+
+  view.close()
+})
+
 inBrowser('another site opens with a normal load, and the action runs one time', async () => {
   using app = await start()
   const { view, read, until, click } = await open(app.server.url.href)

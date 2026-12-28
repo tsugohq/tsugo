@@ -241,7 +241,7 @@ test('the server opens a port, writes a log without the query, and stops', async
   const { url, close } = await openServer(input, '/nothing', { PORT: '0', HOST: 'localhost', SESSION_SECRET: SECRET })
 
   expect(await (await fetch(`${url}?token=hidden`)).text()).toContain('home')
-  expect(lines).toEqual([expect.stringMatching(/^GET \/ 200 \d+ms$/)])
+  expect(lines).toEqual([expect.stringMatching(/^GET \/ 200 \d+ms id=[\da-f-]{36}$/)])
 
   await close()
 

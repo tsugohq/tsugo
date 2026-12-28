@@ -1,7 +1,7 @@
 import { type CookieJar, createCookies } from '@tsugo/core/runtime/cookies'
 import type { Messages } from '@tsugo/core/runtime/flash'
 import type { Errors } from '@tsugo/core/runtime/input'
-import { createSealer, type Sealer } from '@tsugo/core/runtime/seal'
+import { createSealer, type Sealer, type Secrets } from '@tsugo/core/runtime/seal'
 
 const DAY = 24 * 60 * 60 * 1000
 const LIFE = 14 * DAY
@@ -108,16 +108,16 @@ export type Sessions = {
   sealer: (purpose: string) => Promise<Sealer>
 }
 
-export async function createSessions(secret: string, secure: boolean, host?: string): Promise<Sessions> {
-  const { seal, open } = await createSealer(secret, 'tsugo session 1')
+export async function createSessions(secrets: Secrets, secure: boolean, host?: string): Promise<Sessions> {
+  const { seal, open } = await createSealer(secrets, 'tsugo session 1')
 
   // A browser accepts the __Host- prefix only from this host, over HTTPS.
   const name = secure ? '__Host-session' : 'session'
   const flags = `Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}`
 
   return {
-    cookies: createCookies(secret, { secure, host }),
-    sealer: purpose => createSealer(secret, purpose),
+    cookies: createCookies(secrets, { secure, host }),
+    sealer: purpose => createSealer(secrets, purpose),
 
     async open(request) {
       const text = cookieOf(request, name)

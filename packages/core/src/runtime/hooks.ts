@@ -1,3 +1,4 @@
+import { drop } from '@tsugo/core/runtime/drop'
 import { Invalid } from '@tsugo/core/runtime/input'
 import { headersOf, replyOf } from '@tsugo/core/runtime/reply'
 
@@ -93,7 +94,11 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
     for await (const hook of actionsOf(after, ctx)) {
       const result = await hook(ctx, response)
 
-      if (result instanceof Response) response = result
+      if (result instanceof Response) {
+        drop(response, result)
+
+        response = result
+      }
     }
 
     return response

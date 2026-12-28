@@ -12,6 +12,7 @@ import { compileGo } from '@tsugo/core/build/go'
 import { prepare } from '@tsugo/core/build/prepare'
 import { runRoutes } from '@tsugo/core/cli/routes'
 import { goPath, readGo } from '@tsugo/core/manifest/go'
+import { setCaller } from '@tsugo/core/runtime/caller'
 import { createCookies } from '@tsugo/core/runtime/cookies'
 import { flashOf } from '@tsugo/core/runtime/flash'
 import { Session } from '@tsugo/core/runtime/session'
@@ -144,7 +145,7 @@ async function serve(root: string) {
 
   closing.push(server.stop)
 
-  const ask = (path: string, init: RequestInit = {}, cookie = '') => server.fetch(new Request(`https://example.com${path}`, { ...init, headers: { ...init.headers, cookie } }))
+  const ask = (path: string, init: RequestInit = {}, cookie = '') => server.fetch(setCaller(new Request(`https://example.com${path}`, { ...init, headers: { ...init.headers, cookie } }), { ip: '203.0.113.7', id: 'abc-1' }))
   const cookie = (await ask('/in', { method: 'POST' })).headers.getSetCookie()[0]!.split(';')[0]!
   const post = (path: string, body: unknown, user = cookie) => ask(path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }, user)
 
@@ -213,6 +214,7 @@ test('parameters, other methods, another package and an open origin', async () =
   const root = await goApp({
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/all', 'account/all')", "destroy('/orders/:id', 'orders/remove', { origin: 'any' })"),
     'app/actions/orders/remove.go': 'package orders\n\nimport . "go.tsugo.dev/sdk"\n\nfunc Remove(*Ctx[None], None) (None, error) { return None{}, nil }\n',
+    'app/actions/who.go': 'package actions\n\nimport "go.tsugo.dev/sdk"\n\ntype WhoOutput struct {\n\tIP string `json:"ip"`\n\tID string `json:"id"`\n}\n\nfunc Who(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (WhoOutput, error) { return WhoOutput{IP: c.IP, ID: c.RequestID}, nil }\n',
     'app/views/index.tsx': page('home'),
     'app/hooks/account.ts': 'export const before = [{ action: ({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 }) }]',
     'app/lib/names/names.go': 'package names\n\nfunc Of(id string) string { return "order " + id }\n',
@@ -249,6 +251,12 @@ func Index(c *tsugo.Ctx[Params], in Filter) (Order, error) {
   })
 
   const { ask, cookie } = await serve(root)
+
+  expect(await (await ask('/account/all', { method: 'POST', body: 'null', headers: { 'content-type': 'application/json' } }, cookie)).status).toBeLessThan(500)
+  expect((await ask('/account/all', { method: 'POST', body: '{"a":["\\ud800"]}', headers: { 'content-type': 'application/json' } }, cookie)).status).toBe(400)
+  expect((await ask('/account/all', { method: 'POST', body: JSON.stringify({ a: 'the text \\ud800' }), headers: { 'content-type': 'application/json' } }, cookie)).status).toBe(200)
+
+  expect(await (await ask('/who')).json()).toEqual({ ip: '203.0.113.7', id: 'abc-1' })
 
   expect(await (await ask('/orders/a%20b?page=2&tags=x')).json()).toEqual({ name: 'order a b', page: 2, tags: ['x'] })
   expect((await ask('/orders/1', { method: 'DELETE', headers: { origin: 'https://other.com' } })).status).toBe(204)
@@ -289,7 +297,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
     return new Response(null, { status: 204 })
   })
 
-  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies(SECRET, { secure: false })(), response: { headers: new Headers() }, flash: flashOf(new Session()) })
+  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies({ now: SECRET }, { secure: false })(), response: { headers: new Headers() }, flash: flashOf(new Session()) })
 
   expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true, cookies: {} })
 
@@ -638,6 +646,29 @@ test('c.HTTP asks another action as the same user, and *http.Response sends a st
   expect((await ask('/account/watch')).status).toBe(401)
 
   expect(await logOf(async () => expect((await ask('/account/wrong', {}, cookie)).status).toBe(500))).toContain('GET /nothing: status 404')
+}, 180000)
+
+test('HEAD and an answer 304 do not keep the Go function open', async () => {
+  const root = await goApp({
+    ...inGo,
+    'app/actions/large.go': 'package actions\n\nimport "go.tsugo.dev/sdk"\n\nfunc Large(c *tsugo.Ctx[tsugo.None], _ tsugo.None) ([]byte, error) {\n\tc.Response.Header.Set("ETag", "\\"1\\"")\n\n\treturn make([]byte, 2_000_000), nil\n}\n',
+    'app/actions/count.go': 'package actions\n\nimport (\n\t"runtime"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Count(c *tsugo.Ctx[tsugo.None], _ tsugo.None) (int, error) { return runtime.NumGoroutine(), nil }\n',
+  })
+
+  const { ask } = await serve(root)
+  const count = async () => Number(await (await ask('/count')).text())
+  const before = await count()
+
+  for (const [init, status] of [[{ method: 'HEAD' }, 200], [{ headers: { 'if-none-match': '"1"' } }, 304]] as const) {
+    const answers = await Promise.all(Array.from({ length: 100 }, () => ask('/large', init)))
+
+    expect(new Set(answers.map(answer => answer.status))).toEqual(new Set([status]))
+  }
+
+  // Go sees a closed connection a moment later.
+  for (let i = 0; i < 50 && (await count()) > before + 20; i++) await Bun.sleep(100)
+
+  expect(await count()).toBeLessThanOrEqual(before + 20)
 }, 180000)
 
 test('c.Response changes the status and the headers, as response in TypeScript', async () => {

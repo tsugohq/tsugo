@@ -6,7 +6,7 @@ import { OutputFiles } from '@tsugo/core/adapters/output'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { checkTypes } from '@tsugo/core/build/check'
 import { compileGo } from '@tsugo/core/build/go'
-import { plainConfig, type Project } from '@tsugo/core/build/prepare'
+import { isGuarded, plainConfig, type Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { AT_START } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
@@ -14,7 +14,7 @@ import { areaOf } from '@tsugo/core/manifest/path'
 
 /** Makes out/server, one executable, and out/public with the files for the browser. */
 export async function writeServer(project: Project, target?: string) {
-  const { root, config, manifest, routes, assets, files, entry, extras, go } = project
+  const { root, config, manifest, routes, assets, files, entry, extras, guarded, go } = project
 
   await checkTypes(root)
 
@@ -28,8 +28,8 @@ export async function writeServer(project: Project, target?: string) {
 
   const output = new OutputFiles(folder)
 
-  // A page with a "before" hook is not for a search engine, and a sitemap has only one host.
-  const open = routes.views.filter(({ path, hooks, view }) => !(typeof view.seo === 'object' && view.seo.index === false) && !path.includes(':') && !areaOf(path, manifest.subdomains) && !hooks.before.length).map(({ path }) => path)
+  // A page with a hook that can stop it is not for a search engine, and a sitemap has only one host.
+  const open = routes.views.filter(({ path, hooks, view }) => !(typeof view.seo === 'object' && view.seo.index === false) && !path.includes(':') && !areaOf(path, manifest.subdomains) && !isGuarded(hooks)).map(({ path }) => path)
 
   for (const { name, content } of files) await output.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
@@ -67,5 +67,5 @@ export async function writeServer(project: Project, target?: string) {
   rmSync(join(root, 'out'), { recursive: true, force: true })
   renameSync(temporary, join(root, 'out'))
 
-  return { out: 'out', routes: routes.views.length + routes.actions.length }
+  return { out: 'out', routes: routes.views.length + routes.actions.length, guarded }
 }

@@ -11,7 +11,7 @@ import { LIVE } from '@test/live'
 
 const usual = { ...TIMES }
 const SECRET = 'a-secret-of-32-characters-or-more!'
-const sealer = (purpose: string) => createSealer(SECRET, purpose)
+const sealer = (purpose: string) => createSealer({ now: SECRET }, purpose)
 
 beforeAll(() => start({ assets: { css: [], islands: {}, scripts: [] }, sealer }))
 
@@ -102,6 +102,20 @@ test('a wrong ticket gives nothing, and the page can leave before its ticket is 
   await page.say(`listen 1 ${good}`)
 
   expect([page.state.isClosed, listenersOf('team:a')]).toEqual([true, 0])
+})
+
+test('one connection has a limit of channels, also with one good ticket', async () => {
+  const { texts, say, state } = open()
+  const good = await ticketOf('team:a')
+
+  for (let i = 0; i < 205; i++) await say(`listen ${i} ${good}`)
+
+  expect([listenersOf('team:a'), texts.at(-1), state.isClosed]).toEqual([200, 'ended 204', false])
+
+  await say('leave 0')
+  await say(`listen 300 ${good}`)
+
+  expect(texts.at(-1)).toBe('listening 300')
 })
 
 test('a channel ends if the page does not ask again, and a connection without a channel closes', async () => {

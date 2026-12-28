@@ -1,4 +1,4 @@
-import { FROM, GO, VISIT, type Visit } from '@tsugo/core/runtime/visit'
+import { FROM, GO, isCode, VISIT, type Visit } from '@tsugo/core/runtime/visit'
 import { bar } from '@tsugo/turbo/client/progress_bar'
 
 /** Tells the server why Turbo asks for a page, and opens the addresses that "fetch" cannot open. */
@@ -17,7 +17,7 @@ export function followRequests() {
     const { response } = event.detail.fetchResponse
     const address = response.headers.get(GO)
 
-    if (!address) return
+    if (!address || isCode(new URL(address, location.href))) return
 
     event.preventDefault()
 

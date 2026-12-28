@@ -159,19 +159,32 @@ test('a refresh keeps the text of the person, but not in the form that they sent
   expect(attribute('#in', 'value')).toBe(true)
 })
 
+/** Turbo gives the function that changes the frame, and a part of the plugin can put another one there. */
+function rendersAsUsual(frame: Element, html: string): boolean {
+  let isUsual = false
+
+  const detail = {
+    newFrame: elementFrom(html),
+
+    render: (...parts: Element[]) => {
+      isUsual = parts.length === 2
+    },
+  }
+
+  send('turbo:before-frame-render', detail, frame)
+  detail.render(frame, detail.newFrame)
+
+  return isUsual
+}
+
 test('a form with errors changes only the different parts, one time', () => {
   document.body.innerHTML = '<turbo-frame id="list"></turbo-frame>'
 
   const { navigator } = (window as unknown as { Turbo: { session: { navigator: { currentVisit?: { refresh?: object } } } } }).Turbo.session
   const answer = (headers: Record<string, string>) => send('turbo:before-fetch-response', { fetchResponse: { response: new Response(null, { headers }) } })
 
-  const renderOf = () => {
-    const detail: { newFrame: Element; render?: unknown } = { newFrame: elementFrom('<turbo-frame></turbo-frame>') }
-
-    send('turbo:before-frame-render', detail, find('turbo-frame'))
-
-    return detail.render
-  }
+  /** True if Turbo changes the frame as usual, and not only the different parts. */
+  const isUsual = () => rendersAsUsual(find('turbo-frame'), '<turbo-frame></turbo-frame>')
 
   const refreshOf = () => {
     navigator.currentVisit = {}
@@ -182,7 +195,7 @@ test('a form with errors changes only the different parts, one time', () => {
 
   answer({ 'x-tsugo-errors': 'true' })
 
-  expect([renderOf() === undefined, renderOf()]).toEqual([false, undefined])
+  expect([isUsual(), isUsual()]).toEqual([false, true])
 
   answer({ 'x-tsugo-errors': 'true' })
 
@@ -190,7 +203,7 @@ test('a form with errors changes only the different parts, one time', () => {
 
   answer({})
 
-  expect([renderOf(), refreshOf()]).toEqual([undefined, undefined])
+  expect([isUsual(), refreshOf()]).toEqual([true, undefined])
 
   navigator.currentVisit = undefined
 })
@@ -252,18 +265,9 @@ test('a frame of a complete page brings only its address', async () => {
 
   const frame = find<HTMLElement & { src: string }>('#a')
 
-  const render = (html: string) => {
-    const detail: { newFrame: Element; render?: (old: Element, next: Element) => void } = { newFrame: elementFrom(html) }
-
-    send('turbo:before-frame-render', detail, frame)
-    detail.render?.(frame, detail.newFrame)
-
-    return Boolean(detail.render)
-  }
-
-  expect(render('<turbo-frame id="a">new</turbo-frame>')).toBe(false)
-  expect(render('<turbo-frame id="a" src="/first">Loading</turbo-frame>')).toBe(false)
-  expect(render('<turbo-frame id="a" src="/box">Loading</turbo-frame>')).toBe(true)
+  expect(rendersAsUsual(frame, '<turbo-frame id="a">new</turbo-frame>')).toBe(true)
+  expect(rendersAsUsual(frame, '<turbo-frame id="a" src="/first">Loading</turbo-frame>')).toBe(true)
+  expect(rendersAsUsual(frame, '<turbo-frame id="a" src="/box">Loading</turbo-frame>')).toBe(false)
 
   await Bun.sleep(5)
 

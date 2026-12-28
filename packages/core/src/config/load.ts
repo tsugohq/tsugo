@@ -27,9 +27,11 @@ const csp = z.strictObject({ scripts: sources, styles: sources, images: sources,
 
 const ADDRESS = /^(\*|\/(?:[^*\s]*\/)?\*|\/[^*\s]*)$/
 
+const HEADER = /^[\w!#$%&'*+.^`|~-]+$/
+
 const headers = z.record(
   z.string().regex(ADDRESS, 'is not an address. Use "*", "/admin/*" or "/about"'),
-  z.record(z.string().regex(/^[\w!#$%&'*+.^`|~-]+$/, 'is not the name of a header').refine(name => name.toLowerCase() !== 'set-cookie', 'would give the same cookie to all the people. Use "cookies" in an action'), z.string().regex(/^[\x20-\x7e]+$/, 'must be a text of one line, without accents')),
+  z.record(z.string().regex(HEADER, 'is not the name of a header').refine(name => name.toLowerCase() !== 'set-cookie', 'would give the same cookie to all the people. Use "cookies" in an action'), z.string().regex(/^[\x20-\x7e]+$/, 'must be a text of one line, without accents')),
 )
 
 const schema = z.strictObject({
@@ -43,6 +45,8 @@ const schema = z.strictObject({
   csp: z.union([z.boolean(), csp]).default(false),
   headers: headers.default({}),
   maxBody: z.string().refine(size => bytesOf(size) !== undefined, 'is not a size. Write it as in these examples: 500kb, 10mb, 1gb').default('10mb').transform(size => bytesOf(size)!),
+  ipHeader: z.string().regex(HEADER, 'is not the name of a header').transform(name => name.toLowerCase()).optional(),
+  logs: z.enum(['text', 'json']).default('text'),
   plugins: z.array(z.custom<Plugin>(isPlugin, 'is not a plugin. Did you write docs instead of docs()?')).default([]),
 })
 

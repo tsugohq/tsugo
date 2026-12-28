@@ -4,6 +4,7 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import type { ActionEntry, Manifest, PluginEntry } from '@tsugo/core/manifest/scan'
 import type { PluginServer } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { PersonRequest } from '@tsugo/core/runtime/caller'
 import type { Cookies } from '@tsugo/core/runtime/cookies'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import type { Flash, Messages } from '@tsugo/core/runtime/flash'
@@ -18,7 +19,14 @@ import type { Session } from '@tsugo/core/runtime/session'
 
 /** What all the functions of the server receive. The deps of the app are here too, by name. */
 export type Context = {
-  request: Request
+  /** The Request of the web platform, and also "request.ip". */
+  request: PersonRequest
+
+  /** The address of the person, without the proxies. It is empty when a static site is built. */
+  ip: string
+
+  /** The name of this request in the log, and in the header x-request-id of the answer. */
+  requestId: string
   params: Record<string, string>
 
   /** The part of the address after "?": query.get('month'). It is empty when a static site is built. */

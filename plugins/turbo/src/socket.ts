@@ -11,6 +11,9 @@ import { listen, TIMES } from '@tsugo/turbo/listeners'
  */
 export const PURPOSE = 'tsugo turbo channel 1'
 
+/** One page needs a few. Each one uses memory, and a ticket is good for more than one. */
+const MOST_CHANNELS = 200
+
 type Ticket = { name: string; until: number }
 
 /** What stops each channel, by its number. */
@@ -61,6 +64,8 @@ function ping(socket: Socket) {
 }
 
 async function start(socket: Socket, { channels }: Page, key: string, text: string) {
+  if (channels.size >= MOST_CHANNELS) return void socket.send(`ended ${key}`)
+
   let isWanted = true
 
   // The page can leave before the ticket is open.

@@ -10,7 +10,7 @@ import { explainName, explainStart } from '@tsugo/core/build/missing'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
-import { hasUseClient, ISLAND, SERVER } from '@tsugo/core/manifest/suffix'
+import { hasUseClient, ISLAND, SERVER_ONLY } from '@tsugo/core/manifest/suffix'
 import type { Plugin } from '@tsugo/core/plugin'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { NO_CALL } from '@tsugo/core/runtime/http'
@@ -255,25 +255,25 @@ function islandPlugin(root: string, islands: Map<string, Island>, pages: string[
   }
 }
 
-/** A .server.tsx file stops the bundle for the browser, also when another file brings it. */
+/** A .server.ts or .server.tsx file stops the bundle for the browser, also when another file brings it. */
 function serverOnlyPlugin(root: string): BunPlugin {
   const importers = new Map<string, string>()
-  const nameOf = (path: string) => basename(path).replace(/\.tsx$/, '')
+  const nameOf = (path: string) => basename(path).replace(/\.[jt]sx?$/, '')
 
   return {
     name: 'tsugo-server-only',
 
     setup(builder) {
-      builder.onResolve({ filter: /\.server(\.tsx)?$/ }, ({ path, importer }) => {
+      builder.onResolve({ filter: /\.server(\.[jt]sx?)?$/ }, ({ path, importer }) => {
         importers.set(nameOf(path), relative(root, importer))
 
         return undefined
       })
 
-      builder.onLoad({ filter: SERVER }, ({ path }) => {
+      builder.onLoad({ filter: SERVER_ONLY }, ({ path }) => {
         if (path.includes('/node_modules/')) return undefined
 
-        throw new TsugoError(`${importers.get(nameOf(path))} imports ${relative(root, path)}, and its code goes to the browser. A .server.tsx file is only for the server. Use it in a page, or remove ".server" from its name.`)
+        throw new TsugoError(`${importers.get(nameOf(path))} imports ${relative(root, path)}, and its code goes to the browser. A file with ".server" in its name is only for the server. Use it in a page, or remove ".server" from its name.`)
       })
     },
   }

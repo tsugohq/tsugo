@@ -1,3 +1,5 @@
+import { drop } from '@tsugo/core/runtime/drop'
+
 /** A script that gets a page with "fetch" sends it. Without it, the request is a normal one. */
 export const VISIT = 'x-tsugo-visit'
 
@@ -23,10 +25,12 @@ export function forVisit(request: Request, response: Response, origin: string): 
   if (!visit || !to || response.status < 300 || response.status > 399 || !URL.canParse(to, request.url)) return response
 
   // An action knows the address in the browser, also behind a proxy.
-  const here = request.headers.get('origin') ?? origin
+  const sent = request.headers.get('origin')
+  const here = sent && URL.canParse(sent) ? sent : origin
   const target = new URL(to, here)
 
-  if (target.origin === here) return response
+  // A browser does not run the code of such a redirect, and the script must not do it either.
+  if (target.origin === here || isCode(target)) return response
 
   const headers = new Headers(response.headers)
 
@@ -34,8 +38,13 @@ export function forVisit(request: Request, response: Response, origin: string): 
   headers.set(GO, target.href)
   headers.set(VISIT, visit)
 
+  drop(response)
+
   return new Response(null, { status: 204, headers })
 }
+
+/** location.assign() runs this address in the page. */
+export const isCode = ({ protocol }: URL) => protocol === 'javascript:'
 
 /** The path and the query of the page that sent the request, if it is of this site. */
 export function pageOf({ headers }: Request): string | null {

@@ -30,7 +30,7 @@ export async function serve(root: string, env: Record<string, string | undefined
   const url = readUrl(config.url, env, LOCAL)
 
   // As in dev, the app needs no SESSION_SECRET.
-  const sessions = isServer ? await createSessions(crypto.randomUUID() + crypto.randomUUID(), url.startsWith('https:')) : undefined
+  const sessions = isServer ? await createSessions({ now: crypto.randomUUID() + crypto.randomUUID() }, url.startsWith('https:')) : undefined
 
   const { values, stop } = await startDeps(routes.deps, settings)
 
@@ -70,7 +70,7 @@ export async function serve(root: string, env: Record<string, string | undefined
     return app.fetch(request)
   }
 
-  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, fetch, socketFor: app.socketFor })
+  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, ipHeader: config.ipHeader, fetch, socketFor: app.socketFor })
 
   const close = async () => {
     await app.close()

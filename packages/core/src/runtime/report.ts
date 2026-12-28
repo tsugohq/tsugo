@@ -1,9 +1,10 @@
 import { TsugoError } from '@tsugo/core/errors'
+import { callerOf, type PersonRequest } from '@tsugo/core/runtime/caller'
 import type { InitializerFile } from '@tsugo/core/runtime/initializers'
 import type { Initializer } from '@tsugo/core/runtime/types'
 
-/** What config/errors.ts returns. It gets each error of a page, an action, a job or a WebSocket. Only a page and an action have a request. */
-export type Report = (error: unknown, about: { request?: Request }) => unknown
+/** What config/errors.ts returns. It gets each error of a page, an action, a job or a WebSocket. Only a page and an action have a request, and its ID in the log. */
+export type Report = (error: unknown, about: { request?: PersonRequest; requestId?: string }) => unknown
 
 export type Reporter = {
   report: (error: unknown, request?: Request) => void
@@ -22,7 +23,7 @@ export async function createReporter(errors: InitializerFile | undefined, boot: 
 
   const run = async (error: unknown, request?: Request) => {
     try {
-      await send(error, { request })
+      await send(error, request ? { request: request as PersonRequest, requestId: callerOf(request).id } : {})
     } catch (cause) {
       console.error(`${file} failed`, cause)
     }

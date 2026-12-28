@@ -84,7 +84,7 @@ test('config/errors.ts gets the errors of pages and actions, and the server wait
   expect(sent()).toEqual(['K action /bad', 'K page /page'])
 
   // The log is the same as without the file.
-  expect(error.mock.calls.map(([text]) => text)).toEqual(['POST /bad', 'GET /page'])
+  expect(error.mock.calls.map(([text]) => text)).toEqual([expect.stringMatching(/^POST \/bad id=/), expect.stringMatching(/^GET \/page id=/)])
 
   restore()
 })

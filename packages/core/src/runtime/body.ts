@@ -1,3 +1,5 @@
+import { asSame } from '@tsugo/core/runtime/caller'
+
 /** Bun has one limit for all the addresses, and it can stop the body first. Its error has this name. */
 const OF_BUN = 'maxRequestBodySize'
 
@@ -37,7 +39,7 @@ export function limitBody(request: Request, limit: number): Limited {
     cancel: reason => reader.cancel(reason),
   })
 
-  return { request: new Request(request, { body: counted }), isTooLarge: () => isOver }
+  return { request: asSame(new Request(request, { body: counted }), request), isTooLarge: () => isOver }
 }
 
 export const tooLarge = () => Response.json({ ok: false, errors: { input: ['The request is too large'] } }, { status: 413 })

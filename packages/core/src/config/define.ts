@@ -84,6 +84,12 @@ export type Config = {
   /** The largest body that an action accepts. The default is '10mb'. One route can have its own: post('/videos', 'videos/create', { maxBody: '200mb' }). */
   maxBody?: Size
 
+  /** The header where the proxy of the internet puts the address of the person, for example 'cf-connecting-ip' of Cloudflare. A proxy in the private network needs no line. */
+  ipHeader?: string
+
+  /** How the server writes each request and its errors in the log. The default is 'text'. With 'json', each one is an object in one line, for a program that reads the logs. */
+  logs?: 'text' | 'json'
+
   plugins?: Plugin[]
 }
 

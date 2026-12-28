@@ -621,6 +621,11 @@ func fillPath(address string, params map[string]string) (string, error) {
 			return part
 		}
 
+		// Without it, /:team/remove would be the address /remove.
+		if strings.Trim(value, "/") == "" {
+			err = fmt.Errorf("%q is empty, and the address %s needs it", part[1:], address)
+		}
+
 		parts := []string{value}
 
 		if part[0] == '*' {

@@ -83,6 +83,9 @@ export function fillPath(path: string, params: Record<string, string>): string {
   return path.replaceAll(/([:*])([A-Za-z]\w*)/g, (_, kind: string, name: string) => {
     const parts = kind === '*' ? params[name]!.split('/') : [String(params[name])]
 
+    // Without it, /:team/remove would be the address /remove.
+    if (!parts.join('')) throw new TsugoError(`"${name}" is empty, and the address ${path} needs it`)
+
     // These two would change the address to another action.
     if (parts.some(part => part === '.' || part === '..')) throw new TsugoError(`"${name}" cannot have "." or ".." as a part of an address`)
 

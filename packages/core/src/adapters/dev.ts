@@ -180,7 +180,7 @@ async function load(root: string, onHint: (text: string) => void, onError: (erro
     const { config, routes, assets, go } = project
     const settings = readSettings(config, process.env)
     const policy = policyOf(config, process.env)
-    const sessions = config.output === 'server' ? await createSessions(await devSecret(root), false) : undefined
+    const sessions = config.output === 'server' ? await createSessions({ now: await devSecret(root) }, false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
     const app = createApp({ routes, settings, assets, sessions, deps: values, maxBody: config.maxBody, onError: rethrow, onHint })

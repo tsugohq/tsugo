@@ -589,7 +589,7 @@ export default async function create({ input, session }: Action<typeof schema>) 
 | Islands | They start on a new page, a frame and a stream, and stop when they go. After "back", they start again from their props |
 | Forms | A form with errors keeps its text, and a second click does not send it again |
 | Frames | If the session ends, or a redirect goes to a page without the frame, the complete page opens. With only a wrong `id`, the frame shows "Content missing" and the console has the reason |
-| Refresh with `morph` | An island gets its new props and keeps its state. The text that a person writes stays, and so does an open modal |
+| Refresh with `morph` | An island gets its new props and keeps its state. The text that a person writes stays, and so does an open modal. A class, an attribute or an element that a script changed also stays, until the server changes it |
 | Redirect to another site | It is a normal load, for example a checkout or a sign-in. The action runs one time |
 | Messages of `flash` | They wait for the page that the person sees. A page that only loads early does not use them |
 | `useLocation()` | It knows the new address, also in an element with `data-turbo-permanent` |

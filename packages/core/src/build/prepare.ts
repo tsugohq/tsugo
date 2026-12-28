@@ -13,7 +13,7 @@ import { type Manifest, scan } from '@tsugo/core/manifest/scan'
 import { foldersOf } from '@tsugo/core/plugin'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
-import { HOOKS } from '@tsugo/core/runtime/hooks'
+import { HOOKS, type HookSet } from '@tsugo/core/runtime/hooks'
 import type { Routes } from '@tsugo/core/runtime/types'
 
 export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
@@ -27,6 +27,9 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 
   /** Text files that the core and the plugins make, by name. public/ can replace them. */
   extras: Record<string, string>
+
+  /** The pages of content/ that are not in these files, because a hook can refuse a person. */
+  guarded: string[]
 }
 
 /** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
@@ -48,7 +51,11 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   // Only the server knows an address of the environment, and it writes that one in these texts when it starts.
   const isLater = typeof config.url !== 'string' && config.output === 'server' && !isDev
   const url = isLater ? AT_START : readUrl(config.url, process.env, LOCAL)
-  const site = { name: config.name, url, content: routes.content }
+  const closed = new Set(routes.views.filter(({ hooks }) => isGuarded(hooks)).map(({ path }) => path))
+  const guarded = routes.content.map(({ path }) => path).filter(path => closed.has(path))
+
+  // Everybody can read the files that this makes, for example the search of the docs.
+  const site = { name: config.name, url, content: routes.content.filter(({ path }) => !closed.has(path)) }
   const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
 
   Object.assign(extras, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
@@ -62,8 +69,11 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   const assets = { ...bundled.assets, pwa: pwa.head, seo }
   const files = [...bundled.files, ...pwa.files]
 
-  return { root, config, manifest, routes, assets, files, entry, extras, go }
+  return { root, config, manifest, routes, assets, files, entry, extras, guarded, go }
 }
+
+/** These hooks can refuse a person. The build cannot know if they do it. */
+export const isGuarded = ({ before, around }: HookSet) => before.length + around.length > 0
 
 /** A static page has no server, so its hooks would never run. */
 function refuseHooks(manifest: Manifest, { views }: Routes) {

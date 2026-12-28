@@ -63,6 +63,29 @@ test('one device needs no list, and the server proves who it is', async () => {
   expect(verify('sha256', Buffer.from(`${head}.${claims}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, raw(signature))).toBe(true)
 })
 
+test('a very large answer does not come into the memory', async () => {
+  const large = Bun.gzipSync(new Uint8Array(20_000_000).fill(97))
+  let isEnded = false
+
+  const stream = new ReadableStream({
+    start: controller => controller.enqueue(large),
+    cancel: () => void (isEnded = true),
+  })
+
+  const options: BunFetchRequestInit[] = []
+
+  const fake = createPush(() => env, async (_, init) => {
+    options.push(init)
+
+    return new Response(stream, { status: 500, headers: { 'content-encoding': 'gzip' } })
+  })
+
+  const { failed } = await fake.send(at('https://push.example.com/500'), { title: 'Hello' })
+
+  expect(failed[0]!.error.message.length).toBeLessThan(250)
+  expect([isEnded, options[0]!.decompress]).toEqual([true, false])
+})
+
 test('an address of a private network receives nothing', async () => {
   const { push, requests } = service()
   const addresses = ['http://push.example.com/201', 'https://localhost/201', 'https://10.0.0.1/201', 'https://[::1]/201', 'https://db.internal/201', 'https://push.example.com:8443/201', 'none']

@@ -2,6 +2,40 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.15.0 (unreleased)
+
+This version prepares an app for production. It has the corrections of two security reviews.
+
+### Security
+
+- **A small form could stop the server.** The time to read a form grew with the square of the number of its names, so 350 KB blocked all the people for 7 seconds. 10 MB now takes less than half a second.
+- **A page of `content/` with a hook was in files that everybody can read.** `llms.txt` had its title, and the search of `@tsugo/docs` had its complete text. A page with a `before` or `around` hook is not in them now, and the build shows which pages.
+- **With Turbo, a redirect to `javascript:…` ran in the page**, if an action sent a person to an address that it did not check. A browser refuses such a redirect, and now the script does too.
+- **A `HEAD` request to a Go action kept a connection and its memory until a restart**, if the answer was larger than some KB. The same happened with an answer 304, and with a channel of Turbo. Now nobody can fill the memory of the server with them.
+- **The address of a device could fill the memory of the server with a very large answer** (`@tsugo/push-notifications`). Only the first letters of an error arrive now.
+- A Go action that returns the answer of another server does not give its `Set-Cookie` or `X-Tsugo-*` headers to the browser.
+- `keys.server.ts` stops the build if its code goes to the browser, as `report.server.tsx` already did.
+- An empty value for `:team` in `http` and `c.HTTP` is an error. Before, `/:team/remove` became the address `/remove`.
+- One connection of Turbo has at most 200 channels.
+- An answer that writes a cookie is never `public` for a cache, also if `headers` in the config says it.
+- An error outside the app never shows the error page of Bun, with folders and code. Before, `./server` without `NODE_ENV=production` could show it.
+- `headers` for a folder are also for an address with an encoding that is not valid.
+
+### Added
+
+- **`ip` in the context, `request.ip`, and `c.IP` in Go:** the address of the person, also behind a proxy. A proxy in a private network, such as Caddy in Docker, needs no configuration. For a proxy of the internet: `ipHeader: "cf-connecting-ip"` in `tsugo.config.ts`.
+- **`SESSION_SECRET_OLD`:** the new secret writes, and the old one only reads, so a change of the secret signs nobody out.
+- **Each request has an ID**, in the log, in the header `x-request-id`, in the context as `requestId`, in Go as `c.RequestID`, and in the second value of `config/errors.ts`. If the proxy sends one, tsugo keeps it.
+- **`logs: "json"`** in `tsugo.config.ts` writes each request and its errors as an object in one line.
+- **A live refresh keeps what a script changed:** a class, another attribute or a new element stays, until the server changes it. Before, a refresh removed them. The hot reload of `tsugo dev` does the same.
+
+### Changed
+
+- `ip` and `requestId` are now names of tsugo: a dep or a hook cannot give a value with one of these names.
+- The line of a request in the log has the ID at its end.
+- `null`, or a text with a half of a character, in the JSON for a Go action is an error of the person (400 or 422), and not an error 500.
+- A script that adds an element on `turbo:load` must look if it is there, because a refresh does not remove it now.
+
 ## 0.14.0 (2026-12-27)
 
 ### Added

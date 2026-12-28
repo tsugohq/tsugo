@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { comparePaths, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
+import { comparePaths, fillPath, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 
 test.each([
   ['index.tsx', '/'],
@@ -26,4 +26,12 @@ test('fixed names come before parameters', () => {
 test('parameters and shape', () => {
   expect(paramsOf('/:team/users/:id')).toEqual(['team', 'id'])
   expect(shapeOf('/a/:id')).toBe(shapeOf('/a/:slug'))
+})
+
+test('a value cannot change the address to another one', () => {
+  expect(fillPath('/:team/files/*rest', { team: 'a b', rest: 'x/y' })).toBe('/a%20b/files/x/y')
+
+  for (const team of ['', '.', '..']) expect(() => fillPath('/:team/remove', { team })).toThrow('team')
+
+  for (const rest of ['', '/', '../a']) expect(() => fillPath('/files/*rest', { rest })).toThrow('rest')
 })

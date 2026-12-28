@@ -141,12 +141,18 @@ func writeResponse(ctx context.Context, w http.ResponseWriter, result answer) {
 		headers.Del(name)
 	}
 
-	headers.Set(responseHeader, "1")
+	for name := range headers {
+		if strings.HasPrefix(name, "X-Tsugo-") {
+			headers.Del(name)
+		}
+	}
 
-	// The answer can come from another server, which must not write a message or a cookie.
-	headers.Del(flashHeader)
-	headers.Del(cookiesHeader)
-	headers.Del(replyHeader)
+	// This is the answer of another server, which must not write a cookie of the app. Only a request to the app has this header.
+	if response.Request != nil && response.Request.Header.Get(callHeader) == "" {
+		headers.Del("Set-Cookie")
+	}
+
+	headers.Set(responseHeader, "1")
 
 	if result.flash != "" {
 		headers.Set(flashHeader, result.flash)

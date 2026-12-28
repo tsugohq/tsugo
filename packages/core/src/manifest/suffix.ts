@@ -13,6 +13,9 @@ export const SERVER = /\.server\.tsx$/
 /** Comments can come before it, as before each directive of JavaScript. */
 const USE_CLIENT = /^(?:\s|\/\/[^\n]*\n|\/\*[^]*?\*\/)*(["'])use client\1/
 
+/** Each file with this name, also one that is not a component: keys.server.ts. */
+export const SERVER_ONLY = /\.server\.[jt]sx?$/
+
 /** The name without ".server", because index.server.tsx is the same page as index.tsx. */
 export const withoutServer = (file: string) => file.replace(SERVER, '.tsx')
 

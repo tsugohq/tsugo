@@ -146,6 +146,18 @@ test('the order of the hooks', async () => {
   expect(log).toEqual(['in', 'before app', 'out'])
 })
 
+test('a new SESSION_SECRET signs nobody out, while the old one is in SESSION_SECRET_OLD', async () => {
+  const NEW = 'another-secret-of-32-characters-xx'
+  const [during, after] = await Promise.all([start(files, { SESSION_SECRET: NEW, SESSION_SECRET_OLD: SECRET }), start(files, { SESSION_SECRET: NEW })])
+  const next = cookieOf(await during.ask('/sign-in', { body: { id: 'ana' } }))
+
+  const statusOf = async ({ ask }: typeof app, cookie: string) => (await ask('/account', { user: cookie })).status
+
+  expect(await Promise.all([statusOf(during, user), statusOf(during, next), statusOf(after, next), statusOf(after, user)])).toEqual([200, 200, 200, 302])
+
+  await Promise.all([during.stop(), after.stop()])
+})
+
 test('a changed cookie, or one of another secret, is no session', async () => {
   const other = await start(files, { SESSION_SECRET: 'another-secret-of-32-characters-xx' })
   const [name, value] = user.split('=')
@@ -294,6 +306,7 @@ const action = 'export default () => null'
 
 const refused: Array<[string, Files, string, Record<string, string>?]> = [
   ['no SESSION_SECRET', { 'app/actions/a.ts': action }, 'SESSION_SECRET has no value', { SESSION_SECRET: '' }],
+  ['a short SESSION_SECRET_OLD', { 'app/actions/a.ts': action }, 'it was never a SESSION_SECRET', { SESSION_SECRET_OLD: 'short' }],
   ['a short SESSION_SECRET', { 'app/actions/a.ts': action }, '32 characters', { SESSION_SECRET: 'short' }],
   ['a dep that fails', { 'app/actions/a.ts': action, 'app/deps/db.ts': 'export default { start: () => { throw new Error("no connection") } }' }, 'app/deps/db.ts did not start: no connection'],
   ['a dep without start', { 'app/actions/a.ts': action, 'app/deps/db.ts': 'export default {}' }, 'made with dep('],

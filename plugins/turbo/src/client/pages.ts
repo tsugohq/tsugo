@@ -1,9 +1,9 @@
-import { isAdded, protectAdded, rememberBody } from '@tsugo/core/client/added'
+import { fromServer, isAdded, isOfScript, protectAdded, rememberBody, rememberNext } from '@tsugo/core/client/added'
 import { PAGE } from '@tsugo/core/client/events'
 import { isOfPerson } from '@tsugo/core/client/person'
 import { ERRORS } from '@tsugo/core/runtime/visit'
 
-/** Keeps what the person wrote, and the open modals, when Turbo changes only the different parts of a page. */
+/** Keeps what the person wrote, the open modals, and what a script changed, when Turbo changes only the different parts of a page. */
 export function followPages() {
   let sent: HTMLFormElement | undefined
   let release: (() => void) | undefined
@@ -32,8 +32,25 @@ export function followPages() {
   document.addEventListener('turbo:before-morph-attribute', event => {
     const element = event.target as Element
 
-    if (isOfPerson(event.detail.attributeName, element) && !sent?.contains(element)) event.preventDefault()
+    if (sent?.contains(element)) return
+
+    if (isOfPerson(event.detail.attributeName, element) || isOfScript(event.detail.attributeName, element)) event.preventDefault()
   })
+
+  // The window comes after the document, so another part of the plugin or a script of the app already chose what happens.
+  window.addEventListener('turbo:before-morph-element', event => {
+    const { currentElement, newElement } = event.detail
+
+    if (newElement && !event.defaultPrevented) rememberNext(currentElement, newElement)
+  })
+
+  for (const name of ['turbo:before-render', 'turbo:before-frame-render', 'turbo:before-stream-render'] as const) {
+    window.addEventListener(name, ({ detail }) => {
+      const { render } = detail as { render: (...parts: unknown[]) => unknown }
+
+      Object.assign(detail, { render: (...parts: unknown[]) => fromServer(() => render(...parts)) })
+    })
+  }
 
   document.addEventListener('turbo:render', () => {
     if (release) release()

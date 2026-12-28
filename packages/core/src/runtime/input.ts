@@ -88,13 +88,15 @@ export function isForm(request: Request): boolean {
 
 /** A name that is there two times becomes a list. */
 function toObject(data: URLSearchParams | FormData): Record<string, unknown> {
-  const values = new Map<string, unknown>()
+  const lists = new Map<string, unknown[]>()
 
-  for (const name of new Set(data.keys())) {
-    const all = data.getAll(name)
+  // getAll() reads all the names again, so with many names a small form would stop the server.
+  for (const [name, value] of data.entries()) {
+    const list = lists.get(name)
 
-    values.set(name, all.length === 1 ? all[0] : all)
+    if (list) list.push(value)
+    else lists.set(name, [value])
   }
 
-  return Object.fromEntries(values)
+  return Object.fromEntries([...lists].map(([name, list]) => [name, list.length === 1 ? list[0] : list]))
 }

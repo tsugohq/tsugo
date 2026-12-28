@@ -2,10 +2,13 @@ import { encrypt, LARGEST } from '@tsugo/push-notifications/encrypt'
 import { createSigner } from '@tsugo/push-notifications/sign'
 import type { Device, Message, Result } from '@tsugo/push-notifications/types'
 
-type Fetch = (url: string, init: RequestInit) => Promise<Response>
+type Fetch = (url: string, init: BunFetchRequestInit) => Promise<Response>
 
 const DAY = 24 * 60 * 60
 const TIMEOUT = 10_000
+
+/** Bytes. */
+const LONGEST_REASON = 200
 
 /** So many requests at the same time. */
 const LANES = 50
@@ -35,14 +38,19 @@ export function createPush(read: () => Record<string, string | undefined>, send:
           headers: { 'authorization': authorize(device.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', 'ttl': String(ttl), urgency },
           body: encrypt(text, device),
           redirect: 'manual',
+
+          // The address is from a person. A small compressed answer can be very large.
+          decompress: false,
           signal: AbortSignal.timeout(TIMEOUT),
         })
 
-        if (response.ok) return result.sent.push(device)
+        const isGone = response.status === 404 || response.status === 410
 
-        if (response.status === 404 || response.status === 410) return result.gone.push(device)
+        if (!response.ok && !isGone) throw new Error(`The push service answered ${response.status}: ${await readStart(response)}`)
 
-        throw new Error(`The push service answered ${response.status}: ${(await response.text()).slice(0, 200)}`)
+        void response.body?.cancel()
+
+        return (isGone ? result.gone : result.sent).push(device)
       }
 
       const queue = (Array.isArray(to) ? to : [to]).values()
@@ -62,6 +70,16 @@ export function createPush(read: () => Record<string, string | undefined>, send:
       return result
     },
   }
+}
+
+/** The first letters of an answer. The rest never arrives. */
+async function readStart({ body }: Response): Promise<string> {
+  const reader = body?.getReader()
+  const { value } = (await reader?.read()) ?? {}
+
+  void reader?.cancel()
+
+  return new TextDecoder().decode(value?.slice(0, LONGEST_REASON))
 }
 
 /** The address comes from a browser, so it must not bring this server to a private network. */

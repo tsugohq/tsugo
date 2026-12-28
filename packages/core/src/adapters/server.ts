@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path'
 
 import { compress, sendFile } from '@tsugo/core/adapters/compress'
 import { findFile } from '@tsugo/core/adapters/files'
+import { createLog } from '@tsugo/core/adapters/log'
 import { openPort } from '@tsugo/core/adapters/port'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { createBridge } from '@tsugo/core/bridge/process'
@@ -15,9 +16,11 @@ import type { Assets } from '@tsugo/core/runtime/assets'
 import { connect, type Modules } from '@tsugo/core/runtime/connect'
 import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
+import { drop } from '@tsugo/core/runtime/drop'
 import { isKnown } from '@tsugo/core/runtime/etag'
 import { addHeaders, headersFor, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
 import { createReporter } from '@tsugo/core/runtime/report'
+import { readSecrets } from '@tsugo/core/runtime/seal'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
 import type { Initializer } from '@tsugo/core/runtime/types'
@@ -46,6 +49,7 @@ const TASKS_LIMIT = 40_000
 
 const PUBLIC_PATH = '/_tsugo/'
 const REVALIDATE = 'public, max-age=0, must-revalidate'
+const PRIVATE = 'private, no-cache'
 
 /** Seconds without data. The 10 of Bun would stop an action that waits for another server. */
 const IDLE = 60
@@ -61,9 +65,8 @@ export async function createServer({ modules, manifest, config, assets, go, text
   const policy = policyOf(config, env)
   const headersOf = headersFor(config.headers)
 
-  if (!env.SESSION_SECRET) throw new TsugoError('SESSION_SECRET has no value. Make one with: openssl rand -hex 32')
-
-  const sessions = await createSessions(env.SESSION_SECRET, url.startsWith('https:'), new URL(url).hostname)
+  const log = createLog(config.logs)
+  const sessions = await createSessions(readSecrets(env), url.startsWith('https:'), new URL(url).hostname)
   const bridge = go && createBridge(join(folder, 'actions'), env)
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, ...bridge! })
 
@@ -85,9 +88,10 @@ export async function createServer({ modules, manifest, config, assets, go, text
   })
 
   const onError = (error: unknown, request: Request) => {
+    log.error(error, request)
     report(error, request)
 
-    return answerError(error, request)
+    return answerError(request)
   }
 
   const app = createApp({ routes, settings, assets, sessions, deps: values, url, maxBody: config.maxBody, onError })
@@ -136,7 +140,11 @@ export async function createServer({ modules, manifest, config, assets, go, text
 
     const response = withHeaders(await app.fetch(request), own, policy)
 
-    if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) return new Response(null, { status: 304, headers: response.headers })
+    if (isRead && response.status === 200 && isKnown(request, response.headers.get('etag'))) {
+      drop(response)
+
+      return new Response(null, { status: 304, headers: response.headers })
+    }
 
     return compress(request, response)
   }
@@ -152,12 +160,17 @@ export async function createServer({ modules, manifest, config, assets, go, text
   // Bun stops what is larger than all the limits, before it arrives. The app looks at the limit of each route.
   const maxBody = Math.max(config.maxBody, ...routes.actions.map(({ maxBody = 0 }) => maxBody))
 
-  return { fetch, socketFor, runTasks, report, maxBody, leave: app.close, stop: close }
+  const onSocketError = (error: unknown) => {
+    log.error(error)
+    report(error)
+  }
+
+  return { fetch, socketFor, runTasks, onSocketError, log, maxBody, leave: app.close, stop: close }
 }
 
 /** Starts what the command asks for. Gives the address, and the function that closes the server and the deps. */
 export async function openServer(input: ServerInput, folder: string, env: Environment, { hasPages, folders, only }: Command = PAGES) {
-  const { fetch, socketFor, runTasks, report, maxBody, leave, stop } = await createServer(input, folder, env)
+  const { fetch, socketFor, runTasks, onSocketError, log, maxBody, leave, stop } = await createServer(input, folder, env)
   let isClosing = false
 
   const tasks = await runTasks(folders, only).catch(async error => {
@@ -172,6 +185,7 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
     hostname: env.HOST ?? '0.0.0.0',
     maxRequestBodySize: maxBody,
     idleTimeout: IDLE,
+    ipHeader: input.config.ipHeader,
 
     async fetch(request, server) {
       const start = performance.now()
@@ -182,13 +196,12 @@ export async function openServer(input: ServerInput, folder: string, env: Enviro
 
       if (new URL(request.url).pathname === HEALTH && response.ok) return response
 
-      // Only the path: the rest of an address can have a token.
-      console.log(`${request.method} ${new URL(request.url).pathname} ${response.status} ${Math.round(performance.now() - start)}ms`)
+      log.answer(request, response.status, Math.round(performance.now() - start))
 
       return response
     },
 
-    onError: report,
+    onError: onSocketError,
 
     // A page that comes back during the stop goes to the next server.
     socketFor: request => (isClosing ? new Response(null, { status: 503 }) : socketFor(request)),
@@ -263,9 +276,7 @@ function commandOf([name, only, ...rest]: string[], input: ServerInput): Command
 }
 
 /** The log has the error, and the user sees only that there was one. */
-function answerError(error: unknown, request: Request): Response {
-  console.error(`${request.method} ${new URL(request.url).pathname}`, error)
-
+function answerError(request: Request): Response {
   if (request.headers.get('accept')?.includes('text/html')) {
     return new Response('<!doctype html><title>Error</title><h1>Something went wrong</h1><p>Try again in a moment.</p>', {
       status: 500,
@@ -280,9 +291,13 @@ function withHeaders(response: Response, own: Record<string, string>, policy?: s
   const result = new Response(response.body, response)
 
   // The app can permit a cache for a year, but not for an error of this moment.
-  if (response.status >= 400) addHeaders(result.headers, { 'cache-control': 'private, no-cache' })
+  if (response.status >= 400) addHeaders(result.headers, { 'cache-control': PRIVATE })
 
-  addHeaders(result.headers, { ...OF_SERVER, 'cache-control': 'private, no-cache', ...own })
+  addHeaders(result.headers, { ...OF_SERVER, 'cache-control': PRIVATE, ...own })
+
+  // A cache between the server and the people would give the session of one person to the others.
+  if (result.headers.has('set-cookie') && !/\b(private|no-store)\b/i.test(result.headers.get('cache-control')!)) result.headers.set('cache-control', PRIVATE)
+
   addPolicy(result.headers, policy)
 
   return result

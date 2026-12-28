@@ -5,7 +5,13 @@ export async function runBuild(root: string, target?: string) {
   const result = await build(root, target)
   const time = `(${Math.round(performance.now() - start)} ms)`
 
-  if (result.output === 'server') return console.log(`✓ ${result.routes} routes in ${result.out}/server ${time}`)
+  if (result.output === 'server') {
+    const { guarded, routes, out } = result
+
+    if (guarded.length) console.log(`! A "before" or "around" hook can refuse a person on ${guarded.length === 1 ? 'this page' : 'these pages'}, so llms.txt and the search of the docs do not have ${guarded.length === 1 ? 'it' : 'them'}: ${guarded.join(', ')}`)
+
+    return console.log(`✓ ${routes} routes in ${out}/server ${time}`)
+  }
 
   for (const page of result.pages) console.log(`  ${page}`)
 

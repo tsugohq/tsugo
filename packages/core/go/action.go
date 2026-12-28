@@ -35,6 +35,12 @@ type Ctx[C any] struct {
 	// Response has the status and the headers of the answer: c.Response.Status = http.StatusCreated.
 	Response Response
 
+	// IP is the address of the person, without the proxies.
+	IP string
+
+	// RequestID is the name of this request in the log of the app.
+	RequestID string
+
 	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
@@ -65,6 +71,9 @@ type Route struct {
 }
 
 type call struct {
+	IP        string `json:"ip"`
+	RequestID string `json:"requestId"`
+
 	Context jsontext.Value `json:"context"`
 	Input   jsontext.Value `json:"input"`
 
@@ -104,7 +113,7 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				}
 			}()
 
-			c := &Ctx[C]{Context: ctx, HTTP: call.http, Cookies: newCookies(call.Cookies, call.open), Response: Response{Header: http.Header{}}}
+			c := &Ctx[C]{Context: ctx, IP: call.IP, RequestID: call.RequestID, HTTP: call.http, Cookies: newCookies(call.Cookies, call.open), Response: Response{Header: http.Header{}}}
 
 			defer func() {
 				result.flash = c.Flash.header()

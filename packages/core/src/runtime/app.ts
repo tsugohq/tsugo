@@ -9,7 +9,9 @@ import { OFFLINE } from '@tsugo/core/pwa/head'
 import { backToForm, runAction } from '@tsugo/core/runtime/action'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import { limitBody, tooLarge } from '@tsugo/core/runtime/body'
+import { asSame, callerOf, setCaller } from '@tsugo/core/runtime/caller'
 import { createCookies } from '@tsugo/core/runtime/cookies'
+import { drop, withoutBody } from '@tsugo/core/runtime/drop'
 import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
@@ -25,7 +27,7 @@ import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import type { ActionRoute, Initializer, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
-import { ERRORS, forVisit, visitOf } from '@tsugo/core/runtime/visit'
+import { ERRORS, forVisit, GO, visitOf } from '@tsugo/core/runtime/visit'
 
 export type AppParts = {
   routes: Routes
@@ -118,7 +120,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     }
 
     // An action on the server can call each action, so the address decides, and not the host.
-    const next = new Request(new URL(path, request.url), { ...init, headers })
+    const next = asSame(new Request(new URL(path, request.url), { ...init, headers }), request)
 
     own.add(next)
 
@@ -131,8 +133,9 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const cookies = cookiesOf(request)
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
+    const { ip, id: requestId } = callerOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
+    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
 
     return sessions ? sessions.save(session, cookies.save(response)) : response
   }
@@ -217,7 +220,13 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     // Without content-length, the action read a part of the body, and then got an error or data that is not valid.
     return response.then(
-      result => (isTooLarge() ? refuseSize(route) : result),
+      result => {
+        if (!isTooLarge()) return result
+
+        drop(result)
+
+        return refuseSize(route)
+      },
       error => {
         if (isTooLarge()) return refuseSize(route)
 
@@ -296,7 +305,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     }
 
     for (const { path, method, formats, run } of all) {
-      app.on(method, patternOf(path), (c, next) => (fits(formats, c.req.param()) ? run(c.req.raw, c.req.param()) : next()))
+      app.on(method, patternOf(path), async (c, next) => (fits(formats, c.req.param()) ? withoutBody(c.req.raw, await run(c.req.raw, c.req.param())) : next()))
     }
 
     // The address exists, but not with this method.
@@ -326,7 +335,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       })
     }
 
-    app.notFound(c => {
+    app.notFound(async c => {
       const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
       const correct = isPage ? withoutSlash(c.req.url) : null
 
@@ -335,17 +344,20 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       // A program that did not ask for HTML, such as a client of an API, gets JSON. A static site asks for the page to write it.
       const wantsPage = isPage && (!sessions || c.req.header('accept')?.includes('text/html'))
 
-      return wantsPage ? missing(c.req.raw) : Response.json({ ok: false, errors: {} }, { status: 404 })
+      return wantsPage ? withoutBody(c.req.raw, await missing(c.req.raw)) : Response.json({ ok: false, errors: {} }, { status: 404 })
     })
 
-    app.onError((error, c) => fail(error, c.req.raw))
+    app.onError(async (error, c) => withoutBody(c.req.raw, await fail(error, c.req.raw)))
 
     return app
   }
 
   const pathOf = (request: Request) => {
     const area = hostArea(request)
-    const path = safeDecode(new URL(request.url).pathname) ?? ''
+    const { pathname } = new URL(request.url)
+
+    // Without the real text, the address still belongs to its folder.
+    const path = safeDecode(pathname) ?? pathname
 
     return area && areaOf(path, subdomains) !== area ? `/${area}${path === '/' ? '' : path}` : path
   }
@@ -377,7 +389,18 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   }
 
   return {
-    fetch: async request => forVisit(request, await apps[hostArea(request)]!.fetch(request), urlOf(request)),
+    async fetch(request) {
+      // Only a server knows the caller.
+      setCaller(request, callerOf(request))
+
+      const response = await apps[hostArea(request)]!.fetch(request)
+
+      // Only forVisit() writes this address. An action can give the answer of another server.
+      if (response.headers.has(GO)) response.headers.delete(GO)
+
+      return forVisit(request, response, urlOf(request))
+    },
+
     pathOf,
     socketFor,
     close,

@@ -1,5 +1,5 @@
 import { TsugoError } from '@tsugo/core/errors'
-import { createEncrypter, createSigner } from '@tsugo/core/runtime/seal'
+import { createEncrypter, createSigner, type Secrets } from '@tsugo/core/runtime/seal'
 
 export type CookieOptions = {
   /** Seconds. Without it and without "expires", the cookie goes away with the browser. */
@@ -78,9 +78,9 @@ const TEXT = /^[\x20-\x3a\x3c-\x7e]*$/
 
 type Site = { secure: boolean; host?: string }
 
-/** Gives the function that opens the cookies of a request. Without a secret, the site is static. */
-export function createCookies(secret: string | undefined, { secure, host }: Site): (request?: Request) => CookieJar {
-  const keepers = secret === undefined ? undefined : { signed: createSigner(secret, 'tsugo signed cookie 1'), encrypted: createEncrypter(secret, 'tsugo encrypted cookie 1') }
+/** Gives the function that opens the cookies of a request. Without secrets, the site is static. */
+export function createCookies(secrets: Secrets | undefined, { secure, host }: Site): (request?: Request) => CookieJar {
+  const keepers = secrets && { signed: createSigner(secrets, 'tsugo signed cookie 1'), encrypted: createEncrypter(secrets, 'tsugo encrypted cookie 1') }
 
   return request => {
     const values = readCookies(request)

@@ -261,6 +261,14 @@ func TestHTTPRefusesAMistake(t *testing.T) {
 			_, err := h.Get[None]("/orders/:id", Request{Params: map[string]string{"id": ".."}})
 			return err
 		},
+		`"team" is empty`: func() error {
+			_, err := h.Get[None]("/:team/remove", Request{Params: map[string]string{"team": ""}})
+			return err
+		},
+		`"rest" is empty`: func() error {
+			_, err := h.Get[None]("/files/*rest", Request{Params: map[string]string{"rest": "/"}})
+			return err
+		},
 		"give one tsugo.Request": func() error { _, err := h.Get[None]("/a", Request{}, Request{}); return err },
 		"goes only one time": func() error {
 			_, err := h.Post[None]("/a", Request{Body: strings.NewReader("a"), Retry: 1})
@@ -503,6 +511,14 @@ func TestAnActionGivesACompleteAnswer(t *testing.T) {
 		},
 	}
 
+	other := reply(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Set-Cookie", "session=evil")
+		w.Header().Set("X-Tsugo-Go", "https://evil.example")
+		w.Header().Set("X-Other", "1")
+	})
+
+	answers["other"] = func() (*http.Response, error) { return http.Get(other) }
+
 	list := make([]Route, 0, len(answers))
 
 	for name, answer := range answers {
@@ -531,6 +547,10 @@ func TestAnActionGivesACompleteAnswer(t *testing.T) {
 		t.Cleanup(func() { _ = response.Body.Close() })
 
 		return response
+	}
+
+	if header := ask("other").Header; header.Get("Set-Cookie") != "" || header.Get("X-Tsugo-Go") != "" || header.Get("X-Other") != "1" {
+		t.Error("another server wrote", header)
 	}
 
 	file := ask("file")

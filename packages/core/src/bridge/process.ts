@@ -215,9 +215,9 @@ async function startProgram(binary: string, env: Record<string, string | undefin
   const appSocket = join(folder, 'app')
   const app = openApp(appSocket, parts)
 
-  // The Go program does not need the key of the sessions.
+  // The Go program does not need the keys of the sessions.
   const child = Bun.spawn([binary], {
-    env: { ...env, SESSION_SECRET: undefined, TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
+    env: { ...env, SESSION_SECRET: undefined, SESSION_SECRET_OLD: undefined, TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',

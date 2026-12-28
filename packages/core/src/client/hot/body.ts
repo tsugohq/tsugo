@@ -1,6 +1,6 @@
 import { Idiomorph } from 'idiomorph'
 
-import { isAdded, protectAdded } from '@tsugo/core/client/added'
+import { fromServer, isAdded, isOfScript, protectAdded, rememberNext } from '@tsugo/core/client/added'
 import { type Change, changeIsland, isIsland } from '@tsugo/core/client/children'
 import { isOfPerson } from '@tsugo/core/client/person'
 
@@ -23,17 +23,28 @@ export function changeBody(next: Document) {
   // The children of an island can contain other islands, so a change can add more work.
   const work: Change[] = [{ element: document.body, html: next.body.innerHTML }]
 
-  for (const { element, html } of work) {
+  const change = ({ element, html }: Change) => {
     Idiomorph.morph(element, html, {
       morphStyle: 'innerHTML',
 
       callbacks: {
-        beforeNodeMorphed: (old: Node, node: Node) => !isIsland(old) || !isIsland(node) || changeOrStop(old, node, work),
+        beforeNodeMorphed(old: Node, node: Node) {
+          if (isIsland(old) && isIsland(node) && !changeOrStop(old, node, work)) return false
+
+          if (old instanceof Element && node instanceof Element) rememberNext(old, node)
+
+          return true
+        },
+
         beforeNodeRemoved: (node: Node) => !isAdded(node),
-        beforeAttributeUpdated: (name: string, element: Element) => !isOfPerson(name, element),
+        beforeAttributeUpdated: (name: string, element: Element) => !isOfPerson(name, element) && !isOfScript(name, element),
       },
     })
   }
+
+  fromServer(() => {
+    for (const item of work) change(item)
+  })
 
   release()
 }

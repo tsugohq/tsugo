@@ -152,7 +152,7 @@ test('with other copies, each change goes out encrypted, and a text from outside
   let get: Parameters<Messenger['subscribe']>
 
   const messenger: Messenger = { publish: text => sent.push(text), subscribe: (...values) => void (get = values) }
-  const sealer = (purpose: string) => createSealer('a-secret-of-32-characters-or-more!', purpose)
+  const sealer = (purpose: string) => createSealer({ now: 'a-secret-of-32-characters-or-more!' }, purpose)
   const [mine, wrong] = await Promise.all([sealer('tsugo turbo 1'), sealer('other')])
   const change = { name: 'a', html: '<b>two</b>', id: 'other-1' }
 

@@ -8,7 +8,12 @@ import { type Errors, Invalid, readBody } from '@tsugo/core/runtime/input'
 import { answerWith, EMPTY, type Reply } from '@tsugo/core/runtime/reply'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 
-type Ctx = Record<string, unknown> & { request: Request; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
+type Ctx = Record<string, unknown> & { request: Request; ip?: string; requestId?: string; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
+
+/** JSON can have a half of a character, and Go refuses the complete call. A person can also write these letters themselves. */
+const BROKEN = /\\ud[89a-f][\da-f]{2}/
+
+const isBroken = (value: unknown): boolean => (typeof value === 'string' ? !value.isWellFormed() : typeof value === 'object' && value !== null && Object.entries(value).some(([name, item]) => !name.isWellFormed() || isBroken(item)))
 
 /** The Go function as an action. The hooks run before it, in TypeScript. */
 export function goAction({ name, context }: GoRoute, send: GoSend) {
@@ -17,11 +22,14 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     if (body instanceof Invalid) return body
 
-    const file = Object.entries(body.value as object).find(([, value]) => [value].flat().some(item => item instanceof Blob))
+    const file = Object.entries(body.value ?? {}).find(([, value]) => [value].flat().some(item => item instanceof Blob))
 
     if (file) return new Invalid({ [file[0]]: ['A Go action cannot receive a file'] })
 
-    const call = JSON.stringify({ context: pick(context, ctx), input: body.value, text: body.isText, cookies: ctx.cookies.all() })
+    const call = JSON.stringify({ ip: ctx.ip, requestId: ctx.requestId, context: pick(context, ctx), input: body.value, text: body.isText, cookies: ctx.cookies.all() })
+
+    if (BROKEN.test(call) && isBroken(body.value)) return new Invalid({ input: ['The text is not valid'] }, 400)
+
     const response = await send(name, call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies })
 
     flashFrom(response.headers, ctx.flash)
@@ -57,11 +65,7 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 function ownResponse({ body, status, headers: all }: Response): Response {
   const headers = new Headers(all)
 
-  headers.delete('x-tsugo-response')
-  headers.delete(FLASH_HEADER)
-  headers.delete(COOKIES_HEADER)
-  headers.delete(REPLY_HEADER)
-  headers.delete('transfer-encoding')
+  for (const name of ['x-tsugo-response', FLASH_HEADER, COOKIES_HEADER, REPLY_HEADER, 'transfer-encoding']) headers.delete(name)
 
   return new Response(EMPTY.has(status) ? null : body, { status, headers })
 }

@@ -8,7 +8,7 @@ import { buildStatic, makeApp, removeApps, routesFile, SECRET, SERVER } from '@t
 
 afterAll(removeApps)
 
-const open = createCookies(SECRET, { secure: true, host: 'www.example.com' })
+const open = createCookies({ now: SECRET }, { secure: true, host: 'www.example.com' })
 
 const requestWith = (cookie: string) => new Request('https://example.com', { headers: { cookie } })
 const written = (jar: ReturnType<typeof open>) => jar.save(new Response()).headers.getSetCookie()
@@ -55,7 +55,7 @@ describe('one cookie', () => {
 
   test('"all" gives no domain where a browser would refuse it', () => {
     for (const host of ['localhost', '127.0.0.1']) {
-      const jar = createCookies(SECRET, { secure: false, host })()
+      const jar = createCookies({ now: SECRET }, { secure: false, host })()
 
       jar.set('a', 'b', { domain: 'all' })
 
@@ -89,7 +89,7 @@ describe('signed and encrypted', () => {
 
     const text = written(jar)[0]!.slice(5).split(';')[0]!
     const changed = (text[0] === 'A' ? 'B' : 'A') + text.slice(1)
-    const other = createCookies(`${SECRET}2`, { secure: true })
+    const other = createCookies({ now: `${SECRET}2` }, { secure: true })
     const read = (cookie: string, from = open) => from(requestWith(cookie))[kind].get('user')
 
     expect(read(`user=${text}`)).toBe('ana')
@@ -98,6 +98,27 @@ describe('signed and encrypted', () => {
     // The value of one cookie is not good for another name, or for the other kind.
     expect(open(requestWith(`admin=${text}`))[kind].get('admin')).toBeUndefined()
     expect(open(requestWith(`user=${text}`))[kind === 'signed' ? 'encrypted' : 'signed'].get('user')).toBeUndefined()
+  })
+
+  test.each(['signed', 'encrypted'] as const)('during a change of the key, the old one still reads: %s', kind => {
+    const NEW = `${SECRET}2`
+    const before = open()
+
+    before[kind].set('user', 'ana')
+
+    const [old] = written(before)[0]!.split(';') as [string]
+    const during = createCookies({ now: NEW, old: SECRET }, { secure: true })
+    const jar = during(requestWith(old))
+
+    expect(jar[kind].get('user')).toBe('ana')
+
+    // What it writes needs only the new key.
+    jar[kind].set('user', 'bia')
+
+    const [next] = written(jar)[0]!.split(';') as [string]
+    const after = createCookies({ now: NEW }, { secure: true })
+
+    expect([after(requestWith(next))[kind].get('user'), after(requestWith(old))[kind].get('user')]).toEqual(['bia', undefined])
   })
 
   test('an old value reads as nothing, also if somebody kept it', async () => {
