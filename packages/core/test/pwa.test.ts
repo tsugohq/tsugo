@@ -196,7 +196,7 @@ test('with "pwa: false", the worker of an old version removes itself', async () 
 test('the server answers the offline page without the hooks and without the user', async () => {
   const root = await pwaApp({
     'tsugo.config.ts': SERVER,
-    'app/hooks/index.ts': 'export const before = [() => new Response(null, { status: 401 })]',
+    'app/hooks/index.ts': 'export const before = [{ action: () => new Response(null, { status: 401 }) }]',
     'app/views/_offline.tsx': page('You are offline'),
     'app/views/_layout.tsx': 'export const load = ({ session }) => ({ id: session.get("id") ?? "nobody" })\nexport default ({ id, children }) => <html><body>{id}{children}</body></html>',
   })

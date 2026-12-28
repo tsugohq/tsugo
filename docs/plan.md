@@ -123,7 +123,7 @@ A page can export `load`. It has the same shape as an action.
 ```tsx
 import { signedIn } from '@/lib/hooks'
 
-export const before = [signedIn]
+export const before = [{ action: signedIn }]
 
 export async function load({ user, db, params }: Load) {
   const order = await db.orders.find(params.id, user.id)
@@ -204,7 +204,10 @@ import { z } from 'zod'
 
 import { isOwner, signedIn } from '@/lib/hooks'
 
-export const before = [signedIn, isOwner]
+export const before = [
+  { action: signedIn },
+  { action: isOwner },
+]
 
 export const schema = z.object({
   confirm: z.literal('DELETE'),
@@ -236,6 +239,8 @@ around → before (area) → before (file) → input → action or load → afte
 ```
 
 - The arrays join from general to specific, one time, when the app starts.
+- A hook is `{ action, only, except, if, unless }`. Without a condition, it is for all. `only` and `except` have
+  names of functions, for a file with many actions. There is no other form.
 - A `before` hook can stop the request with a `Response`, or return an object that joins the context.
 - A function that is in two levels runs one time.
 - Two hooks that return the same key are an error.
@@ -621,7 +626,7 @@ export default routes(({ post, patch }) => {
 // app/hooks/messages.ts: protects the pages, the actions and the channel. It gives "user".
 import { signedIn } from '@/lib/hooks'
 
-export const before = [signedIn]
+export const before = [{ action: signedIn }]
 ```
 
 ```ts

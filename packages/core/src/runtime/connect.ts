@@ -10,7 +10,7 @@ import type { Plugin, PluginServer, PluginTasks } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
-import { HOOKS, type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
+import { HOOK_KEYS, HOOKS, hooksFor, type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
 import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
@@ -185,7 +185,7 @@ function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[
 
   if (entry.go) return { ...route, run: goAction(go!.routes.find(({ name }) => name === `${method} ${path}`)!, go!.send), hooks: hooksOf(entry.hooks) }
 
-  if (part) return { ...route, ...partOf(modules, file, part), hooks: hooksOf(entry.hooks, hooksOfFile(modules, file)) }
+  if (part) return { ...route, ...partOf(modules, file, part), hooks: hooksOf(entry.hooks, hooksOfPart(modules, file, part)) }
 
   const old = [...METHODS, 'origin'].find(name => name in (modules[file] ?? {}))
 
@@ -220,13 +220,13 @@ function partOf(modules: Modules, file: string, part: string): Pick<ActionRoute,
   return { run: run as ActionRoute['run'], schema: (schemas as Record<string, Schema>)[part] }
 }
 
-/** The hooks are for all the functions of the file. */
-function hooksOfFile(modules: Modules, file: string): Partial<HookSet> {
+/** The hooks of the file that are for this function. */
+function hooksOfPart(modules: Modules, file: string, part: string): HookSet {
   const module = modules[file] as Record<string, unknown>
 
-  checkHooks(module, file)
+  checkHooks(module, file, Object.keys(module).filter(name => typeof module[name] === 'function'))
 
-  return module
+  return hooksFor(part, module)
 }
 
 function isSchema(value: unknown): value is Schema {
@@ -258,12 +258,48 @@ function checkSeo(seo: unknown, file: string) {
   if (unknown) throw new TsugoError(`${file}: "seo" has no value "${unknown}". It can have: ${SEO_NAMES.join(', ')}`)
 }
 
-function checkHooks(module: Record<string, unknown>, file: string) {
+/** A hook with a mistake would protect nothing, and say nothing. So it stops the build. "parts" has the functions of a file with many actions. */
+function checkHooks(module: Record<string, unknown>, file: string, parts?: string[]) {
   for (const name of HOOKS) {
     const list = module[name]
 
-    if (list !== undefined && !(Array.isArray(list) && list.every(hook => typeof hook === 'function'))) {
-      throw new TsugoError(`${file}: "${name}" must be a list of functions`)
-    }
+    if (list === undefined) continue
+
+    if (!Array.isArray(list)) throw new TsugoError(`${file}: "${name}" must be a list, for example [{ action: signedIn }]`)
+
+    for (const hook of list) checkHook(hook, `${file}: "${name}"`, parts)
+  }
+}
+
+function checkHook(hook: unknown, place: string, parts?: string[]) {
+  if (typeof hook === 'function') throw new TsugoError(`${place} has a function. Write { action: ${hook.name || '() => { ... }'} }`)
+
+  if (typeof hook !== 'object' || hook === null) throw new TsugoError(`${place} must have only objects, for example { action: signedIn }`)
+
+  const { action, ...others } = hook as Record<string, unknown>
+  const unknown = Object.keys(others).find(key => !HOOK_KEYS.includes(key))
+
+  if (unknown) throw new TsugoError(`${place} has no value "${unknown}". It can have: ${HOOK_KEYS.join(', ')}`)
+
+  if (typeof action !== 'function') throw new TsugoError(`${place} needs a function in "action", for example { action: signedIn }`)
+
+  for (const key of ['if', 'unless']) {
+    if (key in others && typeof others[key] !== 'function') throw new TsugoError(`${place}: "${key}" must be a function, for example ({ query }) => query.has('full')`)
+  }
+
+  if ('only' in others && 'except' in others) throw new TsugoError(`${place} has "only" and "except" in the same hook. Use one of them.`)
+
+  for (const key of ['only', 'except']) {
+    if (key in others) checkNames(others[key], `${place}: "${key}"`, parts)
+  }
+}
+
+function checkNames(names: unknown, place: string, parts?: string[]) {
+  if (!parts) throw new TsugoError(`${place} is for a file of app/actions with many functions. Here, use "if" or "unless".`)
+
+  if (!Array.isArray(names) || !names.length) throw new TsugoError(`${place} must be a list of names, for example ['show']`)
+
+  for (const name of names) {
+    if (!parts.includes(name)) throw new TsugoError(`${place} has "${name}", but the file exports no function with this name. It has: ${parts.join(', ')}`)
   }
 }

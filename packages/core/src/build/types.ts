@@ -81,7 +81,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
 
     const type = actionOf({ file, part })
 
-    add(placeOf({ file, part }), `ActionCheck<${listOf([...hooks, file])}, ${type}> = null! as RunOf<${type}>`)
+    add(placeOf({ file, part }), `ActionCheck<${listOf([...hooks, file])}, ${type}${part ? `, ${JSON.stringify(part)}` : ''}> = null! as RunOf<${type}>`)
   }
 
   const files = [...manifest.views.filter(({ content }) => !content), ...manifest.actions.filter(({ go }) => !go), ...manifest.ofPlugins, ...manifest.hooks].map(({ file }) => file)

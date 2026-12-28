@@ -33,10 +33,15 @@ const base: Files = {
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { id: string }\n}',
   'app/hooks/account.ts': `
     import type { Context } from '@tsugo/core'
-    export const before = [({ session }: Context) => {
-      const id = session.get('id')
-      return id ? { user: { id, password: 'HIDDEN', since: new Date(0) } } : Response.json({ ok: false }, { status: 401 })
-    }]
+    export const before = [
+      {
+        action: ({ session }: Context) => {
+          const id = session.get('id')
+
+          return id ? { user: { id, password: 'HIDDEN', since: new Date(0) } } : Response.json({ ok: false }, { status: 401 })
+        },
+      },
+    ]
   `,
   'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')"),
   'app/actions/in.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ session }: Action) => { session.set("id", "ana") }',
@@ -209,7 +214,7 @@ test('parameters, other methods, another package and an open origin', async () =
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/all', 'account/all')", "destroy('/orders/:id', 'orders/remove', { origin: 'any' })"),
     'app/actions/orders/remove.go': 'package orders\n\nimport . "go.tsugo.dev/sdk"\n\nfunc Remove(*Ctx[None], None) (None, error) { return None{}, nil }\n',
     'app/views/index.tsx': page('home'),
-    'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
+    'app/hooks/account.ts': 'export const before = [{ action: ({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 }) }]',
     'app/lib/names/names.go': 'package names\n\nfunc Of(id string) string { return "order " + id }\n',
     'app/lib/names/names_test.go': 'package names\n\nfunc broken( {\n',
     'app/actions/orders/id_/index.go': `package order
@@ -641,7 +646,7 @@ test('c.Response changes the status and the headers, as response in TypeScript',
   const root = await goApp({
     ...inGo,
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')"),
-    'app/hooks/index.ts': 'import type { Context } from "@tsugo/core"\nexport const before = [({ response }: Context) => { response.headers.set("x-limit", "100") }]',
+    'app/hooks/index.ts': 'import type { Context } from "@tsugo/core"\nexport const before = [{ action: ({ response }: Context) => { response.headers.set("x-limit", "100") } }]',
     'app/actions/made.go': action('Made', 'map[string]int', '\tc.Response.Status = http.StatusCreated\n\tc.Response.Header.Set("Content-Type", "application/vnd.api+json")\n\tc.Response.Header.Add("Set-Cookie", "a=1")\n\tc.Response.Header.Add("Set-Cookie", "b=2")\n\n\treturn map[string]int{"id": 1}, nil'),
     'app/actions/accepted.go': action('Accepted', 'tsugo.None', '\tc.Response.Status = http.StatusAccepted\n\n\treturn tsugo.None{}, nil'),
     'app/actions/lost.go': action('Lost', 'tsugo.None', '\tc.Response.Status = http.StatusCreated\n\n\treturn tsugo.None{}, tsugo.ErrNotFound'),
@@ -662,6 +667,7 @@ test('c.Response changes the status and the headers, as response in TypeScript',
 
   expect([made.status, made.headers.get('content-type'), made.headers.getSetCookie(), await made.json()]).toEqual([201, 'application/vnd.api+json', ['a=1', 'b=2'], { id: 1 }])
   expect(await of('/made')).toEqual([201, '42', '100'])
+  expect((await ask('/made', { headers: { 'accept-encoding': 'gzip' } })).headers.has('content-encoding')).toBe(false)
   expect(await of('/accepted')).toEqual([202, '42', '100'])
   expect(await of('/lost')).toEqual([404, '42', '100'])
   expect(await of('/own')).toEqual([202, '7', '100'])

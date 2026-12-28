@@ -14,7 +14,7 @@ const FILES: Files = {
   'tsugo.config.ts': SERVER,
   'config/routes.ts': routesFile("post('/save', 'save')").replace('{ get,', '{ subdomain, get,').replace("post('/save'", "subdomain('admin')\n  post('/save'"),
   'app/actions/save.ts': 'export default () => ({ ok: true })',
-  'app/hooks/account.ts': 'import { redirect } from "@tsugo/core"\nexport const before = [() => redirect("/sign-in")]',
+  'app/hooks/account.ts': 'import { redirect } from "@tsugo/core"\nexport const before = [{ action: () => redirect("/sign-in") }]',
   'app/views/_layout.tsx': `
     import type { ReactNode } from 'react'
     const watch = 'window.errors = []; addEventListener("error", e => errors.push(String(e.message))); const old = console.error; console.error = (...a) => { errors.push(a.join(" ")); old(...a) }'

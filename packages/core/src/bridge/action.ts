@@ -32,7 +32,8 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     switch (response.status) {
       case 200:
-        return answerWith(response.body, 'application/json', ctx.response)
+        // Go writes the size of a small answer. Complete in the memory, the server sees that it needs no compression.
+        return answerWith(response.headers.has('content-length') ? await response.text() : response.body, 'application/json', ctx.response)
 
       case 204:
         return answerWith(null, '', ctx.response)

@@ -127,7 +127,7 @@ const refused: Array<[string, Files, string]> = [
   ['page and public file', { ...home, 'public/index.html': 'x' }, 'Two things write out/index.html'],
   ['page that is not found', { 'app/views/index.tsx': 'import { notFound } from "@tsugo/core"\nexport const load = () => notFound()\nexport default () => null' }, 'answered 404'],
   ['no default function', { 'app/views/index.tsx': 'export const load = () => 1' }, 'must have a default function'],
-  ['hook in a static page', { 'app/views/index.tsx': 'export const before = [() => {}]\nexport default () => null' }, 'app/views/index.tsx has hooks'],
+  ['hook in a static page', { 'app/views/index.tsx': 'export const before = [{ action: () => {} }]\nexport default () => null' }, 'app/views/index.tsx has hooks'],
   ['a page with an unknown export', { 'app/views/index.tsx': 'export const befor = []\nexport default () => null' }, 'exports "befor"'],
   ['hook in a static layout', { ...home, 'app/views/_layout.tsx': 'export const before = []\nexport default () => null' }, 'exports "before"'],
   ['action in a static site', { ...home, 'app/actions/contact.ts': '' }, 'app/actions/contact.ts needs a server'],

@@ -13,22 +13,64 @@ export type Around = (ctx: Ctx, next: () => Promise<Response>) => Response | Pro
 /** Changes an error into an answer. Without a Response, the next one gets the error. */
 export type Rescue = (error: unknown, ctx: Ctx) => unknown
 
-export type HookSet = { before: Before[]; after: After[]; around: Around[]; rescue: Rescue[] }
+/** One line of a list. The build checks its names, and removes the lines that are for other functions of the file. */
+export type Hook<Run> = {
+  action: Run
+
+  /** The functions of the file that it is for. */
+  only?: readonly string[]
+
+  /** The functions of the file that it is not for. */
+  except?: readonly string[]
+
+  /** It runs only if this gives a true value. */
+  if?: (ctx: Ctx) => unknown
+
+  /** It does not run if this gives a true value. */
+  unless?: (ctx: Ctx) => unknown
+}
+
+export type HookSet = { before: Array<Hook<Before>>; after: Array<Hook<After>>; around: Array<Hook<Around>>; rescue: Array<Hook<Rescue>> }
+
+export const HOOK_KEYS = ['action', 'only', 'except', 'if', 'unless']
 
 /** The names that a file can export. */
 export const HOOKS = ['before', 'after', 'around', 'rescue'] as const
 
 export const NO_HOOKS: HookSet = { before: [], after: [], around: [], rescue: [] }
 
-/** Joins the hooks from general to specific. "after" and "rescue" go in the other direction. A function runs one time. */
+/** Joins the hooks from general to specific. "after" and "rescue" go in the other direction. */
 export function joinHooks(parts: Array<Partial<HookSet>>): HookSet {
-  const unique = <T>(list: T[]) => [...new Set(list)]
-
   return {
-    before: unique(parts.flatMap(({ before = [] }) => before)),
-    around: unique(parts.flatMap(({ around = [] }) => around)),
-    after: unique(parts.toReversed().flatMap(({ after = [] }) => after)),
-    rescue: unique(parts.toReversed().flatMap(({ rescue = [] }) => rescue)),
+    before: parts.flatMap(({ before = [] }) => before),
+    around: parts.flatMap(({ around = [] }) => around),
+    after: parts.toReversed().flatMap(({ after = [] }) => after),
+    rescue: parts.toReversed().flatMap(({ rescue = [] }) => rescue),
+  }
+}
+
+/** Without the lines that are for other functions of the file. */
+export const hooksFor = (part: string, { before = [], after = [], around = [], rescue = [] }: Partial<HookSet>): HookSet => {
+  const isFor = ({ only, except }: Hook<unknown>) => (only ? only.includes(part) : !except?.includes(part))
+
+  return { before: before.filter(isFor), after: after.filter(isFor), around: around.filter(isFor), rescue: rescue.filter(isFor) }
+}
+
+const isOn = async (hook: Hook<unknown>, ctx: Ctx) => (!hook.if || Boolean(await hook.if(ctx))) && (!hook.unless || !(await hook.unless(ctx)))
+
+/**
+ * The functions that run now. The area and the file can have the same one, and it runs one time.
+ * The condition comes just before the function, so it sees what the lines above gave.
+ */
+async function* actionsOf<Run>(hooks: Array<Hook<Run>>, ctx: Ctx): AsyncGenerator<Run> {
+  const done = new Set<Run>()
+
+  for (const hook of hooks) {
+    if (done.has(hook.action) || !(await isOn(hook, ctx))) continue
+
+    done.add(hook.action)
+
+    yield hook.action
   }
 }
 
@@ -37,7 +79,7 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
   const headers = headersOf(replyOf(ctx))
 
   const center = async () => {
-    for (const hook of before) {
+    for await (const hook of actionsOf(before, ctx)) {
       const result = await hook(ctx)
 
       if (result instanceof Response) return result
@@ -48,7 +90,7 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
     // An "after" hook sees the complete headers.
     let response = headers.add(await handler())
 
-    for (const hook of after) {
+    for await (const hook of actionsOf(after, ctx)) {
       const result = await hook(ctx, response)
 
       if (result instanceof Response) response = result
@@ -57,17 +99,26 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
     return response
   }
 
-  const run = around.reduceRight<() => Promise<Response>>((next, hook) => async () => {
-    const response = await hook(ctx, next)
+  // "next" can run again, for example to try one more time. Then the same hooks run again too.
+  const runFrom = async (index: number, done: Around[]): Promise<Response> => {
+    const hook = around[index]
 
-    if (!(response instanceof Response)) throw new Error(`The "around" hook ${nameOf(hook)} must return the response of next()`)
+    if (!hook) return center()
+
+    const { action } = hook
+
+    if (done.includes(action) || !(await isOn(hook, ctx))) return runFrom(index + 1, done)
+
+    const response = await action(ctx, () => runFrom(index + 1, [...done, action]))
+
+    if (!(response instanceof Response)) throw new Error(`The "around" hook ${nameOf(action)} must return the response of next()`)
 
     return response
-  }, center)
+  }
 
   // Data that is not valid is an answer already, and "rescue" can give it another format.
   const rescued = async (error: unknown) => {
-    for (const hook of rescue) {
+    for await (const hook of actionsOf(rescue, ctx)) {
       const result = await hook(error, ctx)
 
       if (result instanceof Response) return result
@@ -77,7 +128,7 @@ export async function runHooks({ before, after, around, rescue }: HookSet, ctx: 
   }
 
   try {
-    const response = await run()
+    const response = await runFrom(0, [])
     const other = response instanceof Invalid ? await rescued(response) : undefined
 
     return other ? headers.add(other, true) : headers.add(response)
@@ -103,4 +154,5 @@ function addToContext(ctx: Record<string, unknown>, result: unknown, hook: Befor
   }
 }
 
-const nameOf = ({ name }: { name: string }) => name || 'without a name'
+/** A function that is written in the line itself gets the name "action" from JavaScript. */
+const nameOf = ({ name }: { name: string }) => (name && name !== 'action' ? name : 'without a name')

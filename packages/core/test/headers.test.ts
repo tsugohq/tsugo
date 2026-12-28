@@ -137,7 +137,7 @@ test('a browser that leaves is not an error in the log', async () => {
 })
 
 test('dev has the same headers, those of a hook, and shows the 500 page at its own address', async () => {
-  const root = await makeApp({ ...files, 'app/hooks/index.ts': 'export const after = [(_, response) => { response.headers.set("x-hook", "yes") }]', 'app/views/_500.tsx': page('Something went wrong') })
+  const root = await makeApp({ ...files, 'app/hooks/index.ts': 'export const after = [{ action: (_, response) => { response.headers.set("x-hook", "yes") } }]', 'app/views/_500.tsx': page('Something went wrong') })
   const dev = await createDev(root, () => {})
   const ask = (path: string) => dev.fetch(new Request(`http://localhost${path}`, { headers: { accept: 'text/html' } }))
 

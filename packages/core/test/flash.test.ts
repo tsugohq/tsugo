@@ -18,7 +18,7 @@ const files: Files = {
   'app/actions/long.ts': 'export default ({ flash }) => flash.notice("a".repeat(5000))',
   'app/actions/out.ts': 'export default ({ flash, session }) => { flash.notice("Signed out"); session.clear() }',
   'app/actions/quiet.ts': 'export default () => ({ ok: true })',
-  'app/hooks/account.ts': 'import { redirect } from "@tsugo/core"\nexport const before = [({ flash }) => { flash.warning("Sign in first"); return redirect("/orders") }]',
+  'app/hooks/account.ts': 'import { redirect } from "@tsugo/core"\nexport const before = [{ action: ({ flash }) => { flash.warning("Sign in first"); return redirect("/orders") } }]',
   'app/views/account.tsx': 'export default () => null',
   'app/views/orders.tsx': show,
   'app/views/plain.tsx': 'export default () => <p>plain</p>',

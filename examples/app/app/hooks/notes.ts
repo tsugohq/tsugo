@@ -1,3 +1,3 @@
 import { signedIn } from '@/lib/hooks'
 
-export const before = [signedIn]
+export const before = [{ action: signedIn }]

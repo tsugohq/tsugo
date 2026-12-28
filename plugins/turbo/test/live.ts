@@ -20,7 +20,7 @@ export const LIVE: Files = {
       const team = session.get('team')
       return team ? { team } : redirect('/enter')
     }
-    export const before = [signedIn]`,
+    export const before = [{ action: signedIn }]`,
 
   'app/channels/chat/index.ts': `
     import type { Channel } from '@tsugo/turbo'

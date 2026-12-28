@@ -63,13 +63,15 @@ import { NotFound } from '@/lib/errors'
 
 const withKey = ({ request }: Context) => (request.headers.get('x-api-key') === 'k' ? { client: 'ana' } : Response.json({ error: { code: 'invalid_key' } }, { status: 401 }))
 
-export const before = [withKey]
+export const before = [{ action: withKey }]
 
 export const rescue = [
-  (error: unknown) => {
-    if (error instanceof NotFound) return Response.json({ error: { code: 'not_found', what: error.message } }, { status: 404 })
+  {
+    action: (error: unknown) => {
+      if (error instanceof NotFound) return Response.json({ error: { code: 'not_found', what: error.message } }, { status: 404 })
 
-    if (error instanceof Invalid) return Response.json({ error: { code: 'invalid', fields: Object.keys(error.errors) } }, { status: 422 })
+      if (error instanceof Invalid) return Response.json({ error: { code: 'invalid', fields: Object.keys(error.errors) } }, { status: 422 })
+    },
   },
 ]
 `,
@@ -127,7 +129,7 @@ test('rescue gives the answer for an error, and for data that is not valid', asy
 
 test('the rescue of the file is before the one of the area, and must give a Response', async () => {
   const log = spyOn(console, 'error').mockImplementation(() => {})
-  const file = (rescue: string) => ORDERS.replace('export const index', `export const rescue = [${rescue}]\n\nexport const index`)
+  const file = (rescue: string) => ORDERS.replace('export const index', `export const rescue = [{ action: ${rescue} }]\n\nexport const index`)
 
   const own = await serve(await makeApp({ ...FILES, 'app/actions/v1/orders.ts': file("() => new Response('own', { status: 410 })") }))
 

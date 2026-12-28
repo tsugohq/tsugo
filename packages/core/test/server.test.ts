@@ -55,13 +55,13 @@ const files: Files = {
     }
   `,
   'app/hooks/index.ts': `
-    export const before = [() => { tsugoLog.push('before app') }]
-    export const after = [() => { tsugoLog.push('after app') }]
-    export const around = [async (ctx, next) => { tsugoLog.push('in'); const r = await next(); tsugoLog.push('out'); return r }]
+    export const before = [{ action: () => { tsugoLog.push('before app') } }]
+    export const after = [{ action: () => { tsugoLog.push('after app') } }]
+    export const around = [{ action: async (ctx, next) => { tsugoLog.push('in'); const r = await next(); tsugoLog.push('out'); return r } }]
   `,
-  'app/hooks/account.ts': 'import { signedIn } from "../lib/hooks"\nexport const before = [signedIn]',
+  'app/hooks/account.ts': 'import { signedIn } from "../lib/hooks"\nexport const before = [{ action: signedIn }]',
   'app/views/index.tsx': 'export default () => <p>home</p>',
-  'app/views/account/index.tsx': 'import { signedIn } from "../../lib/hooks"\nexport const before = [signedIn]\nexport const load = ({ user }) => { tsugoLog.push("PROTECTED"); return { id: user.id } }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
+  'app/views/account/index.tsx': 'import { signedIn } from "../../lib/hooks"\nexport const before = [{ action: signedIn }]\nexport const load = ({ user }) => { tsugoLog.push("PROTECTED"); return { id: user.id } }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
   'app/views/account/[id].tsx': 'export const load = ({ params }) => { tsugoLog.push("PROTECTED"); return params }\nexport default ({ id }) => <p>PROTECTED {id}</p>',
   'app/views/form.tsx': 'export const load = ({ errors }) => ({ errors })\nexport default ({ errors }) => <p>{JSON.stringify(errors)}</p>',
   'app/views/lost.tsx': 'import { notFound } from "@tsugo/core"\nexport const load = () => notFound()\nexport default () => null',
@@ -71,8 +71,8 @@ const files: Files = {
   'app/actions/sign-in.ts': 'import { z } from "zod"\nexport const schema = z.object({ id: z.string() })\nexport default ({ input, session }) => { session.set("userId", input.id); return { ok: true } }',
   'app/actions/sign-out.ts': 'export default ({ session }) => session.clear()',
   'app/actions/account/delete.ts': `
-    export const before = [({ user }) => { tsugoLog.push('before file ' + user.id) }]
-    export const after = [() => { tsugoLog.push('after file') }]
+    export const before = [{ action: ({ user }) => { tsugoLog.push('before file ' + user.id) } }]
+    export const after = [{ action: () => { tsugoLog.push('after file') } }]
     export default ({ user }) => { tsugoLog.push('PROTECTED'); return { id: user.id } }
   `,
   'app/actions/contact.ts': `
@@ -301,7 +301,13 @@ const refused: Array<[string, Files, string, Record<string, string>?]> = [
   ['a hook file for nothing', { 'app/actions/a.ts': action, 'app/hooks/acount.ts': 'export const before = []' }, 'protects /acount, but'],
   ['a hook file with a wrong name inside', { 'app/actions/a.ts': action, 'app/hooks/a.ts': 'export const befor = []' }, 'exports "befor"'],
   ['an empty hook file', { 'app/actions/a.ts': action, 'app/hooks/a.ts': 'export {}' }, 'must export "before"'],
-  ['a hook that is not a function', { 'app/actions/a.ts': `${action}\nexport const before = [undefined]` }, 'must be a list of functions'],
+  ['a hook that is not a function', { 'app/actions/a.ts': `${action}\nexport const before = [undefined]` }, 'must have only objects'],
+  ['a hook file that is not a list', { 'app/actions/a.ts': `${action}\nexport const before = { action: () => {} }` }, '"before" must be a list'],
+  ['a hook that is only a function', { 'app/actions/a.ts': `${action}\nconst signedIn = () => {}\nexport const before = [signedIn]` }, 'Write { action: signedIn }'],
+  ['a hook without a function', { 'app/actions/a.ts': `${action}\nexport const after = [{ action: undefined }]` }, '"after" needs a function in "action"'],
+  ['a hook with a wrong key', { 'app/actions/a.ts': `${action}\nexport const around = [{ action: () => {}, when: () => true }]` }, '"around" has no value "when". It can have: action, only, except, if, unless'],
+  ['a condition that is not a function', { 'app/actions/a.ts': `${action}\nexport const before = [{ action: () => {}, unless: undefined }]` }, '"unless" must be a function'],
+  ['"only" for an address', { 'app/actions/a.ts': action, 'app/hooks/a.ts': 'export const before = [{ action: () => {}, only: ["show"] }]' }, 'with many functions. Here, use "if" or "unless"'],
   ['an action with a wrong export', { 'app/actions/a.ts': `${action}\nexport const shema = 1` }, 'exports "shema"'],
   ['an action without a function', { 'app/actions/a.ts': 'export const schema = { "~standard": {} }' }, 'must have a default function'],
   ['a method as the name of a function', { 'app/actions/a.ts': 'export const POST = () => 1' }, 'app/actions/a.ts exports "POST"'],
@@ -321,7 +327,7 @@ test.each(refused)('the app stops: %s', async (_, wrong, message, env) => {
 })
 
 test('a hook cannot replace a value of the context', async () => {
-  const { ask, stop } = await start({ 'app/actions/a.ts': `${action}\nexport const before = [function evil() { return { session: 1 } }]` })
+  const { ask, stop } = await start({ 'app/actions/a.ts': `${action}\nexport const before = [{ action: function evil() { return { session: 1 } } }]` })
   const errors: unknown[] = []
   const original = console.error
 
@@ -397,7 +403,7 @@ test('an action sends events, and another action reads them, stops them, or pass
 
 test('a page calls an action as the same user, and its hooks run too', async () => {
   const { ask, stop } = await start({
-    'app/hooks/account.ts': 'export const before = [({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 })]',
+    'app/hooks/account.ts': 'export const before = [{ action: ({ session }) => session.get("id") ? { user: { id: session.get("id") } } : new Response(null, { status: 401 }) }]',
     'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/total', 'account/total')"),
     'app/actions/in.ts': 'export default ({ session }) => { session.set("id", "ana") }',
     'app/actions/account/total.ts': 'import { z } from "zod"\nexport const schema = z.object({ month: z.string().length(7) })\nexport default ({ user, input }) => ({ of: user.id, month: input.month })',
@@ -421,7 +427,7 @@ test.each(['orders/:id', '/orders/[id]', '/orders/', '/:id/:id', '/_tsugo/a', '/
 test('the lines of config/routes.ts, and GET for the other actions', async () => {
   const { ask, stop } = await start({
     'config/routes.ts': routesFile("post('/orders', 'orders/create')", "put('/orders/:id', 'orders/update')", "patch('/orders/:id', 'orders/update')", "get('/open', 'open')"),
-    'app/hooks/orders.ts': 'export const before = [() => ({ from: "hook" })]',
+    'app/hooks/orders.ts': 'export const before = [{ action: () => ({ from: "hook" }) }]',
     'app/actions/orders/create.ts': 'export default ({ from }) => ({ created: from })',
     'app/actions/orders/update.ts': 'export default ({ params, request }) => ({ ...params, method: request.method })',
     'app/actions/orders/[id]/total.ts': 'export default ({ params }) => params',

@@ -76,14 +76,16 @@ export function wrong({ response }: Action) {
 }
 
 export const after = [
-  (_: Action, response: Response) => {
-    if (response.headers.get('x-more')) response.headers.delete('x-more')
+  {
+    action: (_: Action, response: Response) => {
+      if (response.headers.get('x-more')) response.headers.delete('x-more')
 
-    response.headers.set('x-seen', response.headers.get('x-total') ?? 'none')
+      response.headers.set('x-seen', response.headers.get('x-total') ?? 'none')
+    },
   },
 ]
 
-export const rescue = [(error: unknown) => (error instanceof Error && error.message === 'known' ? new Response('rescued', { status: 409 }) : undefined)]
+export const rescue = [{ action: (error: unknown) => (error instanceof Error && error.message === 'known' ? new Response('rescued', { status: 409 }) : undefined) }]
 `
 
 const NAMES = ['created', 'empty', 'accepted', 'dropped', 'typed', 'own', 'wrongData', 'away', 'failed', 'wrong']
@@ -97,10 +99,12 @@ const FILES: Files = {
 import type { Context } from '@tsugo/core'
 
 export const before = [
-  ({ response, query }: Context) => {
-    response.headers.set('x-limit', '100')
+  {
+    action: ({ response, query }: Context) => {
+      response.headers.set('x-limit', '100')
 
-    if (query.has('stop')) return new Response('stopped', { status: 429 })
+      if (query.has('stop')) return new Response('stopped', { status: 429 })
+    },
   },
 ]
 `,

@@ -29,12 +29,12 @@ const base: Files = {
   'tsugo.config.ts': SERVER.replace('})', ', settings: { key: "k" } })'),
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { userId: string }\n}',
   'app/lib/hooks.ts': HOOKS,
-  'app/hooks/account.ts': 'import { signedIn } from "@/lib/hooks"\nexport const before = [signedIn]',
+  'app/hooks/account.ts': 'import { signedIn } from "@/lib/hooks"\nexport const before = [{ action: signedIn }]',
   'app/deps/store.ts': 'import { dep } from "@tsugo/core"\nexport default dep({ start: async ({ settings }) => new Map([[settings.key, 1]]) })',
   'app/views/account/index.tsx': `
     import type { Load, Page } from '@tsugo/core'
     import { withPlan } from '@/lib/hooks'
-    export const before = [withPlan]
+    export const before = [{ action: withPlan }]
     export async function load({ user, plan, store, flash }: Load<'/account'> & { plan: string }) {
       return { id: user.id.toUpperCase(), plan, size: store.size, saved: flash.notice?.trim() }
     }
@@ -108,7 +108,7 @@ const refused: Array<[string, Files, string]> = [
   ['a hook sometimes gives nothing, and the action has its own type', { 'app/lib/hooks.ts': HOOKS.replace('Response.json({ ok: false }, { status: 401 })', 'undefined'), 'app/actions/account/own.ts': 'export default ({ user }: { user: { id: string } }) => user' }, "asks for a value that its hooks do not give"],
   ['a hook gives one of two values', { 'app/lib/hooks.ts': HOOKS.replace('{ user: { id } }', '(id > "m" ? { user: { id } } : { guest: { id } })') }, "'user'"],
   ['a hook gives another type', { 'app/lib/hooks.ts': HOOKS.replace('{ user: { id } }', '{ user: { id: 1 } }'), 'app/actions/account/own.ts': 'export default ({ user }: { user: { id: string } }) => user' }, "asks for a value that its hooks do not give"],
-  ['a hook asks for a value that no hook gives', { 'app/hooks/items.ts': 'import { withPlan } from "@/lib/hooks"\nexport const before = [withPlan]' }, "Property 'user' is missing"],
+  ['a hook asks for a value that no hook gives', { 'app/hooks/items.ts': 'import { withPlan } from "@/lib/hooks"\nexport const before = [{ action: withPlan }]' }, "Property 'user' is missing"],
   ['the input is not the schema of the file', { 'app/actions/x.ts': 'import { z } from "zod"\nexport const schema = z.object({ a: z.string() })\nexport default ({ input }: { input: { a: number } }) => input' }, 'not assignable'],
   ['an island calls with a wrong value', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/account/save", { body: { size: true } })} />' }, 'save.client.tsx'],
   ['an island calls an action that does not exist', { 'app/save.client.tsx': 'import { http } from "@tsugo/core/http"\nexport default () => <a onClick={() => http.post("/acount/save", { body: { size: "1" } })} />' }, 'save.client.tsx'],

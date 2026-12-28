@@ -47,27 +47,80 @@ export async function sendFile(file: Bun.BunFile, request: Request, headers: Rec
 }
 
 /** Compresses a page or JSON. Each part of a stream goes out at once. */
-export function compress(request: Request, response: Response): Response {
+export async function compress(request: Request, response: Response): Promise<Response> {
   const { headers, body, status } = response
 
   if (!body || status === 206 || headers.has('content-encoding') || !TEXT.test(headers.get('content-type') ?? '')) return response
 
-  if (headers.get('cache-control')?.includes('no-transform') || Number(headers.get('content-length') ?? SMALLEST) < SMALLEST) return response
+  if (headers.get('cache-control')?.includes('no-transform')) return response
 
   // Also for a browser without gzip, so that a proxy never keeps the wrong one.
   headers.append('vary', 'accept-encoding')
 
   if (!accepts(request, 'gzip')) return response
 
+  const { stream, isSmall } = await measure(body)
+
+  if (isSmall) return new Response(stream, { status, headers })
+
   const zip = createGzip({ flush: constants.Z_SYNC_FLUSH })
 
   // When the browser leaves, the first stream stops too, so an error here has no more work to do.
-  pipeline(Readable.fromWeb(body as unknown as NodeStream), zip, () => {})
+  pipeline(Readable.fromWeb(stream as unknown as NodeStream), zip, () => {})
 
   headers.delete('content-length')
   headers.set('content-encoding', 'gzip')
 
   return new Response(Readable.toWeb(zip) as unknown as ReadableStream, { status, headers })
+}
+
+/** Reads the start of a body, to know if it is small. It does not wait for a stream, which can take minutes. */
+async function measure(body: ReadableStream<Uint8Array>): Promise<{ stream: ReadableStream<Uint8Array>; isSmall: boolean }> {
+  const reader = body.getReader()
+  const { promise: moment, resolve } = Promise.withResolvers<null>()
+  const parts: Uint8Array[] = []
+
+  setImmediate(resolve, null)
+
+  let next = reader.read()
+  let size = 0
+  let isSmall = false
+
+  while (size < SMALLEST) {
+    const part = await Promise.race([next, moment]).catch(() => null)
+
+    isSmall = part?.done ?? false
+
+    if (!part || part.done) break
+
+    parts.push(part.value)
+    size += part.value.length
+    next = reader.read()
+  }
+
+  // An error of the body comes again when somebody reads the stream.
+  next.catch(() => {})
+
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const part = parts.shift()
+
+      if (part) return controller.enqueue(part)
+
+      const { done, value } = await next
+
+      if (done) return controller.close()
+
+      next = reader.read()
+      next.catch(() => {})
+
+      controller.enqueue(value)
+    },
+
+    cancel: reason => reader.cancel(reason),
+  })
+
+  return { stream, isSmall }
 }
 
 /** "gzip;q=0" means that the browser refuses it. */

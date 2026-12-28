@@ -145,7 +145,7 @@ test('actions, hooks and pages use them, next to the session', async () => {
   const root = await makeApp({
     'tsugo.config.ts': SERVER,
     'config/routes.ts': routesFile("post('/add', 'add')", "post('/stop', 'stop')"),
-    'app/hooks/index.ts': 'export const before = [({ cookies }) => cookies.set("seen", "yes")]',
+    'app/hooks/index.ts': 'export const before = [{ action: ({ cookies }) => cookies.set("seen", "yes") }]',
     'app/actions/add.ts': 'export default ({ cookies, session }) => { session.set("id", 1); cookies.encrypted.set("cart", [1]) }',
     'app/actions/stop.ts': 'export default () => Response.redirect("https://example.com/", 303)',
     'app/views/index.tsx': 'export const load = ({ cookies }) => ({ cart: cookies.encrypted.get("cart"), seen: cookies.get("seen") })\nexport default data => <p>{JSON.stringify(data).replaceAll(\'"\', "")}</p>',

@@ -94,7 +94,7 @@ test('constraints: another format is a 404, and nothing runs', async () => {
       "scope('/v1', { constraints: { id: 'number' } }, () => { resources('items', { only: ['index', 'show'] }) })",
       "resources('tags', { only: ['show', 'index'], constraints: { id: /[a-z]+/i } })",
     ),
-    'app/hooks/orders.ts': 'export const before = [({ params }) => { if (params.id === "abc") throw new Error("the hook ran") }]',
+    'app/hooks/orders.ts': 'export const before = [{ action: ({ params }) => { if (params.id === "abc") throw new Error("the hook ran") } }]',
     ...Object.fromEntries(['orders', 'gone', 'month', 'items/index', 'items/show', 'tags/index', 'tags/show'].map(name => [`app/actions/${name}.ts`, echo])),
   })
 
@@ -179,7 +179,7 @@ test('redirect: parameters, query, status, and never another site', async () => 
 
 const admin: Files = {
   'config/routes.ts': fileOf("subdomain('admin', () => { post('/users/:id/block', 'users/block'); redirect('/old', '/users') })", "subdomain('api')", "post('/in', 'in')"),
-  'app/hooks/admin.ts': 'export const before = [({ request }) => request.headers.get("x-admin") ? {} : new Response("no", { status: 401 })]',
+  'app/hooks/admin.ts': 'export const before = [{ action: ({ request }) => request.headers.get("x-admin") ? {} : new Response("no", { status: 401 }) }]',
   'app/views/[page].tsx': 'export const load = ({ params }) => params\nexport default ({ page }) => <p>main {page}</p>',
   'app/views/stats.tsx': 'export const load = ({ http }) => http.get("/api/orders")\nexport default ({ data }) => <p>{data.name}</p>',
   'app/views/admin/index.tsx': 'export const load = ({ url }) => ({ url })\nexport default ({ url }) => <p>panel {url}</p>',

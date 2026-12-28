@@ -30,7 +30,7 @@ const FILES: Files = {
   'config/routes.ts': "import { routes } from '@tsugo/core'\n\nexport default routes(({ subdomain }) => { subdomain('admin') })",
   'app/views/index.tsx': page('home'),
   'app/views/admin/index.tsx': page('admin'),
-  'app/hooks/orders.ts': 'export const before = [({ request }: { request: Request }) => request.headers.has("authorization") ? { user: "ana" } : new Response(null, { status: 401 })]',
+  'app/hooks/orders.ts': 'export const before = [{ action: ({ request }: { request: Request }) => request.headers.has("authorization") ? { user: "ana" } : new Response(null, { status: 401 }) }]',
   'app/feeds/orders/[id].ts': `
     import type { InArea } from '@tsugo/core'
     export default ({ user, params }: InArea<'/orders'>) => user + ' ' + params.id`,

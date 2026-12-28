@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 
 import { makeApp, page, removeApps, routesFile, SECRET, SERVER } from '@test/app'
-import { compressFiles } from '@tsugo/core/adapters/compress'
+import { compress, compressFiles } from '@tsugo/core/adapters/compress'
 import { createServer, openServer } from '@tsugo/core/adapters/server'
 import { prepare } from '@tsugo/core/build/prepare'
 
@@ -104,6 +104,25 @@ describe('pages and actions', () => {
 
   test.each(['/short', '/same', '/events'])('%s stays as it is', async path => {
     expect(encodingOf(await ask(path, ALL))).toBeNull()
+  })
+
+  test('a small answer stays plain, and one that comes in parts is complete', async () => {
+    const plain = (body: BodyInit) => new Response(body, { headers: { 'content-type': 'application/json' } })
+    const sent = (body: BodyInit) => compress(new Request('https://a.com', { headers: ALL }), plain(body))
+    const small = await sent('{"id":1}')
+
+    expect([encodingOf(small), small.headers.get('vary'), await small.text()]).toEqual([null, 'accept-encoding', '{"id":1}'])
+    expect(encodingOf(await sent('x'.repeat(1023)))).toBeNull()
+    expect(encodingOf(await sent('x'.repeat(1024)))).toBe('gzip')
+
+    const parts = ['a'.repeat(600), 'b'.repeat(600), 'c'.repeat(600)]
+    const large = await sent(new ReadableStream({ start: stream => (parts.forEach(part => stream.enqueue(new TextEncoder().encode(part))), stream.close()) }))
+
+    expect(gunzipSync(await large.arrayBuffer()).toString()).toBe(parts.join(''))
+
+    const broken = await sent(new ReadableStream({ pull: () => Promise.reject(new Error('the disk is full')) }))
+
+    await expect(broken.arrayBuffer()).rejects.toThrow()
   })
 
   test('an answer that is compressed already is not compressed again', async () => {
