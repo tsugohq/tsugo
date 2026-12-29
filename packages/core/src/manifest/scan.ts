@@ -6,7 +6,7 @@ import { type Drawn, type Formats, isStandard, lineFor, type RedirectLine, type 
 import { isDraft } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
 import { partsOf } from '@tsugo/core/manifest/parts'
-import { goPath, manyInGo, readGo } from '@tsugo/core/manifest/go'
+import { goPath, manyInGo, readGo, readGoInitializer } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 import { COMPONENT, hasUseClient, LIVE, withoutServer, withoutSuffix } from '@tsugo/core/manifest/suffix'
 import { closest, didYouMean } from '@tsugo/core/suggest'
@@ -70,6 +70,8 @@ export type HookEntry = { area: string; file: string }
 
 export type DepEntry = { name: string; file: string }
 
+export type GoInitializerEntry = { file: string; go: string }
+
 /** A page without an address of its own. */
 export type SpecialEntry = Pick<ViewEntry, 'file' | 'layouts'>
 
@@ -86,8 +88,11 @@ export type Manifest = {
   hooks: HookEntry[]
   deps: DepEntry[]
 
-  /** The files of config/initializers, in the order of their names. */
+  /** The .ts files of config/initializers, in the order of their names. */
   initializers: string[]
+
+  /** The .go files there, with their functions. The Go program runs them when it starts, before it answers. */
+  goInitializers: GoInitializerEntry[]
 
   /** config/errors.ts, which gets the errors of the server. */
   errors?: string
@@ -154,9 +159,13 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
 
   if (output === 'static' && hasErrors) throw new TsugoError(`${ERRORS} needs a server, but the output is "static"`)
 
+  const { initializers, goInitializers } = initializersIn(root)
+
+  if (output === 'static' && goInitializers[0]) throw new TsugoError(`${goInitializers[0].file} needs a server, but the output is "static"`)
+
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers: codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`), ...(hasErrors && { errors: ERRORS }), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
+  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers, goInitializers, ...(hasErrors && { errors: ERRORS }), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -345,10 +354,20 @@ function depsIn(root: string): DepEntry[] {
   })
 }
 
+function initializersIn(root: string): Pick<Manifest, 'initializers' | 'goInitializers'> {
+  const files = codeIn(root, INITIALIZERS).map(file => `${INITIALIZERS}/${file}`)
+
+  return {
+    initializers: files.filter(file => !file.endsWith('.go')),
+    goInitializers: files.filter(file => file.endsWith('.go')).map(file => ({ file, go: readGoInitializer(file, readFileSync(join(root, file), 'utf8')) })),
+  }
+}
+
 /** The code files of a folder. Tests can be next to them. With "hasJsx", a file can be a .tsx. */
 function codeIn(root: string, folder: string, hasJsx = false): string[] {
   const files = filesIn(join(root, folder)).filter(file => /\.(tsx?|go)$/.test(file) && !/\.(test|spec)\.tsx?$|_test\.go$/.test(file))
-  const wrong = files.find(file => folder !== ACTIONS && !file.endsWith('.ts') && !(hasJsx && file.endsWith('.tsx')))
+  const hasGo = folder === ACTIONS || folder === INITIALIZERS
+  const wrong = files.find(file => folder !== ACTIONS && !(hasGo && file.endsWith('.go')) && !file.endsWith('.ts') && !(hasJsx && file.endsWith('.tsx')))
 
   if (wrong) throw new TsugoError(`${folder}/${wrong} must be a .ts file`)
 

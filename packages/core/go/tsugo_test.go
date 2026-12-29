@@ -370,7 +370,7 @@ func TestReadCall(t *testing.T) {
 func TestDescriptionFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "routes.json")
 
-	if err := run([]string{"describe", file}, "", nil, routes()[:2]); err != nil {
+	if err := run([]string{"describe", file}, "", nil, nil, routes()[:2]); err != nil {
 		t.Fatal(err)
 	}
 
@@ -398,7 +398,7 @@ func TestDescriptionFile(t *testing.T) {
 	}
 
 	for want, route := range wrong {
-		if err := run([]string{"describe", file}, "", nil, []Route{route}); err == nil || !strings.HasPrefix(err.Error(), "GET /x: ") || !strings.Contains(err.Error(), want) {
+		if err := run([]string{"describe", file}, "", nil, nil, []Route{route}); err == nil || !strings.HasPrefix(err.Error(), "GET /x: ") || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %s", err, want)
 		}
 	}
@@ -417,7 +417,7 @@ func TestServeStopsWithItsParent(t *testing.T) {
 	parent, end := io.Pipe()
 	done := make(chan error, 1)
 
-	go func() { done <- run(nil, socket, parent, routes()) }()
+	go func() { done <- run(nil, socket, parent, nil, routes()) }()
 
 	for range 500 {
 		if _, err := os.Stat(socket); err == nil {
@@ -440,7 +440,7 @@ func TestServeStopsWithItsParent(t *testing.T) {
 
 	client.CloseIdleConnections()
 
-	if err := serve(filepath.Join(folder, "no", "s"), parent, nil); err == nil {
+	if err := serve(filepath.Join(folder, "no", "s"), parent, nil, nil); err == nil {
 		t.Error("a folder that does not exist must be an error")
 	}
 
@@ -456,7 +456,7 @@ func TestServeStopsWithItsParent(t *testing.T) {
 }
 
 func TestRunAlone(t *testing.T) {
-	if err := run(nil, "", nil, nil); err == nil || !strings.Contains(err.Error(), "part of a tsugo app") {
+	if err := run(nil, "", nil, nil, nil); err == nil || !strings.Contains(err.Error(), "part of a tsugo app") {
 		t.Error(err)
 	}
 }

@@ -2,6 +2,17 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Unreleased
+
+### Added
+
+- **Initializers in Go**: `config/initializers/listener.go` with `func Listener(ctx context.Context) error` runs when the Go program starts, and the server answers only after it. Use it for something heavy, such as a model or an index in the memory. `ctx` ends when the server stops. An error stops the start, with the name of the file, as in TypeScript.
+- **Go packages that use C need no setting**: tsugo finds them and turns cgo on. `tsugo build` puts the shared libraries that come with a package in `out/lib`, and the program finds them there. Without a C compiler, or for another kind of computer, a message says which package needs it and what to do. `CGO_ENABLED` still wins.
+
+### Changed
+
+- An app with a Go package that can work with C or without it now uses C, if there is a compiler. For the earlier program, set `CGO_ENABLED=0`.
+
 ## 0.22.0 (2026-12-29)
 
 ### Added

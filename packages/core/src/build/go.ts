@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { Glob } from 'bun'
 
 import type { GoRoute } from '@tsugo/core/bridge/types'
+import { copyLibraries, packagesInC, rpathOf, whyWithoutC } from '@tsugo/core/build/cgo'
 import { TsugoError } from '@tsugo/core/errors'
-import type { ActionEntry, Manifest } from '@tsugo/core/manifest/scan'
+import type { ActionEntry, GoInitializerEntry, Manifest } from '@tsugo/core/manifest/scan'
 
 const MODULE = 'go.tsugo.dev/sdk'
 const FOLDER = 'node_modules/@tsugo/core/go'
@@ -16,6 +17,8 @@ const OUTSIDE = /(^|\/)(node_modules|\.tsugo|out|\.git)\//
 /** Without the folders of this computer in the program. */
 const TRIMPATH = '-trimpath'
 
+const MAIN = '.tsugo/go/main.go'
+
 export type GoBuild = { binary: string; routes: GoRoute[] }
 
 type Kept = { hash: string; routes: GoRoute[] }
@@ -23,11 +26,11 @@ type Kept = { hash: string; routes: GoRoute[] }
 /** The line of go.mod with a version. The line "replace" has the same name, but no version after it. */
 const REQUIRED = /^\s*(require\s+)?go\.tsugo\.dev\/sdk\s+v/m
 
-/** Compiles the Go actions, if there are some. Without a change in Go, it uses the last result. */
-export async function buildGo(root: string, { actions }: Manifest, isDev = false): Promise<GoBuild | null> {
+/** Compiles the Go files of the app, if there are some. Without a change in Go, it uses the last result. */
+export async function buildGo(root: string, { actions, goInitializers }: Manifest, isDev = false): Promise<GoBuild | null> {
   const entries = actions.filter(({ go }) => go)
 
-  if (!entries.length) return null
+  if (!entries.length && !goInitializers.length) return null
 
   // A build only reads the files of the app, because it can run in CI.
   if (isDev && !REQUIRED.test(await readMod(root))) await addModule(root)
@@ -36,7 +39,7 @@ export async function buildGo(root: string, { actions }: Manifest, isDev = false
   const binary = join(folder, 'actions')
   const keep = Bun.file(join(folder, 'build.json'))
 
-  await Bun.write(join(folder, 'main.go'), mainFile(await moduleOf(root), entries))
+  await Bun.write(join(folder, 'main.go'), mainFile(await moduleOf(root), entries, goInitializers))
 
   const hash = await hashOf(root)
   const kept: Kept | null = existsSync(binary) && (await keep.exists()) ? await keep.json() : null
@@ -44,7 +47,7 @@ export async function buildGo(root: string, { actions }: Manifest, isDev = false
   if (kept?.hash === hash) return { binary, routes: kept.routes }
 
   // With the flag of compileGo, the build uses the packages that are ready, and does not compile all of them again.
-  await compile(root, binary, isDev ? [] : [TRIMPATH])
+  const { warning } = await compile(root, binary, isDev ? [] : [TRIMPATH])
 
   const list = join(folder, 'routes.json')
   const { err, code } = await run([binary, 'describe', list], root)
@@ -53,26 +56,50 @@ export async function buildGo(root: string, { actions }: Manifest, isDev = false
 
   const routes = (await Bun.file(list).json()) as GoRoute[]
 
-  await keep.write(JSON.stringify({ hash, routes } satisfies Kept))
+  // A person can install the compiler after the warning, and then the program is not the same.
+  if (warning) console.warn(`! ${warning}`)
+  else await keep.write(JSON.stringify({ hash, routes } satisfies Kept))
 
   return { binary, routes }
 }
 
-/** Makes the program for the production, also for another computer: "linux-x64". */
-export function compileGo(root: string, binary: string, target?: string): Promise<void> {
+/** Makes the program for the production, also for another computer: "linux-x64". Its libraries go to lib/, next to it. */
+export async function compileGo(root: string, binary: string, target?: string): Promise<void> {
   const [os, arch] = target?.split('-') ?? []
+  const { inC, warning } = await compile(root, binary, [TRIMPATH], os && arch ? { GOOS: os, GOARCH: arch === 'x64' ? 'amd64' : arch } : {}, '-s -w')
 
-  return compile(root, binary, [TRIMPATH, '-ldflags=-s -w'], os && arch ? { GOOS: os, GOARCH: arch === 'x64' ? 'amd64' : arch } : {})
+  // Without a target, buildGo already said it.
+  if (target && warning) console.warn(`! ${warning}`)
+
+  copyLibraries(inC, join(dirname(binary), 'lib'))
 }
 
-async function compile(root: string, binary: string, flags: string[] = [], env: Record<string, string> = {}) {
+/** Without C, the program works in an image without a C library, so tsugo uses cgo only for a package that needs it. */
+async function compile(root: string, binary: string, flags: string[] = [], other: Record<string, string> = {}, linker?: string) {
   needGo()
 
-  // Without cgo, the program works in an image without a C library.
-  const { err, code } = await run(['go', 'build', ...flags, '-o', binary, '.tsugo/go/main.go'], root, { CGO_ENABLED: '0', ...process.env, ...env })
+  const env = { ...process.env, ...other }
+  const found = await packagesInC(root, MAIN, env)
+  const target = other.GOOS && (other.GOOS !== system() || other.GOARCH !== processor()) ? `${other.GOOS}-${other.GOARCH}` : undefined
+  const why = found.length && env.CGO_ENABLED === undefined ? await whyWithoutC(root, target, env) : undefined
+  const cgo = env.CGO_ENABLED ?? (found.length && !why ? '1' : '0')
+  const inC = cgo === '1' ? found : []
 
-  if (code) throw new TsugoError(`The Go code does not compile:\n  ${err.trim().replaceAll('\n', '\n  ')}`)
+  // Only the program of the production has its libraries next to it.
+  const link = linker && [linker, inC.some(({ libraries }) => libraries.length) && rpathOf(other.GOOS ?? system())].filter(Boolean).join(' ')
+
+  const { err, code } = await run(['go', 'build', ...flags, ...(link ? [`-ldflags=${link}`] : []), '-o', binary, MAIN], root, { ...env, CGO_ENABLED: cgo })
+
+  const warning = why && `The Go program is without C, and ${found.map(({ name }) => name).join(' and ')} uses C. ${why}`
+
+  if (code) throw new TsugoError(`The Go code does not compile:\n  ${err.trim().replaceAll('\n', '\n  ')}${warning ? `\n\n${warning}` : ''}`)
+
+  return { inC, warning }
 }
+
+const system = () => process.platform as string
+
+const processor = () => (process.arch === 'x64' ? 'amd64' : process.arch)
 
 async function run(command: string[], cwd: string, env: Record<string, string | undefined> = process.env) {
   const child = Bun.spawn(command, { cwd, env, stdout: 'ignore', stderr: 'pipe' })
@@ -120,16 +147,15 @@ async function moduleOf(root: string): Promise<string> {
   throw new TsugoError(`This app has Go actions, and its go.mod does not have ${MODULE}. Run "tsugo dev" one time: it writes go.mod and go.sum. Then put the two files in Git.`)
 }
 
-/** Each folder of actions is one normal Go package. */
-function mainFile(module: string, entries: ActionEntry[]): string {
-  const packages = [...new Set(entries.map(({ file }) => file.slice(0, file.lastIndexOf('/'))))]
+/** Each folder is one normal Go package. */
+function mainFile(module: string, entries: ActionEntry[], initializers: GoInitializerEntry[]): string {
+  const folderOf = (file: string) => file.slice(0, file.lastIndexOf('/'))
+  const packages = [...new Set([...entries, ...initializers].map(({ file }) => folderOf(file)))]
+  const nameOf = (file: string) => `a${packages.indexOf(folderOf(file))}`
   const imports = packages.map((folder, i) => `\ta${i} ${JSON.stringify(`${module}/${folder}`)}`)
 
-  const routes = entries.map(({ file, method, path, go }) => {
-    const name = `a${packages.indexOf(file.slice(0, file.lastIndexOf('/')))}`
-
-    return `\t\ttsugo.Action(${JSON.stringify(method)}, ${JSON.stringify(path)}, ${name}.${go}),`
-  })
+  const starts = initializers.map(({ file, go }) => `\t\t\t{Name: ${JSON.stringify(file)}, Start: ${nameOf(file)}.${go}},\n`)
+  const routes = entries.map(({ file, method, path, go }) => `\t\ttsugo.Action(${JSON.stringify(method)}, ${JSON.stringify(path)}, ${nameOf(file)}.${go}),`)
 
   return `// Code generated by tsugo. DO NOT EDIT.
 
@@ -143,6 +169,7 @@ ${imports.join('\n')}
 
 func main() {
 \ttsugo.Run(
+\t\t${starts.length ? `[]tsugo.Initializer{\n${starts.join('')}\t\t}` : 'nil'},
 ${routes.join('\n')}
 \t)
 }
@@ -153,8 +180,8 @@ ${routes.join('\n')}
 async function hashOf(root: string): Promise<string> {
   const own = [...new Glob('**/*.go').scanSync(root)].filter(file => !OUTSIDE.test(file) && !file.endsWith('_test.go'))
   const library = [...new Glob('**/*.{go,mod}').scanSync(join(root, FOLDER))].map(file => `${FOLDER}/${file}`)
-  const files = [...own, ...library, 'go.mod', 'go.sum', '.tsugo/go/main.go'].sort()
-  const hash = new Bun.CryptoHasher('sha256')
+  const files = [...own, ...library, 'go.mod', 'go.sum', MAIN].sort()
+  const hash = new Bun.CryptoHasher('sha256').update(`CGO_ENABLED=${process.env.CGO_ENABLED ?? ''}\n`)
 
   for (const name of files) {
     const file = Bun.file(join(root, name))

@@ -61,12 +61,12 @@ test('an error stops the start, and also what started before it', async () => {
   expect(log).toEqual(['start dep', 'stop 1', 'stop dep'])
 })
 
-test('without a default function, or in Go, the error is clear', async () => {
+test('without a default function, the error is clear', async () => {
   await expect(start({ 'config/initializers/a.ts': 'export const a = 1' })).rejects.toThrow('config/initializers/a.ts did not start: it must have a default function')
 
   log.length = 0
 
-  await expect(start({ 'config/initializers/a.go': 'package a' })).rejects.toThrow('config/initializers/a.go must be a .ts file')
+  await expect(start({ 'config/initializers/a.tsx': '' })).rejects.toThrow('config/initializers/a.tsx must be a .ts file')
 })
 
 test('a static build runs them, and stops them at the end', async () => {

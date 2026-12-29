@@ -1,13 +1,15 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { type Line, openLine } from '@tsugo/core/bridge/post'
 import { GoSocket } from '@tsugo/core/bridge/socket'
 import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
+import { TsugoError } from '@tsugo/core/errors'
 import type { Cookies, SealedCookies } from '@tsugo/core/runtime/cookies'
 import { keepPerson } from '@tsugo/core/runtime/person'
 
+/** Milliseconds. An initializer of the app has no limit, as in TypeScript: it can read a large file. */
 const START_TIME = 10_000
 
 export type Bridge = {
@@ -232,26 +234,39 @@ async function startProgram(binary: string, env: Record<string, string | undefin
   })
 
   const line = openLine(socket)
+  let problem = ''
 
   const stopped = child.exited.then(() => {
+    problem = textOf(`${socket}.error`)
+
     line.close()
     void app.stop(true)
     rmSync(folder, { recursive: true, force: true })
     onStop()
   })
 
-  const limit = Date.now() + START_TIME
+  const started = Date.now()
+  let isAlive = false
 
   while (!existsSync(socket)) {
-    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`The Go program stopped when it started (code ${child.exitCode ?? child.signalCode})`)
+    if (child.exitCode !== null || child.signalCode !== null) {
+      await stopped
 
-    if (Date.now() > limit) {
+      throw problem ? new TsugoError(problem) : new Error(`The Go program stopped when it started (code ${child.exitCode ?? child.signalCode})`)
+    }
+
+    // The program makes this file first, and then runs the initializers.
+    isAlive ||= existsSync(`${socket}.new`)
+
+    const time = Date.now() - started
+
+    if (!isAlive && time > START_TIME) {
       child.kill('SIGKILL')
 
       throw new Error(`The Go program did not start in ${START_TIME / 1000} seconds`)
     }
 
-    await Bun.sleep(1)
+    await Bun.sleep(time < 1000 ? 1 : 20)
   }
 
   return {
@@ -265,4 +280,8 @@ async function startProgram(binary: string, env: Record<string, string | undefin
       await stopped
     },
   }
+}
+
+function textOf(file: string): string {
+  return existsSync(file) ? readFileSync(file, 'utf8') : ''
 }

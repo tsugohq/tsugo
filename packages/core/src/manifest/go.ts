@@ -36,6 +36,17 @@ export function readGo(file: string, source: string, name = nameOf(file)): strin
   return name
 }
 
+/** Gives the function of an initializer: 1_listener.go has the function Listener. The number is only for the order. */
+export function readGoInitializer(file: string, source: string): string {
+  const name = nameOf(file.replace(/([^/]+)$/, short => short.replace(/^\d+_?/, '')))
+
+  if (!name) throw new TsugoError(`${file}: the name of the file is the name of its function, so it needs a letter`)
+
+  if (!has(plain(source), name)) throw new TsugoError(`${file} must have this function: func ${name}(ctx context.Context) error`)
+
+  return name
+}
+
 /** Go refuses [id].go, so a parameter is id_.go in Go. Gives the name that TypeScript uses. */
 export function goPath(file: string): string {
   if (file.includes('[')) throw new TsugoError(`app/actions/${file}: Go does not accept "[" in a path. Write id_ for the parameter "id".`)

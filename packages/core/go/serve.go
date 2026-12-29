@@ -19,14 +19,21 @@ const closeTime = 10 * time.Second
 const responseHeader = "X-Tsugo-Response"
 
 // Run is the main function of the generated program. The TypeScript server starts it and stops it.
-func Run(routes ...Route) {
-	if err := run(os.Args[1:], os.Getenv("TSUGO_SOCKET"), os.Stdin, routes); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+func Run(initializers []Initializer, routes ...Route) {
+	err := run(os.Args[1:], os.Getenv("TSUGO_SOCKET"), os.Stdin, initializers, routes)
+
+	if err == nil {
+		return
 	}
+
+	if err != errTold {
+		fmt.Fprintln(os.Stderr, err)
+	}
+
+	os.Exit(1)
 }
 
-func run(args []string, socket string, parent io.Reader, routes []Route) error {
+func run(args []string, socket string, parent io.Reader, initializers []Initializer, routes []Route) error {
 	if len(args) == 2 && args[0] == "describe" {
 		return writeDescription(args[1], routes)
 	}
@@ -35,7 +42,7 @@ func run(args []string, socket string, parent io.Reader, routes []Route) error {
 		return fmt.Errorf("this program is a part of a tsugo app: start the app, and not this file")
 	}
 
-	return serve(socket, parent, routes)
+	return serve(socket, parent, initializers, routes)
 }
 
 // writeDescription uses a file, because the packages of the app can also write to the terminal.
@@ -65,11 +72,33 @@ func writeDescription(path string, routes []Route) (err error) {
 }
 
 // serve answers until the parent process ends. The socket is in a folder that only this user can open.
-func serve(socket string, parent io.Reader, routes []Route) error {
+func serve(socket string, parent io.Reader, initializers []Initializer, routes []Route) error {
+	// This file also tells the server that the program is alive, while the initializers work.
 	listener, err := net.Listen("unix", socket+".new")
 
 	if err != nil {
 		return err
+	}
+
+	defer listener.Close()
+
+	// It ends when the server stops, so an initializer can use it for all its work.
+	alive, end := context.WithCancel(context.Background())
+
+	defer end()
+
+	go func() {
+		_, _ = io.Copy(io.Discard, parent)
+
+		end()
+	}()
+
+	if err := startAll(alive, initializers); err != nil {
+		return tell(socket, err)
+	}
+
+	if alive.Err() != nil {
+		return nil
 	}
 
 	// The file appears with its final name only when the program can answer.
@@ -83,7 +112,7 @@ func serve(socket string, parent io.Reader, routes []Route) error {
 	closed := make(chan error, 1)
 
 	go func() {
-		_, _ = io.Copy(io.Discard, parent)
+		<-alive.Done()
 
 		ctx, cancel := context.WithTimeout(context.Background(), closeTime)
 
