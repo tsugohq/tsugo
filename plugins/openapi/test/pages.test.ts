@@ -79,9 +79,9 @@ test('the example has the values of the author, and the parameters of a method r
   expect(old).toContain('- **token**: A token in the header `Authorization: Bearer`, with `orders:write`. Make one in the settings.\n- **key**: A key in the header `X-Key`.\n- Nothing: the request is also good without a person.')
 })
 
-test('the same request is in four languages', async () => {
+test('the same request is in all the languages of the option', async () => {
   const body = { content: { 'application/json': { example: { name: 'a `b`', tags: ['x'], none: null, yes: true, empty: {} } } } }
-  const { [THING]: page } = await pagesFor(oneOperation({ requestBody: body }))
+  const { [THING]: page } = await pagesFor(oneOperation({ requestBody: body }), { languages: ['javascript', 'python', 'go', 'ruby', 'rust', 'php'] })
 
   expect(page!.text).toContain('```js\nconst response = await fetch("https://example.com/things", {\n  method: \'POST\',\n  headers: {\n    "Content-Type": "application/json"\n  },\n  body: JSON.stringify({\n    "name": "a `b`",')
   expect(page!.text).toContain('response = requests.request(\n    "POST",\n    "https://example.com/things",')
@@ -89,7 +89,11 @@ test('the same request is in four languages', async () => {
   expect(page!.text).toContain('body := strings.NewReader("{\\n  \\"name\\": \\"a `b`\\"')
   expect(page!.text).toContain('req.Header.Set("Content-Type", "application/json")')
 
-  const { [THING]: simple } = await pagesFor(oneOperation({ requestBody: { content: { 'application/json': { example: 7 } } } }))
+  expect(page!.text).toContain('request = Net::HTTP::Post.new(uri)\nrequest["Content-Type"] = "application/json"\nrequest.body = JSON.generate({\n  "name" => "a `b`",\n  "tags" => [\n    "x"\n  ],\n  "none" => nil,\n  "yes" => true,\n  "empty" => {}\n})')
+  expect(page!.text).toContain('    .post("https://example.com/things")\n    .header("Content-Type", "application/json")\n    .body(r#"{\n  "name": "a `b`"')
+  expect(page!.text).toContain("CURLOPT_POSTFIELDS => json_encode([\n        'name' => 'a `b`',\n        'tags' => [\n            'x'\n        ],\n        'none' => null,\n        'yes' => true,\n        'empty' => new stdClass()\n    ]),")
+
+  const { [THING]: simple } = await pagesFor(oneOperation({ requestBody: { content: { 'application/json': { example: 7 } } } }), { languages: ['go'] })
 
   expect(simple!.text).toContain('body := strings.NewReader(`7`)')
 })
@@ -111,11 +115,51 @@ test('other bodies, keys in other places, and the examples of the author', async
   expect(file!.markdown).toContain('--data-binary @file')
   expect(text!.markdown).toContain("--data-binary 'hi'")
   expect(text!.markdown).toContain('## Example response\n\n```csv\na,b\n```')
+})
 
-  const { [THING]: own } = await pagesFor(oneOperation({ 'x-codeSamples': [{ lang: 'Ruby', source: 'puts "```"\n' }] }))
+const tabsOf = (text = '') => [...text.split('kind="request"')[1]!.split('</ApiExample>')[0]!.matchAll(/<Tab label="(.*?)">/g)].map(([, label]) => label)
 
-  expect(own!.text).toContain('<Tab label="Ruby">\n\n````ruby\nputs "```"\n````\n\n</Tab>')
-  expect(own!.text).not.toContain('curl')
+test('cURL is always the first example, and the app adds the other languages', async () => {
+  const operation = oneOperation({})
+  const { [THING]: simple } = await pagesFor(operation)
+  const { [THING]: many } = await pagesFor(operation, { languages: ['rust', 'curl', 'ruby', 'rust'] })
+
+  expect(tabsOf(simple!.text)).toEqual(['cURL'])
+  expect(tabsOf(many!.text)).toEqual(['cURL', 'Rust', 'Ruby'])
+
+  // Only curl sends a body that is not JSON.
+  const { [THING]: file } = await pagesFor(oneOperation({ requestBody: { content: { 'image/png': {} } } }), { languages: ['ruby'] })
+
+  expect(tabsOf(file!.text)).toEqual(['cURL'])
+  expect(() => openapi({ languages: ['cobol' as 'go'] })).toThrow('openapi(): there are no examples in "cobol". The languages are: curl, javascript, python, go, ruby, rust, php.')
+})
+
+test('the examples of the author are after ours, or in the place of the one with the same name', async () => {
+  const samples = [{ lang: 'Ruby', source: 'puts "```"\n' }, { lang: 'ts', label: 'Our SDK', source: 'shop.orders()' }]
+  const { [THING]: page } = await pagesFor(oneOperation({ 'x-codeSamples': samples }), { languages: ['ruby', 'go'] })
+
+  expect(tabsOf(page!.text)).toEqual(['cURL', 'Ruby', 'Go', 'Our SDK'])
+  expect(page!.text).toContain('<Tab label="Ruby">\n\n````ruby\nputs "```"\n````\n\n</Tab>')
+  expect(page!.text).not.toContain('Net::HTTP')
+})
+
+test('a text cannot leave its place in the code, and the less usual methods', async () => {
+  const body = { content: { 'application/json': { example: { a: `#{x} $y 'z' "## \\`, line: 'one\ntwo\u001b $z' } } } }
+  const item = { post: { requestBody: body }, head: {}, options: {}, query: {} }
+  const pages = await pagesFor(JSON.stringify({ openapi: '3.1.0', info: { title: 'A' }, servers: [{ url: 'http://localhost:3000' }], paths: { '/a': item } }), { languages: ['javascript', 'python', 'ruby', 'rust', 'php'] })
+  const textOf = (method: string) => pages[`/docs/api/${method}-a`]!.text
+
+  expect(textOf('post')).toContain(`"a" => "\\#{x} $y 'z' \\"## \\\\"`)
+  expect(textOf('post')).toContain(`'a' => '#{x} $y \\'z\\' "## \\\\'`)
+  expect(textOf('post')).toContain('.body(r###"{')
+  expect(textOf('post')).not.toContain('use_ssl')
+  expect(textOf('post')).toContain(`'line' => "one\\ntwo\\u{1b} \\$z"`)
+  expect(textOf('head')).toContain('CURLOPT_NOBODY => true,')
+  expect(textOf('head')).toContain("curl --head 'http://localhost:3000/a'")
+  expect(textOf('head')).toContain('console.log(response.status)')
+  expect(textOf('head')).toContain('print(response.status_code)')
+  expect(textOf('options')).toContain('.request(reqwest::Method::from_bytes(b"OPTIONS")?, "http://localhost:3000/a")')
+  expect(textOf('query')).toContain('request = Net::HTTPGenericRequest.new("QUERY", true, true, uri)')
 })
 
 test('a schema without a type, and one that has itself inside', async () => {
@@ -144,7 +188,7 @@ test('a schema without a type, and one that has itself inside', async () => {
 
 test('two operations with the same name, and a title from the address', async () => {
   const text = JSON.stringify({ openapi: '3.1.0', info: { title: 'A' }, paths: { '/a': { get: { operationId: 'x' }, put: { operationId: 'x' } }, '/ações': { get: { tags: ['日本'] } } } })
-  const pages = await pagesFor(text, 'api.json')
+  const pages = await pagesFor(text, { file: 'api.json' })
 
   expect(Object.keys(pages).sort()).toEqual(['/docs/api', '/docs/api/group-2', '/docs/api/group-2/get-acoes', '/docs/api/x', '/docs/api/x-2'])
   expect(pages['/docs/api/group-2/get-acoes']!.text).toContain('"title":"GET /ações"')

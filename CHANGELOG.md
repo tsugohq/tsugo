@@ -6,7 +6,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
-- **`@tsugo/openapi`**: the reference of an API in the pages of `docs()`, from an `openapi.yml`. Each tag is a folder, and each operation is a page with examples in curl, JavaScript, Python and Go. An app can have many files, each one with its address.
+- **`@tsugo/openapi`**: the reference of an API in the pages of `docs()`, from an `openapi.yml`. Each tag is a folder, and each operation is a page with an example in cURL. `languages` adds JavaScript, Python, Go, Ruby, Rust and PHP. An app can have many files, each one with its address.
 - **"Open in" in `docs()`**: a menu that opens ChatGPT, Claude, Perplexity, Grok or Cursor with a question about the page. `assistants` chooses them, and `assistants: []` has no menu.
 - **`wide: true`** at the top of a page of `docs()` gives the text the space of the headings.
 - **`pages` in a plugin**: content pages that it makes, for example from a file of the app. A page of the app with the same address replaces one.

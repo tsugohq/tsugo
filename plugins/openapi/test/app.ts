@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { OpenApiOptions } from '@tsugo/openapi'
+
 const folder = join(import.meta.dir, '.tmp')
 
 export const removeApps = () => rmSync(folder, { recursive: true, force: true })
@@ -19,9 +21,10 @@ export async function makeApp(files: Record<string, string>): Promise<string> {
 }
 
 /** The pages of the plugin for one file, by address. */
-export async function pagesFor(text: string, name = 'openapi.yml') {
+export async function pagesFor(text: string, options: OpenApiOptions = {}) {
   const { openapi } = await import('@tsugo/openapi')
-  const pages = await openapi({ file: name }).pages!.make(await makeApp({ [name]: text }))
+  const { file = 'openapi.yml' } = options
+  const pages = await openapi(options).pages!.make(await makeApp({ [file]: text }))
 
   return Object.fromEntries(pages.map(({ path, ...page }) => [path, page]))
 }

@@ -1,5 +1,6 @@
 import type { MadePage } from '@tsugo/core'
 
+import type { Language } from '@tsugo/openapi/languages'
 import { authLines, fence, join, markdownOf } from '@tsugo/openapi/markdown'
 import { type Auth, authOf, describe, type Examples, withVariables } from '@tsugo/openapi/operation'
 import type { Api } from '@tsugo/openapi/read'
@@ -12,7 +13,7 @@ export type About = { text?: string; version?: string; servers?: Array<{ url: st
 export type Folder = { id?: string; title?: string; href?: string; text?: string; lines: Line[] }
 
 /** A folder for each tag, with one page for each operation. `top` has more values for the first page. */
-export function pagesOf(api: Api, root: string, top: Record<string, unknown>): MadePage[] {
+export function pagesOf(api: Api, root: string, top: Record<string, unknown>, languages: Language[]): MadePage[] {
   const { info, servers = [], security = [] } = api.spec
   const groups = groupsOf(api)
   const names = new Set<string>()
@@ -26,7 +27,7 @@ export function pagesOf(api: Api, root: string, top: Record<string, unknown>): M
 
     const lines = operations.map(({ method, path, item, operation }, order): Line => {
       const { summary, operationId, description = '' } = operation
-      const { operation: about, examples } = describe(api, method, path, item, operation)
+      const { operation: about, examples } = describe(api, method, path, item, operation, languages)
       const title = summary?.trim() || (operationId ?? `${about.method} ${path}`)
       const href = `${folder}/${nameFor(operationId ?? `${method} ${path}`, `operation-${order + 1}`, inside)}`
       const { lead, rest } = leadOf(description)

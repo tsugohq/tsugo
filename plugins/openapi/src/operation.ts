@@ -1,5 +1,6 @@
+import type { Language } from '@tsugo/openapi/languages'
 import type { Api } from '@tsugo/openapi/read'
-import { type Code, codesOf, isJson } from '@tsugo/openapi/requests'
+import { type Code, codesOf, isJson, withOwn } from '@tsugo/openapi/requests'
 import { clean, type Direction, exampleOf, type Field, fieldOf, start } from '@tsugo/openapi/schema'
 import type { Media, Method, OperationObject, Parameter, PathItem, Ref, ResponseObject, Security, Server } from '@tsugo/openapi/types'
 
@@ -37,7 +38,7 @@ const GROUPS = [
   { place: 'cookie', id: 'cookies', title: 'Cookies' },
 ] as const
 
-export function describe(api: Api, method: Method, path: string, item: PathItem, operation: OperationObject): { operation: Operation; examples: Examples } {
+export function describe(api: Api, method: Method, path: string, item: PathItem, operation: OperationObject, languages: Language[] = []): { operation: Operation; examples: Examples } {
   const { spec } = api
   const server = serverOf(operation.servers ?? item.servers ?? spec.servers)
   const parameters = parametersOf(api, item, operation)
@@ -72,9 +73,9 @@ export function describe(api: Api, method: Method, path: string, item: PathItem,
     ...(type && { body: { type, value: exampleOf(api, media!, 'request') } }),
   }
 
-  const own = operation['x-codeSamples']?.map(({ lang, label = lang, source }) => ({ label, lang: lang.toLowerCase(), code: source.trimEnd() }))
+  const own = (operation['x-codeSamples'] ?? []).map(({ lang, label = lang, source }) => ({ label, lang: lang.toLowerCase(), code: source.trimEnd() }))
 
-  return { operation: about, examples: { requests: own?.length ? own : codesOf(request), responses: responses.map(({ status, response }) => ({ status, ...responseExample(api, response) })) } }
+  return { operation: about, examples: { requests: withOwn(codesOf(request, languages), own), responses: responses.map(({ status, response }) => ({ status, ...responseExample(api, response) })) } }
 }
 
 /** The parameters of the address are for all its methods, and a method can change one. */
