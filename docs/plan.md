@@ -578,7 +578,7 @@ and it gives all its goroutines back when they close.
 
 ### Later
 
-Actions in a Worker for static sites, slices, i18n, HTTP cache.
+Actions in a Worker for static sites, slices, i18n, HTTP cache. Workers in Go: section 12 has the plan.
 
 ## 9. Risks
 
@@ -940,3 +940,84 @@ more copies of the server, `config/turbo.ts` gives a messenger with `publish` an
 
 | Decision | Note |
 |---|---|
+
+## 12. Workers in Go
+
+Status: a plan of 2026-12-29. Decided by the user on the same day: not now. The value is small today, because Anway does
+this work alone, and a different Go app can receive the messages when it is necessary. Nothing here is built or tested, and
+the names can change. Start with the open decisions at the end.
+
+Today a function in `app/workers` is TypeScript. A `.go` file there stops the build, with a message that says so.
+
+### When it is worth it
+
+One of these must be true in a real app:
+
+- A worker does heavy computing. In TypeScript it blocks the other messages of the same process.
+- A worker needs a Go library, or code of `app/models` that is already in Go.
+
+A slow query, an email or a request to another server is not a reason: TypeScript waits for them without a block.
+
+### The form
+
+TypeScript receives, and a Go function does the work. `config/workers.ts` does not change, so it is the same for each library
+that receives messages. A `.go` file is next to the `.ts` files:
+
+```go
+// app/workers/email/welcome.go, for run('email.welcome', { data })
+package email
+
+type WelcomeInput struct {
+	Data struct {
+		UserID string `json:"userId" validate:"required"`
+	} `json:"data"`
+}
+
+func Welcome(c *tsugo.Ctx[tsugo.None], in WelcomeInput) error {
+	return mail.Send(c, in.Data.UserID, "Welcome")
+}
+```
+
+- The function has the name of the file, as in a Go action. Two functions with the name `Perform` in one folder do not compile.
+- `in` has the values that `config/workers.ts` gives to `run`, by name. They travel as JSON, so an object of a library, such as
+  the `job` of BullMQ, cannot go to Go.
+- The deps of the app do not go to Go, as in Go actions.
+- An error of the function, a panic and an input that is not valid all reject the promise of `run`. The library then decides if
+  the message comes again.
+
+### What changes in the code
+
+| Part | Change |
+|---|---|
+| `manifest/scan.ts` | `codeIn` accepts `.go` files for the tasks, and `tasksIn` reads the name of the function, as `actionsIn` does. `welcome.ts` and `welcome.go` together stop the build |
+| `build/go.ts` | `buildGo` also gets the tasks, so an app with a Go worker and no Go action has a Go program. The generated `main` registers them |
+| `packages/core/go` | A route for a worker: a name and no address, a function that returns only an error. `describe` checks its input |
+| `runtime/connect.ts` | A task in Go gets a `default` function that calls the bridge with its name. The plugins see no difference |
+| `adapters/server.ts` | `./server workers` starts the Go program too. The tasks already stop before the bridge closes, so a message can finish |
+
+The name of a worker needs a prefix in the bridge, because an action is found by its name in the same list.
+
+### Tests
+
+- `run` calls the Go function in `tsugo dev`, with `./server all` and with `./server workers`.
+- An error, a panic and a wrong input each reject the promise. No message is confirmed.
+- A stop in the middle of a message waits for the Go function.
+- If the Go program dies in the middle of a message, the promise rejects, and the next message starts the program again.
+- An app with a Go worker and no Go action builds, also in Docker.
+- A library that gives a value that is not JSON gets an error with the name of the worker.
+
+### Not chosen
+
+- **Go receives and does the work** (`config/workers.go`, with a Go library). No message passes through Bun. But there are two
+  places for workers, and the stop, the errors and the logs need a second way. It is only for a very large number of messages,
+  and then a different Go app is simpler.
+- **Only documentation**: a program in `cmd/worker/main.go` that shares `app/models`. It works today with no change in tsugo,
+  and the app writes the stop, the logs and the second program of the Dockerfile. It is the way until this plan is built.
+
+### Open decisions
+
+| Decision | Note |
+|---|---|
+| The type of `c` | `tsugo.Ctx` has cookies, flash and an answer, which a worker does not use. A smaller type is more correct, but it is one more name |
+| `@tsugo/anway` | It has the same folder. A TypeScript worker there also exports `options`, and Go needs a form for them |
+| Limit of messages at the same time | The library has it today. Heavy computing in Go can need one of its own |
