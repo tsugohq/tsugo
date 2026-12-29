@@ -46,8 +46,23 @@ test('shows the orders', async () => {
 })
 ```
 
+A WebSocket works in the same way. `next` waits for a message, in the order of the app:
+
+```ts
+test('answers in the chat', async () => {
+  const socket = await app.socket('/chat')
+
+  socket.send('hello')
+
+  expect(await socket.next()).toBe('hello')
+
+  await socket.close()
+})
+```
+
 - `app.http` is the `http` of an action. It runs actions in TypeScript and Go.
 - `app.get` opens a page, and gives a `Response`. It does not follow a redirect.
+- `app.socket` opens a WebSocket with the session of the person. If the app refuses it, the error has the status.
 - Each `await tsugo()` is a new person, without a session. It keeps its cookies.
 - All the test files use one app, and so the same database. The app starts only if a test asks for it.
 - The app has its own process, so `vi.mock` does not change it.

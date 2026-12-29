@@ -16,25 +16,25 @@ export type ContentModule = {
   isEmpty: boolean
 }
 
-const cache = new Map<string, { source: string; result: string }>()
+const cache = new Map<string, { source: string; markdown?: string; result: string }>()
 
-/** Compiles again only the files that changed, so that "dev" is fast. */
-export async function compileContent(file: string, source: string): Promise<string> {
+/** Compiles again only the files that changed, so that "dev" is fast. With "markdown", the sections come from that text. */
+export async function compileContent(file: string, source: string, markdown?: string): Promise<string> {
   const known = cache.get(file)
 
-  if (known?.source === source) return known.result
+  if (known?.source === source && known.markdown === markdown) return known.result
 
-  const result = await compileFile(file, source)
+  const result = await compileFile(file, source, markdown)
 
-  cache.set(file, { source, result })
+  cache.set(file, { source, markdown, result })
 
   return result
 }
 
 /** Changes a .md or .mdx file into a module: the component, the values at the top, and the text by section. */
-async function compileFile(file: string, source: string): Promise<string> {
+async function compileFile(file: string, source: string, markdown?: string): Promise<string> {
   const data = readTop(file, source)
-  const sections: Section[] = []
+  let sections: Section[] = []
 
   try {
     const result = await compile(
@@ -44,11 +44,16 @@ async function compileFile(file: string, source: string): Promise<string> {
         remarkPlugins: [remarkFrontmatter, remarkGfm],
         rehypePlugins: [
           rehypeSlug,
-          () => (tree: Html) => void sections.push(...sectionsOf(tree)),
+          () => (tree: Html) => {
+            sections = sectionsOf(tree)
+          },
           [rehypeShiki, { themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: 'light-dark()', lazy: true, fallbackLanguage: 'text' }],
         ],
       },
     )
+
+    // It has no code to color, so only the headings and their text come from here.
+    if (markdown !== undefined) await compile(markdown, { format: 'md', remarkPlugins: [remarkGfm], rehypePlugins: [rehypeSlug, () => (tree: Html) => void (sections = sectionsOf(tree))] })
 
     return `${result}\nexport const data = ${JSON.stringify(data)}\nexport const sections = ${JSON.stringify(sections)}\nexport const isEmpty = ${!withoutTop(source)}\n`
   } catch (error) {

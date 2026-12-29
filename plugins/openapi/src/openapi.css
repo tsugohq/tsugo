@@ -1,0 +1,462 @@
+/* The colors, the lines and the corners are those of docs(), so each theme works here too. */
+@layer tsugo-docs {
+  /* methods: a color for each one, in the menu and in the text */
+  .docs-badge:is([data-badge='GET'], [data-badge='HEAD'], [data-badge='QUERY']) {
+    --api-color: light-dark(#0369a1, #38bdf8);
+  }
+
+  .docs-badge[data-badge='POST'] {
+    --api-color: light-dark(#15803d, #4ade80);
+  }
+
+  .docs-badge:is([data-badge='PUT'], [data-badge='PATCH']) {
+    --api-color: light-dark(#a14f06, #fbbf24);
+  }
+
+  .docs-badge[data-badge='DELETE'] {
+    --api-color: light-dark(#b91c1c, #f87171);
+  }
+
+  .docs-badge:is([data-badge='GET'], [data-badge='HEAD'], [data-badge='QUERY'], [data-badge='POST'], [data-badge='PUT'], [data-badge='PATCH'], [data-badge='DELETE']) {
+    border-radius: min(var(--docs-radius), 0.25rem);
+    color: var(--api-color);
+    background: color-mix(in srgb, var(--api-color) 12%, transparent);
+    font: 600 0.625rem/1.6 var(--docs-mono);
+  }
+
+  /* page: two columns when there is a place for them */
+  .api-page {
+    container-type: inline-size;
+  }
+
+  .api-operation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .api-examples {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    align-self: start;
+    margin-top: 1.5rem;
+  }
+
+  @container (min-width: 54rem) {
+    .api-operation {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+      grid-template-rows: auto 1fr;
+      column-gap: 2.5rem;
+    }
+
+    .api-examples {
+      position: sticky;
+      top: calc(var(--docs-top) + 1.5rem);
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      margin-top: 0;
+    }
+  }
+
+  /* address */
+  .api-address {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+    border: 1px solid var(--docs-line);
+    border-radius: var(--docs-radius);
+    background: var(--docs-fill);
+  }
+
+  .docs-body .api-address code {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.8125rem;
+  }
+
+  .api-address code span {
+    color: var(--docs-soft);
+  }
+
+  @container (max-width: 33.99rem) {
+    .api-address code span {
+      display: none;
+    }
+  }
+
+  .api-address .docs-copy {
+    position: static;
+    flex: none;
+    border-color: transparent;
+    background: none;
+  }
+
+  .api-deprecated {
+    color: light-dark(#a14f06, #fbbf24);
+  }
+
+  /* text of the author */
+  .api-prose > :first-child {
+    margin-top: 0;
+  }
+
+  .api-prose > :last-child {
+    margin-bottom: 0;
+  }
+
+  .api-about .api-prose {
+    margin-top: 1.5rem;
+  }
+
+  .api-prose pre {
+    padding: 0.875rem 1rem;
+    overflow-x: auto;
+    border: 1px solid var(--docs-line);
+    border-radius: var(--docs-radius);
+    background: var(--docs-fill);
+    font: 0.8125rem/1.7 var(--docs-mono);
+  }
+
+  .api-prose table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+
+  .api-prose :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--docs-line);
+    text-align: left;
+  }
+
+  /* fields */
+  .docs-body .api-fields {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--docs-line);
+    list-style: none;
+  }
+
+  .docs-body .api-fields > li {
+    margin: 0;
+    padding: 0.875rem 0;
+    border-bottom: 1px solid var(--docs-line);
+  }
+
+  .api-field {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    font-size: 0.8125rem;
+  }
+
+  .api-fields strong {
+    font: 600 0.8125rem/1.6 var(--docs-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .api-field > span {
+    color: var(--docs-soft);
+    font-family: var(--docs-mono);
+    font-size: 0.75rem;
+  }
+
+  .api-page em:is(.api-required, .api-field em) {
+    color: var(--docs-accent);
+    font-size: 0.75rem;
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  .api-page h2 .api-required {
+    margin-left: 0.5rem;
+  }
+
+  .api-page [data-deprecated] {
+    text-decoration: line-through;
+  }
+
+  .api-fields .api-prose {
+    margin-top: 0.25rem;
+    color: var(--docs-soft);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .api-fields .api-prose > * {
+    margin-block: 0.375rem;
+  }
+
+  /* values and limits of a field */
+  .docs-body .api-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    margin: 0.375rem 0 0;
+    color: var(--docs-soft);
+    font-size: 0.75rem;
+  }
+
+  .api-values:has(code) {
+    column-gap: 0.375rem;
+  }
+
+  /* fields inside of a field */
+  .api-inside {
+    margin-top: 0.625rem;
+  }
+
+  .api-inside > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 1.75rem;
+    padding: 0 0.625rem;
+    border: 1px solid var(--docs-line);
+    border-radius: min(var(--docs-radius), 0.375rem);
+    color: var(--docs-soft);
+    font-size: 0.75rem;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .api-inside > summary:hover {
+    color: var(--docs-accent);
+  }
+
+  .api-page :is(.api-inside > summary, summary.api-response)::-webkit-details-marker {
+    display: none;
+  }
+
+  .api-page :is(.api-inside > summary, summary.api-response)::after {
+    content: '+';
+    font: 400 1rem/1 var(--docs-mono);
+  }
+
+  .api-page [open]:is(.api-inside, .api-responses > *) > summary::after {
+    content: '−';
+  }
+
+  .api-inside > .api-fields {
+    margin-top: 0.625rem;
+    padding-left: 0.875rem;
+    border-top: 0;
+    border-left: 1px solid var(--docs-line);
+  }
+
+  .api-inside > .api-fields > li:last-child {
+    border-bottom: 0;
+  }
+
+  /* type of a content */
+  .docs-body .api-type {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.75rem;
+    color: var(--docs-soft);
+    font-size: 0.8125rem;
+  }
+
+  .api-details > section > div + div > .api-type,
+  .api-responses .api-fields + .api-type {
+    margin-top: 1.5rem;
+  }
+
+  /* responses */
+  .api-responses > * {
+    border-top: 1px solid var(--docs-line);
+  }
+
+  .api-responses > :last-child {
+    border-bottom: 1px solid var(--docs-line);
+  }
+
+  .api-responses > details[open] {
+    padding-bottom: 1.25rem;
+  }
+
+  .api-response {
+    display: flex;
+    align-items: baseline;
+    gap: 0.875rem;
+    padding: 0.8125rem 0;
+    list-style: none;
+  }
+
+  summary.api-response {
+    cursor: pointer;
+  }
+
+  .api-response > .api-prose {
+    flex: 1;
+    min-width: 0;
+    color: var(--docs-soft);
+    font-size: 0.875rem;
+  }
+
+  .api-response > strong {
+    --api-color: var(--docs-soft);
+
+    color: var(--api-color);
+    font: 600 0.8125rem/1.6 var(--docs-mono);
+    scroll-margin-top: calc(var(--docs-top) + 1.5rem);
+  }
+
+  .api-response > [data-status='2'] {
+    --api-color: light-dark(#15803d, #4ade80);
+  }
+
+  .api-response > [data-status='4'] {
+    --api-color: light-dark(#a14f06, #fbbf24);
+  }
+
+  .api-response > [data-status='5'] {
+    --api-color: light-dark(#b91c1c, #f87171);
+  }
+
+  /* examples */
+  .api-example {
+    overflow: hidden;
+    border: 1px solid var(--docs-line);
+    border-radius: var(--docs-radius);
+    background: var(--docs-fill);
+    scroll-margin-top: calc(var(--docs-top) + 1.5rem);
+  }
+
+  .api-example > strong {
+    display: block;
+    padding: 0.75rem 1rem 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .api-example .docs-tabs {
+    margin: 0;
+    padding: 0.25rem 0.5rem 0;
+  }
+
+  .api-example .docs-tabs > label {
+    padding: 0.375rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .api-example .docs-tabs > div {
+    width: calc(100% + 1rem);
+    margin: 0 -0.5rem;
+    border-top: 1px solid var(--docs-line);
+  }
+
+  .api-example .docs-code {
+    margin: 0;
+  }
+
+  .api-example .docs-code pre {
+    max-height: 26rem;
+    border: 0;
+    border-radius: 0;
+    font-size: 0.75rem;
+  }
+
+  /* next to the text, the two examples are always in the window */
+  @container (min-width: 54rem) {
+    .api-example .docs-code pre {
+      max-height: calc((100dvh - var(--docs-top) - 14rem) / 2);
+    }
+  }
+
+  .docs-body .api-empty {
+    margin: 0;
+    padding: 0.875rem 1rem;
+    color: var(--docs-soft);
+    font-size: 0.8125rem;
+  }
+
+  /* list of operations */
+  .docs-body .api-version {
+    margin: 0 0 1.5rem;
+    color: var(--docs-soft);
+    font-size: 0.875rem;
+  }
+
+  .docs-body :is(.api-lines, .api-servers) {
+    margin: 1rem 0 0;
+    padding: 0;
+    border-top: 1px solid var(--docs-line);
+    list-style: none;
+  }
+
+  .docs-body :is(.api-lines, .api-servers) li {
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--docs-line);
+  }
+
+  .docs-body .api-servers li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 0;
+    color: var(--docs-soft);
+    font-size: 0.875rem;
+  }
+
+  /* the operations without a tag have no heading */
+  .docs-body section > .api-lines:first-child {
+    margin-top: 2.5rem;
+  }
+
+  .docs-body .api-lines a {
+    display: grid;
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.125rem 0.75rem;
+    padding: 0.6875rem 0;
+    color: var(--docs-text);
+    font-weight: 400;
+    text-decoration: none;
+  }
+
+  .api-lines .docs-badge {
+    justify-self: start;
+  }
+
+  .api-lines strong {
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .docs-body .api-lines code {
+    grid-column: 2;
+    padding: 0;
+    border: 0;
+    color: var(--docs-soft);
+    background: none;
+    font-size: 0.75rem;
+  }
+
+  .api-lines a:hover strong {
+    color: var(--docs-accent);
+  }
+
+  @container (min-width: 40rem) {
+    .docs-body .api-lines a {
+      grid-template-columns: 3.75rem minmax(0, 1fr) minmax(0, 1.25fr);
+    }
+
+    .docs-body .api-lines code {
+      grid-column: 3;
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import type { Assistant } from '@tsugo/docs/assistants'
+
 export type Link = { title: string; href: string }
 
 export type Brand = {
@@ -37,6 +39,12 @@ export type Labels = {
   copyMarkdown: string
   viewMarkdown: string
 
+  /** The menu with the assistants. */
+  openIn: string
+
+  /** The question that an assistant opens with. {url} is the address of the text of the page. */
+  question: string
+
   /** The link to the file of the page, for example on GitHub. */
   edit: string
   filter: string
@@ -58,6 +66,8 @@ export const LABELS: Labels = {
   copy: 'Copy page',
   copyMarkdown: 'Copy as Markdown',
   viewMarkdown: 'View as Markdown',
+  openIn: 'Open in',
+  question: 'Read {url}, and then help me with my questions about it.',
   edit: 'Edit this page',
   filter: 'Filter the menu',
   mode: 'Change between light and dark',
@@ -95,6 +105,9 @@ export type DocsOptions = {
 
   /** Each page is also a text at its address with ".md", with links to copy it and to see it. The default is true. */
   markdown?: boolean
+
+  /** The assistants in the menu "Open in", which open with a question about the page. The default is all, and [] has no menu. It needs "markdown". */
+  assistants?: Assistant[]
 
   /** A folder without an index page, or with an empty one, shows a card for each of its pages. The default is true. */
   overview?: boolean

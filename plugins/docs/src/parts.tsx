@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ContentPage, Load } from '@tsugo/core'
 
+import { AssistantLinks } from '@tsugo/docs/assistants'
 import ContentsList from '@tsugo/docs/contents.client'
 import CopyButton from '@tsugo/docs/copy.client'
 import FilterIsland from '@tsugo/docs/filter.client'
@@ -19,12 +20,12 @@ export { Icon } from '@tsugo/docs/icon'
 export { Pages } from '@tsugo/docs/pages'
 export type { Group, Tab } from '@tsugo/docs/menu'
 
-type WithDefault = 'path' | 'theme' | 'mode' | 'align' | 'icons' | 'breadcrumb' | 'markdown' | 'overview' | 'filter'
+type WithDefault = 'path' | 'theme' | 'mode' | 'align' | 'icons' | 'breadcrumb' | 'markdown' | 'overview' | 'filter' | 'assistants'
 
 export type Options = Omit<DocsOptions, 'labels'> & Required<Pick<DocsOptions, WithDefault>> & { index: string; labels: Labels }
 
 /** All that the parts need. A layout exports it as its own `load`. */
-export function load({ content, page, options }: Load & { options: Options }) {
+export function load({ content, page, options, fullUrl }: Load & { options: Options }) {
   const menu = makeMenu(content, options.path, options.labels.start)
   const tabs = makeTabs(menu)
   const list = menu.flatMap(listOf)
@@ -32,7 +33,7 @@ export function load({ content, page, options }: Load & { options: Options }) {
   const trail = trailOf(menu, page?.path)
   const tab = tabs.find(({ folder }) => folder === trail[0]?.folder)
 
-  return { menu, tabs, tab: tab!, trail, group: trail.at(-1)!, options, page: page!, previous: list[at - 1], next: list[at + 1] }
+  return { menu, tabs, tab: tab!, trail, group: trail.at(-1)!, options, page: page!, address: fullUrl, previous: list[at - 1], next: list[at + 1] }
 }
 
 export type DocsData = ReturnType<typeof load>
@@ -44,13 +45,16 @@ type FrameProps = With<'options' | 'menu' | 'trail' | 'page'> & { className: str
 /** The box around a template. It has the colors of the theme. */
 export function Frame({ options: { theme, mode, align }, menu, trail, page, className, children }: FrameProps) {
   return (
-    <div className={`tsugo-docs ${className}`} data-theme={theme} data-mode={mode} data-align={align}>
+    <div className={`tsugo-docs ${className}`} data-theme={theme} data-mode={mode} data-align={align} data-wide={isWide(page) || undefined}>
       {mode === 'system' && <script dangerouslySetInnerHTML={{ __html: SAVED_MODE }} />}
 
       <PlaceContext value={{ menu, trail, page }}>{children}</PlaceContext>
     </div>
   )
 }
+
+/** "wide: true" at the top of a page: the text has all the space, and the headings are not next to it. */
+const isWide = ({ data }: ContentPage) => data.wide === true
 
 /** The logo or the name, and the version. */
 export function BrandLink({ options: { brand, path } }: With<'options'>) {
@@ -208,8 +212,8 @@ export function CopyPage({ options: { markdown, labels }, page }: With<'options'
   return <CopyButton from=".docs-body" label={labels.copy} />
 }
 
-/** The links below the title: copy the text, see the text, and change the file. */
-export function PageActions({ options: { markdown, edit, labels }, page }: With<'options' | 'page'>) {
+/** The links below the title: copy the text, see the text, ask an assistant about it, and change the file. */
+export function PageActions({ options: { markdown, edit, labels, assistants }, page, address }: With<'options' | 'page'> & Partial<With<'address'>>) {
   const text = markdown && !page.isGuarded ? markdownOf(page.path) : null
   const source = edit && page.file ? `${edit.replace(/\/$/, '')}/${page.file}` : null
 
@@ -225,6 +229,20 @@ export function PageActions({ options: { markdown, edit, labels }, page }: With<
 
           <span>{labels.viewMarkdown}</span>
         </a>
+      )}
+
+      {text && address && assistants.length > 0 && (
+        <>
+          <button type="button" className="docs-button docs-open-in" popoverTarget="docs-assistants" aria-label={labels.openIn}>
+            <Glyph name="spark" />
+
+            <span>{labels.openIn}</span>
+          </button>
+
+          <div id="docs-assistants" popover="auto">
+            <AssistantLinks names={assistants} question={labels.question.replace('{url}', () => new URL(text, address).href)} />
+          </div>
+        </>
       )}
 
       {source && (
@@ -258,7 +276,7 @@ export function Title({ page: { title, description, sections } }: With<'page'>) 
 export function Contents({ page, options: { labels } }: With<'page' | 'options'>) {
   const headings = headingsOf(page)
 
-  if (headings.length < 2) return null
+  if (headings.length < 2 || isWide(page)) return null
 
   return (
     <nav className="docs-contents" aria-label={labels.contents}>
@@ -277,7 +295,7 @@ export function Contents({ page, options: { labels } }: With<'page' | 'options'>
 export function SmallContents({ page, options: { labels } }: With<'page' | 'options'>) {
   const headings = headingsOf(page)
 
-  if (headings.length < 2) return null
+  if (headings.length < 2 || isWide(page)) return null
 
   return (
     <details className="docs-headings">
@@ -412,9 +430,11 @@ function InnerGroup(props: GroupProps) {
   )
 }
 
-/** A small word next to a line of the menu: "badge: New" at the top of the file. */
+/** A small word next to a line of the menu: "badge: New" at the top of the file. CSS can find it by its word. */
 function Badge({ page }: { page?: ContentPage }) {
-  return page?.data.badge ? <span className="docs-badge">{String(page.data.badge)}</span> : null
+  const badge = page?.data.badge ? String(page.data.badge) : null
+
+  return badge && <span className="docs-badge" data-badge={badge}>{badge}</span>
 }
 
 function PageIcon({ page, other }: { page?: ContentPage; other?: 'folder' }) {

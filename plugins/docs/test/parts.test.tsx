@@ -59,7 +59,7 @@ async function dataOf(options: DocsOptions, at = 1, pages = content) {
   const { load } = await import('@tsugo/docs/parts')
   const values = docs(options).layouts![0]!.options
 
-  return load({ content: pages, page: pages[at]!, options: values } as unknown as Parameters<typeof load>[0])
+  return load({ content: pages, page: pages[at]!, options: values, fullUrl: `https://example.com${pages[at]!.path}?a=1` } as unknown as Parameters<typeof load>[0])
 }
 
 const texts = (view: Element, selector: string) => [...view.querySelectorAll(selector)].map(({ textContent }) => textContent)
@@ -103,7 +103,7 @@ test('the topbar template has one tab for each folder, and the menu of the open 
 
   expect(texts(view, '#docs-menu a')).toEqual(['Overview', 'Pages'])
   expect(texts(view, '.docs-crumbs > *')).toEqual(['Docs', 'Guides', 'Pages'])
-  expect(texts(view, '.docs-actions > *')).toEqual(['Copy as Markdown', 'View as Markdown'])
+  expect(texts(view, '.docs-actions > :is(a, button)')).toEqual(['Copy as Markdown', 'View as Markdown', 'Open in'])
   expect(view.querySelector('.docs-head button')).toBeNull()
   expect(view.querySelector('.docs-brand a')!.getAttribute('href')).toBe('/docs')
   expect(view.querySelector('script')).toBeNull()
@@ -465,7 +465,7 @@ test('<Pages /> shows the cards in a text, and the first page shows the folders'
 })
 
 test('the links below the title: the text of the page, and its file', async () => {
-  const hrefs = (view: Element) => [...view.querySelectorAll('.docs-actions a')].map(link => link.getAttribute('href'))
+  const hrefs = (view: Element) => [...view.querySelectorAll('.docs-actions > a')].map(link => link.getAttribute('href'))
   const edit = 'https://github.com/acme/site/edit/main/'
 
   expect(hrefs(await sidebar({ edit }, '/docs/api'))).toEqual(['/docs/api.md', 'https://github.com/acme/site/edit/main/content/docs/api.mdx'])
@@ -478,6 +478,37 @@ test('the links below the title: the text of the page, and its file', async () =
 
   expect(hrefs(await show(createElement(PageActions, closed)))).toEqual([`${edit}content/docs/api.mdx`])
   expect((await show(createElement(CopyPage, closed))).querySelector('button')!.textContent).toBe('Copy page')
+})
+
+test('an assistant opens with a question about the text of the page', async () => {
+  const links = (view: Element) => [...view.querySelectorAll('#docs-assistants a')].map(link => link.getAttribute('href')!)
+  const all = links(await sidebar({}, '/docs/api'))
+
+  expect(all.map(href => new URL(href).host)).toEqual(['chatgpt.com', 'claude.ai', 'www.perplexity.ai', 'grok.com', 'cursor.com'])
+  expect(new URL(all[1]!).searchParams.get('q')).toBe('Read https://example.com/docs/api.md, and then help me with my questions about it.')
+
+  const [own, ...others] = links(await sidebar({ assistants: ['claude'], labels: { question: 'Leia {url}' } }, '/docs/api'))
+
+  expect(new URL(own!).searchParams.get('q')).toBe('Leia https://example.com/docs/api.md')
+  expect(others).toEqual([])
+  expect((await sidebar({ assistants: [] }, '/docs/api')).querySelector('.docs-open-in')).toBeNull()
+  expect((await sidebar({ markdown: false }, '/docs/api')).querySelector('.docs-open-in')).toBeNull()
+  expect(() => docs({ assistants: ['other' as 'claude'] })).toThrow('docs(): "assistants" can be chatgpt, claude, perplexity, grok, cursor, and not "other"')
+})
+
+test('a wide page has no headings next to it, and a badge says its word to the CSS', async () => {
+  const { Contents, SmallContents } = await import('@tsugo/docs/parts')
+  const wide = content.map(page => ({ ...page, data: { wide: true, badge: 'GET' } }))
+  const data = await dataOf({}, 1, wide)
+
+  expect((await show(createElement(Contents, data))).innerHTML).toBe('')
+  expect((await show(createElement(SmallContents, data))).innerHTML).toBe('')
+
+  const { default: Sidebar } = await import('@tsugo/docs/templates/sidebar')
+  const view = await show(createElement(Sidebar, { ...data, children: null }))
+
+  expect(view.querySelector('.tsugo-docs')!.getAttribute('data-wide')).toBe('true')
+  expect(view.querySelector('.docs-badge')!.getAttribute('data-badge')).toBe('GET')
 })
 
 test('a link to another site has an arrow', async () => {

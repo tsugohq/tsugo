@@ -3,15 +3,18 @@ import { type MouseEvent, useState } from 'react'
 import { Glyph } from '@tsugo/docs/glyph'
 
 type Props = {
-  /** Copies the text of this element. Without "from" and "file", the button copies the code next to it. */
+  /** Copies the text of this element. Without the other values, the button copies the code next to it. */
   from?: string
 
   /** Copies the text at this address. */
   file?: string
+
+  /** Copies this. */
+  text?: string
   label?: string
 }
 
-export default function Copy({ from, file, label }: Props) {
+export default function Copy({ from, file, text, label }: Props) {
   const [done, setDone] = useState(false)
 
   async function copy(event: MouseEvent<HTMLButtonElement>) {
@@ -20,7 +23,7 @@ export default function Copy({ from, file, label }: Props) {
     } else {
       const source = from ? document.querySelector<HTMLElement>(from) : event.currentTarget.closest('.docs-code')?.querySelector('pre')
 
-      await navigator.clipboard.writeText(source?.innerText ?? '')
+      await navigator.clipboard.writeText(text ?? source?.innerText ?? '')
     }
 
     setDone(true)

@@ -1,5 +1,5 @@
 import { existsSync, type FSWatcher, watch } from 'node:fs'
-import { join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { findFile, safeDecode, typeOf } from '@tsugo/core/adapters/files'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
@@ -7,7 +7,7 @@ import { buildHotClient } from '@tsugo/core/build/hot'
 import { pathsOf } from '@tsugo/core/build/paths'
 import { prepare, type Project } from '@tsugo/core/build/prepare'
 import { EVENTS, HOT_SCRIPT } from '@tsugo/core/client/hot/address'
-import { readSettings } from '@tsugo/core/config/load'
+import { loadConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 import { devWorker } from '@tsugo/core/pwa/worker'
@@ -39,6 +39,9 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
   const browsers = new Set<ReadableStreamDefaultController<string>>()
   const hotClient = buildHotClient()
 
+  // The files that the plugins read, for example openapi.yml.
+  const ofPlugins = followFiles(root, file => onChange(file, true))
+
   /** Each version of the app shows a hint one time. */
   const open = () => {
     const shown = new Set<string>()
@@ -49,7 +52,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
       shown.add(hint)
     }
 
-    return load(root, onHint, error => report({ ms: 0, error }))
+    return load(root, ofPlugins.follow, onHint, error => report({ ms: 0, error }))
   }
 
   let current = open()
@@ -92,14 +95,16 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
     return open()
   }
 
-  const stopWatching = watchFiles(root, file => {
+  function onChange(file: string, isSmall = isHot(file)) {
     changed = file
-    needsReload ||= !isHot(file)
+    needsReload ||= !isSmall
 
     clearTimeout(timer)
 
     timer = setTimeout(rebuild, 20)
-  })
+  }
+
+  const stopWatching = watchFiles(root, file => onChange(file))
 
   const start = performance.now()
 
@@ -149,6 +154,7 @@ export async function createDev(root: string, report: (event: DevEvent) => void)
 
     clearTimeout(timer)
     stopWatching()
+    ofPlugins.close()
 
     for (const browser of browsers) browser.close()
 
@@ -173,8 +179,13 @@ function withoutWorker({ assets, extras, ...project }: Project): Project {
   }
 }
 
-async function load(root: string, onHint: (text: string) => void, onError: (error: unknown) => void): Promise<State> {
+async function load(root: string, follow: (files: string[]) => void, onHint: (text: string) => void, onError: (error: unknown) => void): Promise<State> {
   try {
+    const { plugins } = await loadConfig(root)
+
+    // Before the build, so that a person can correct a file with an error.
+    follow(plugins.flatMap(({ pages }) => pages?.files ?? []))
+
     const project = withoutWorker(await prepare(root, true))
 
     const { config, routes, assets, go } = project
@@ -337,6 +348,34 @@ function html(text: string, status: number) {
   const page = text.replace(/<head(\s[^>]*)?>|^<!doctype html>(?![^]*<head[\s>])/i, start => `${start}<script src="${HOT_SCRIPT}"></script>`)
 
   return new Response(page, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+}
+
+/** Watches files in any folder. An editor can replace a file, so this looks at the folder and not at the file. */
+function followFiles(root: string, onChange: (file: string) => void) {
+  const watchers = new Map<string, FSWatcher>()
+
+  const follow = (files: string[]) => {
+    const wanted = new Set(files.filter(file => !FOLDERS.some(folder => file.startsWith(`${folder}/`))))
+
+    for (const [file, watcher] of watchers) {
+      if (wanted.has(file)) continue
+
+      watcher.close()
+      watchers.delete(file)
+    }
+
+    for (const file of wanted) {
+      const folder = dirname(join(root, file))
+
+      if (watchers.has(file) || !existsSync(folder)) continue
+
+      watchers.set(file, watch(folder, (_, name) => {
+        if (name === basename(file)) onChange(file)
+      }))
+    }
+  }
+
+  return { follow, close: () => watchers.forEach(watcher => watcher.close()) }
 }
 
 function watchFiles(root: string, onChange: (file: string) => void) {

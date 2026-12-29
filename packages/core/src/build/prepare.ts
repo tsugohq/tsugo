@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { type Bridge, createBridge } from '@tsugo/core/bridge/process'
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
 import { buildGo, type GoBuild } from '@tsugo/core/build/go'
+import { type MadePages, makePages, writePages } from '@tsugo/core/build/pages'
 import { findShare } from '@tsugo/core/build/share'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
 import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
@@ -36,9 +37,12 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 /** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
 export async function prepare(root: string, isDev = false, folder?: string): Promise<Project> {
   const config = await loadConfig(root)
-  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins), isDev)
+  const pages = await makePages(root, config.plugins)
+  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins), isDev, pages)
 
-  const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev, folder), buildGo(root, manifest, isDev)])
+  await writePages(root, pages)
+
+  const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev, folder, pages), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
   const pwa = await buildPwa(root, config, bundled)
 
@@ -56,7 +60,8 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
 
   // Everybody can read the files that this makes, for example the search of the docs.
   const open = routes.content.filter(page => !page.isGuarded)
-  const content = await Promise.all(open.map(async page => ({ ...page, source: page.file ? withoutTop(await Bun.file(join(root, page.file)).text()) : '' })))
+  const texts = textsOf(pages, manifest)
+  const content = await Promise.all(open.map(async page => ({ ...page, source: page.file ? withoutTop(await Bun.file(join(root, page.file)).text()) : texts.get(page.path) ?? '' })))
   const site = { name: config.name, url, content }
   const made: Record<string, string> = Object.assign({}, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
   const extras = { ...llmsFiles(site, made), ...made }
@@ -71,6 +76,15 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   const files = [...bundled.files, ...pwa.files]
 
   return { root, config, manifest, routes, assets, files, entry, extras, guarded, go }
+}
+
+/** The text of each page of a plugin that is on the site, by address. */
+function textsOf(pages: MadePages, { views }: Manifest) {
+  return new Map(views.filter(({ isMade }) => isMade).map(({ file, path }) => {
+    const { text, markdown } = pages.get(file)!
+
+    return [path, markdown ?? withoutTop(text)]
+  }))
 }
 
 /** A static page has no server, so its hooks would never run. */

@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import type { MadePages } from '@tsugo/core/build/pages'
 import { type Drawn, type Formats, isStandard, lineFor, type RedirectLine, type RouteLine, ROUTES } from '@tsugo/core/config/routes'
 import { isDraft } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
@@ -24,6 +25,9 @@ export type ViewEntry = {
 
   /** A folder of content/ without an index page. A plugin fills this page, and "file" is the folder. */
   isFolder?: true
+
+  /** A plugin made the text, so there is no file of the app. "file" is its place in .tsugo/. */
+  isMade?: true
 
   /** All the page is live: it is a .web.tsx file, or starts with 'use client'. */
   isLive?: boolean
@@ -108,7 +112,7 @@ const RESERVED = new Set(['request', 'ip', 'requestId', 'route', 'params', 'quer
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }, hasDrafts = false): Manifest {
+export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }, hasDrafts = false, made: MadePages = new Map()): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
@@ -125,7 +129,8 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
       return { path, file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known), params: paramsOf(path), hooks: hooksOf(path, hooks), isLive: LIVE.test(file) || hasUseClient(readFileSync(join(root, VIEWS, file), 'utf8')) }
     })
     .concat(contentIn(root, known, hooks, hasDrafts))
-    .sort((a, b) => comparePaths(a.path, b.path))
+
+  views.push(...madeViews(made, views, known, hooks))
 
   const actions = actionsIn(root, hooks, lines)
   const tasks = folders.tasks.flatMap(folder => tasksIn(root, folder))
@@ -367,6 +372,15 @@ function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[],
 
       return { path, file: `${CONTENT}/${file}`, layouts: layoutsOf(`${path.slice(1)}/index`, known), params: [], hooks: hooksOf(path, hooks), content: true }
     })
+}
+
+/** The pages of the plugins. A page of the app with the same address comes first. */
+function madeViews(made: MadePages, own: ViewEntry[], known: Map<string, string>, hooks: HookEntry[]): ViewEntry[] {
+  const taken = new Set(own.map(({ path }) => shapeOf(path)))
+
+  return [...made]
+    .filter(([, { path }]) => !taken.has(shapeOf(path)))
+    .map(([file, { path }]) => ({ path, file, layouts: layoutsOf(`${path.slice(1)}/index`, known), params: [], hooks: hooksOf(path, hooks), content: true, isMade: true }))
 }
 
 /** One page for each folder below these addresses that has content, and no other answer. */

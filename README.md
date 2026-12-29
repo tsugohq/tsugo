@@ -46,6 +46,7 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | Package | Use |
 |---|---|
 | `@tsugo/docs` | Documentation: two templates, four themes, search and components |
+| `@tsugo/openapi` | The reference of an API in the documentation, from an `openapi.yml` |
 | `@tsugo/tailwind` | Tailwind CSS 4 |
 | `@tsugo/postcss` | Your own PostCSS plugins |
 | `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |

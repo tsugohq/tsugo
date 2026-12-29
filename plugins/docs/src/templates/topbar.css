@@ -309,4 +309,24 @@
       grid-column: 5;
     }
   }
+
+  /* "wide: true": the text has the space of the headings too */
+  .docs-topbar[data-wide] {
+    --docs-width: 84rem;
+  }
+
+  @media (min-width: 76rem) {
+    .docs-topbar[data-wide] {
+      grid-template-columns: 16rem minmax(0, 1fr);
+    }
+
+    .docs-topbar[data-wide] .docs-text {
+      grid-column: 2;
+      width: 100%;
+    }
+
+    .docs-topbar[data-wide][data-align='center'] .docs-text {
+      justify-self: center;
+    }
+  }
 }

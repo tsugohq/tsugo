@@ -24,6 +24,7 @@
     "./templates/topbar": "./src/templates/topbar.tsx",
     "./parts": "./src/parts.tsx",
     "./components": "./src/components.tsx",
+    "./assistants": "./src/assistants.tsx",
     "./cards": "./src/cards.tsx",
     "./pages": "./src/pages.tsx",
     "./icon": "./src/icon.tsx",

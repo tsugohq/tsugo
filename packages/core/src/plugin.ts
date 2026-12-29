@@ -95,6 +95,21 @@ export type Site = {
   content: Array<ContentPage & { source: string }>
 }
 
+/** A content page that a plugin makes. It is the same as a file of content/, without the file. */
+export type MadePage = {
+  /** Its address: /docs/api/users. */
+  path: string
+
+  /** Its MDX, with the values at the top. It can use the components of the plugin. */
+  text: string
+
+  /**
+   * The same page only as Markdown, for a text that is mostly components. The search, the headings of the page, the .md files and
+   * llms.txt use it. Without it, they use `text`.
+   */
+  markdown?: string
+}
+
 /** A plugin adds only these things. It cannot change the core. */
 export type Plugin = {
   name: string
@@ -107,6 +122,13 @@ export type Plugin = {
 
   /** Files with components that all the .mdx pages can use. Absolute paths. */
   components?: string[]
+
+  /**
+   * Content pages that the plugin makes, for example from an openapi.yml. A page of the app with the same address replaces the
+   * page of the plugin. `files` are the files that it reads, from the folder of the app: "tsugo dev" makes the pages again when
+   * one of them changes.
+   */
+  pages?: { files?: string[]; make: (root: string) => MadePage[] | Promise<MadePage[]> }
 
   /** More files for the site, for example a search index. The key is the address, without the first "/". */
   files?: (site: Site) => Record<string, string>

@@ -5,7 +5,7 @@ export type Section = { id: string; title: string; depth: number; text: string }
 export type ContentPage = {
   path: string
 
-  /** The file, from the folder of the app: content/docs/install.mdx. A folder without an index page has none. */
+  /** The file, from the folder of the app: content/docs/install.mdx. A folder without an index page has none, and a page that a plugin made. */
   file: string | null
   title: string
   description: string

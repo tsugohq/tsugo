@@ -7,6 +7,7 @@ import { refuseBrowserCode } from '@tsugo/core/build/boundary'
 import { fontPlugin } from '@tsugo/core/build/fonts'
 import { HOT_HYDRATE, modulesOf, repairRefresh } from '@tsugo/core/build/hot'
 import { explainName, explainStart } from '@tsugo/core/build/missing'
+import type { MadePages } from '@tsugo/core/build/pages'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
@@ -38,7 +39,7 @@ const EXTERNAL = ['react', 'react/*', 'react-dom', 'react-dom/*', '@tsugo/core',
 type Island = { name: string; file: string }
 
 /** Makes one bundle for the server, then one script for each island that the server bundle found. */
-export async function bundle(root: string, manifest: Manifest, { plugins, output }: Pick<LoadedConfig, 'plugins' | 'output'>, isDev = false, folder = isDev ? 'dev' : 'bundle'): Promise<Bundle> {
+export async function bundle(root: string, manifest: Manifest, { plugins, output }: Pick<LoadedConfig, 'plugins' | 'output'>, isDev = false, folder = isDev ? 'dev' : 'bundle', made: MadePages = new Map()): Promise<Bundle> {
   // A build and the tests can run while dev works. Each one has its folder, because the first step deletes it.
   const work = join(root, '.tsugo', folder)
 
@@ -46,7 +47,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
 
   const islands = new Map<string, Island>()
   const fonts = new Map<string, Blob>()
-  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, fonts, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers, ...(manifest.errors ? [manifest.errors] : [])])
+  const { outputs: server, metafile } = await buildServer(root, work, manifest, plugins, islands, fonts, made, [...configsOf(root, plugins, output === 'static'), ...manifest.initializers, ...(manifest.errors ? [manifest.errors] : [])])
 
   await refuseBrowserCode({ root, entry: entryIn(work), original: ORIGINAL, metafile: metafile!, islands: [...islands.keys()], isStatic: output === 'static' })
 
@@ -81,7 +82,7 @@ export async function bundle(root: string, manifest: Manifest, { plugins, output
   return { modules, entry: entry.path, assets, files }
 }
 
-async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, fonts: Map<string, Blob>, lazy: string[]) {
+async function buildServer(root: string, work: string, manifest: Manifest, plugins: Plugin[], islands: Map<string, Island>, fonts: Map<string, Blob>, made: MadePages, lazy: string[]) {
   const files = [
     ...new Set([
       ...manifest.views.flatMap(filesOf),
@@ -110,7 +111,7 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
     external: EXTERNAL,
     sourcemap: 'inline',
     metafile: true,
-    plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root), fontPlugin(root, PUBLIC_PATH, fonts), ...plugins.flatMap(bundlerOf)],
+    plugins: [islandPlugin(root, islands, manifest.views.filter(({ isLive }) => isLive).map(({ file }) => file)), contentPlugin(root, made), fontPlugin(root, PUBLIC_PATH, fonts), ...plugins.flatMap(bundlerOf)],
   })
 }
 
@@ -279,7 +280,7 @@ function serverOnlyPlugin(root: string): BunPlugin {
   }
 }
 
-function contentPlugin(root: string): BunPlugin {
+function contentPlugin(root: string, made: MadePages): BunPlugin {
   return {
     name: 'tsugo-content',
 
@@ -288,7 +289,9 @@ function contentPlugin(root: string): BunPlugin {
         // The compiler is large, so an app without content does not load it.
         const { compileContent } = await import('@tsugo/core/content/compile')
 
-        return { loader: 'js', contents: await compileContent(relative(root, path), await Bun.file(path).text()) }
+        const file = relative(root, path)
+
+        return { loader: 'js', contents: await compileContent(file, await Bun.file(path).text(), made.get(file)?.markdown) }
       })
     },
   }

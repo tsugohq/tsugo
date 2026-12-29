@@ -258,4 +258,31 @@
       grid-column: 5;
     }
   }
+
+  /* "wide: true": the text has the space of the headings too */
+  .docs-sidebar[data-wide] {
+    --docs-width: 84rem;
+  }
+
+  @media (min-width: 80rem) {
+    .docs-sidebar[data-wide] {
+      grid-template-columns: 17rem minmax(0, 1fr);
+    }
+
+    .docs-sidebar[data-wide] .docs-text {
+      grid-column: 2;
+    }
+
+    .docs-sidebar[data-wide][data-align='center'] .docs-text {
+      justify-self: center;
+    }
+
+    .docs-sidebar[data-wide] .docs-right {
+      display: none;
+    }
+
+    .docs-apart[data-wide] .docs-bar .docs-search {
+      display: flex;
+    }
+  }
 }

@@ -1,0 +1,180 @@
+openapi: 3.1.0
+
+info:
+  title: Shop API
+  version: 2.4.0
+  description: |
+    Read and change the data of a shop.
+
+    All the answers are JSON. A request without a valid token gets `401`.
+
+    ## Limits
+
+    | Plan | Requests each minute |
+    |---|---|
+    | Free | 60 |
+    | Pro | 600 |
+
+servers:
+  - url: https://{area}.example.com/v2/
+    description: Production
+    variables:
+      area:
+        default: api
+
+security:
+  - token: []
+
+tags:
+  - name: Orders
+    description: |
+      An order has one or more items.
+
+      It never goes back to the state `new`.
+  - name: people
+    x-displayName: Customers
+  - name: Empty
+
+paths:
+  /status:
+    get:
+      summary: Status of the server
+      security: []
+      responses:
+        '200': { description: It works, content: { text/plain: { example: ok } } }
+
+  /orders:
+    get:
+      tags: [Orders]
+      operationId: listOrders
+      summary: List orders
+      description: Gives the newest orders first.
+      parameters:
+        - { name: limit, in: query, required: true, description: How many orders., schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/State' } }
+        - { $ref: '#/components/parameters/Trace' }
+      responses:
+        '200':
+          description: The orders.
+          headers:
+            X-Total: { description: How many there are., schema: { type: integer } }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '401': { $ref: '#/components/responses/NoToken' }
+
+    post:
+      tags: [Orders]
+      operationId: createOrder
+      summary: Create an order
+      description: |
+        Makes an order in the state `new`.
+
+        ## Two equal requests
+
+        Send the same `Trace-Id` again, and the answer is the **first** order. {This text} is not code, and <b>this</b> is HTML.
+      parameters:
+        - { $ref: '#/components/parameters/Trace' }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Order' } }
+      responses:
+        '201':
+          description: The new order.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Order' } }
+        '401': { $ref: '#/components/responses/NoToken' }
+        '422':
+          description: A value is not good.
+          content:
+            application/json:
+              examples:
+                total: { value: { errors: { total: must be more than 0 } } }
+
+  /orders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+
+    get:
+      tags: [Orders]
+      operationId: getOrder
+      summary: Get an order
+      parameters:
+        - { name: id, in: path, required: true, description: The number of the order., example: o 7, schema: { type: string } }
+      responses:
+        '200': { description: The order., content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+
+    delete:
+      tags: [Orders]
+      operationId: deleteOrder
+      summary: Delete an order
+      deprecated: true
+      security: [{ token: ['orders:write'] }, { key: [] }, {}]
+      responses:
+        '204': { description: It is not there now. }
+
+    patch:
+      tags: [Orders]
+      x-internal: true
+      responses: {}
+
+  /people/{id}/photo:
+    put:
+      tags: [people]
+      summary: Change the photo
+      security: [{ key: [], basic: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          multipart/form-data:
+            schema: { type: object, properties: { photo: { type: string, format: binary }, about: { type: string, example: It's me } } }
+      responses:
+        '200': { description: The photo., content: { image/png: { schema: { type: string, format: binary } } } }
+
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer, description: Make one in the settings. }
+    key: { type: apiKey, in: header, name: X-Key }
+    basic: { type: http, scheme: basic }
+
+  parameters:
+    Trace: { name: Trace-Id, in: header, required: true, description: 'A name for this request, for the logs.', schema: { type: string, example: t-1 } }
+
+  responses:
+    NoToken: { description: The token is not valid., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+
+  schemas:
+    State: { type: string, enum: [new, paid, sent], description: Where the order is. }
+
+    Error: { type: object, required: [message], properties: { message: { type: string, example: no token } } }
+
+    Order:
+      allOf:
+        - type: object
+          required: [items, total]
+          properties:
+            id: { type: string, format: uuid, readOnly: true }
+            note: { type: [string, 'null'], maxLength: 200, deprecated: true }
+            state: { $ref: '#/components/schemas/State', readOnly: true }
+        - type: object
+          required: [address]
+          properties:
+            items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Item' } }
+            total: { type: number, minimum: 0, example: 49.9 }
+            address: { $ref: '#/components/schemas/Address' }
+            isGift: { type: boolean, default: false }
+            pay: { oneOf: [{ $ref: '#/components/schemas/Card' }, { title: Transfer, type: object, properties: { bank: { type: string } } }] }
+            labels: { type: object, additionalProperties: { type: string } }
+
+    Item:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, description: The name in the shop. }
+        parts: { type: array, items: { $ref: '#/components/schemas/Item' } }
+
+    Address: { type: object, properties: { street: { type: string }, country: { type: string, pattern: '^[A-Z]{2}$', example: BR } } }
+
+    Card: { type: object, properties: { number: { type: string, writeOnly: true }, last4: { type: string, readOnly: true, example: '4242' } } }

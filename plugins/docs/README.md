@@ -13,6 +13,6 @@ export default defineConfig({
 })
 ```
 
-A page can be in a folder of a folder, and a folder without an `index.mdx` gets a page with a card for each of its pages. Each page is also a text, at its address with `.md`.
+A page can be in a folder of a folder, and a folder without an `index.mdx` gets a page with a card for each of its pages. Each page is also a text, at its address with `.md`, and the menu "Open in" gives that text to ChatGPT, Claude, Perplexity, Grok or Cursor. For the reference of an API, add [`@tsugo/openapi`](https://www.npmjs.com/package/@tsugo/openapi).
 
-The pages are the `.mdx` files in `content/docs`. The icons are from [Lucide](https://lucide.dev) (ISC license, in `src/icons.LICENSE`).
+The pages are the `.mdx` files in `content/docs`. The icons are from [Lucide](https://lucide.dev) (ISC license), and those of the assistants from [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT license). Both are in `src/icons.LICENSE`.

@@ -30,10 +30,12 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
 
   const pages = new Map<string, ContentPage>()
 
-  for (const { path, file, hooks, isFolder } of manifest.views.filter(({ content }) => content)) {
+  for (const { path, file, hooks, isFolder, isMade } of manifest.views.filter(({ content }) => content)) {
     const isClosed = isGuarded(hooksOf(hooks))
 
-    pages.set(file, isFolder ? describeFolder(path, isClosed) : describe(path, file, modules[file] as ContentModule, isClosed))
+    const page = isFolder ? describeFolder(path, isClosed) : describe(path, file, modules[file] as ContentModule, isClosed)
+
+    pages.set(file, isMade ? { ...page, file: null } : page)
   }
 
   const special = (entry: SpecialEntry | null, view: ViewModule) => ({
