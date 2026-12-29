@@ -5,7 +5,7 @@ import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
 
-import { type Files, makeApp, page, removeApps, SECRET, SERVER, TSCONFIG } from '@test/app'
+import { type Files, makeApp, page, removeApps, routesFile, SECRET, SERVER, TSCONFIG } from '@test/app'
 
 afterAll(removeApps)
 
@@ -203,4 +203,61 @@ test('the types of the answer stay, and the name belongs to tsugo', async () => 
   await expect(checkTypes(bad)).rejects.toThrow("Property 'name' does not exist")
 
   await expect(prepare(await makeApp({ ...FILES, 'app/deps/response.ts': 'export default 1' }))).rejects.toThrow('the name "response" is already in use by tsugo')
+})
+
+test('a Response with a text and no type is a text, and not a file that the browser saves', async () => {
+  const { ask, stop } = await serve({
+    'tsugo.config.ts': SERVER,
+    'app/views/index.tsx': page('Home'),
+    'app/hooks/refused.ts': "export const before = [{ action: () => new Response('Wait a moment', { status: 429 }) }]",
+    'app/actions/refused.ts': 'export default () => null',
+    'config/routes.ts': routesFile(...['text', 'long', 'bytes', 'latin', 'typed', 'none', 'slow', 'stopped'].map(name => `get('/a/${name}', 'a/${name}')`)),
+    'app/actions/a.ts': `
+const late = () => new ReadableStream({
+  async pull(controller) {
+    await Bun.sleep(30)
+
+    controller.enqueue(new TextEncoder().encode('late'))
+    controller.close()
+  },
+})
+
+const broken = () => new ReadableStream({ pull: controller => controller.error(new Error('no')) })
+
+export const text = ({ cookies }) => {
+  cookies.set('a', '1')
+
+  return new Response('Olá, 世界')
+}
+
+export const long = () => new Response('é'.repeat(100_001))
+export const bytes = () => new Response(new Uint8Array([137, 80, 78, 71, 0, 1]))
+export const latin = () => new Response(new Uint8Array([225, 79, 108]))
+export const typed = () => new Response('a{}', { headers: { 'content-type': 'text/css' } })
+export const none = () => new Response(null, { status: 204 })
+export const slow = () => new Response(late())
+export const stopped = () => new Response(broken())
+`,
+  })
+
+  const see = async (path: string) => {
+    const response = await ask(path)
+
+    return [response.headers.get('content-type'), (await response.text().catch(() => 'stopped')).length]
+  }
+
+  const text = 'text/plain; charset=utf-8'
+
+  expect(await see('/a/text')).toEqual([text, 7])
+  expect(await see('/a/long')).toEqual([text, 100_001])
+  expect(await see('/refused')).toEqual([text, 13])
+  // Bun sends these as application/octet-stream.
+  expect(await see('/a/bytes')).toEqual([null, 6])
+  expect(await see('/a/latin')).toEqual([null, 3])
+  expect(await see('/a/typed')).toEqual(['text/css', 3])
+  expect(await see('/a/none')).toEqual([null, 0])
+  expect(await see('/a/slow')).toEqual([null, 4])
+  expect((await see('/a/stopped'))[0]).not.toBe(text)
+
+  await stop()
 })

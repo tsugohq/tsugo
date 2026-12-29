@@ -27,6 +27,7 @@ import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { Session, type Sessions } from '@tsugo/core/runtime/session'
 import { createSockets, isUpgrade } from '@tsugo/core/runtime/socket'
+import { withTextType } from '@tsugo/core/runtime/text'
 import type { ActionRoute, Initializer, PluginRoute, Routes, ViewRoute } from '@tsugo/core/runtime/types'
 import { ERRORS, forVisit, GO, visitOf } from '@tsugo/core/runtime/visit'
 
@@ -138,7 +139,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const url = urlOf(request)
     const { ip, id: requestId } = callerOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, route, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
+    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, route, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp })).then(withTextType)
 
     return sessions ? sessions.save(session, cookies.save(response)) : response
   }

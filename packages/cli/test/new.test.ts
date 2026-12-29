@@ -144,6 +144,26 @@ test('a hidden file, the config and the name', async () => {
   expect(Object.values(files).join('')).not.toMatch(/my-app|RUN_/)
 })
 
+test('AGENTS.md says to an AI only what this app has', async () => {
+  const site = (await make({}))['AGENTS.md']!
+  const server = (await make({ server: true, tailwind: true, docs: true }, 'npm/12.0.0'))['AGENTS.md']!
+  const go = (await make({ server: true, go: true }))['AGENTS.md']!
+
+  expect(site).toStartWith('# shop\n')
+  expect(site).toContain('https://tsugo.dev/llms.txt')
+  expect(site).toContain('| `pnpm test` |')
+  expect(site).not.toMatch(/app\/actions|app\/hooks|Tailwind|content|false|undefined/)
+
+  expect(server).toContain('| `npm run build` | Check the types')
+  expect(server).toMatch(/`app\/actions`.*\n.*`config\/routes.ts`/)
+  expect(server).toContain('exports `schema`')
+  expect(server).toContain('Tailwind is on')
+  expect(server).toContain('| `content` |')
+
+  expect(go).toContain(', in Go.')
+  expect(go).not.toContain('exports `schema`')
+})
+
 test('an empty folder has .keep, and a folder with a file has none', async () => {
   const kept = async (options: Partial<Options>) => Object.keys(await make(options)).filter(path => path.endsWith('.keep')).sort()
 

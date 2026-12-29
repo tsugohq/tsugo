@@ -2,6 +2,7 @@ import { basename, dirname, join } from 'node:path'
 
 import { Glob } from 'bun'
 
+import { agentsOf } from '@tsugo/cli/agents'
 import type { Manager } from '@tsugo/cli/manager'
 import { pick } from '@tsugo/cli/versions'
 
@@ -52,7 +53,7 @@ export async function filesOf(name: string, options: Options): Promise<Record<st
     files[path] = text.replaceAll(PLACEHOLDER, name).replaceAll('RUN_DEV', manager.run('dev')).replaceAll('RUN_BUILD', manager.run('build')).replaceAll('RUN_START', manager.run('start')).replaceAll('RUN_TEST', manager.run('test'))
   }
 
-  return { ...files, 'package.json': `${JSON.stringify(await packageOf(name, options), null, 2)}\n`, 'tsugo.config.ts': configOf(name, options) }
+  return { ...files, 'AGENTS.md': agentsOf(name, options), 'package.json': `${JSON.stringify(await packageOf(name, options), null, 2)}\n`, 'tsugo.config.ts': configOf(name, options) }
 }
 
 /** Yarn 1 works as npm does. */

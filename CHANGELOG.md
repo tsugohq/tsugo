@@ -2,6 +2,16 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Next
+
+### Added
+
+- `tsugo new` writes an `AGENTS.md`: the commands, the folders and the rules of this app, for an AI that works on it.
+
+### Fixed
+
+- `new Response('text')` without a type, in an action or a hook, has the type `text/plain`. Before, the browser got `application/octet-stream`, and could save it as a file. Bytes that are not a text, and a stream that starts later, stay as they were.
+
 ## 0.21.1 (2026-12-29)
 
 ### Fixed
