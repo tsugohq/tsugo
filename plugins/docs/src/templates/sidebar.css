@@ -238,7 +238,7 @@
     }
   }
 
-  /* the text in the middle of the space next to the menu */
+  /* the text in the middle of the space next to the menu. The headings stay at the right side of the window. */
   @media (min-width: 64rem) and (max-width: 79.99rem) {
     .docs-sidebar[data-align='center'] .docs-text {
       justify-self: center;
@@ -247,11 +247,15 @@
 
   @media (min-width: 80rem) {
     .docs-sidebar[data-align='center'] {
-      grid-template-columns: 17rem minmax(0, 1fr) minmax(0, var(--docs-width)) minmax(13rem, 17rem) minmax(0, 1fr);
+      grid-template-columns: 17rem minmax(0, 1fr) minmax(0, var(--docs-width)) minmax(0, 1fr) minmax(13rem, 17rem);
     }
 
     .docs-sidebar[data-align='center'] .docs-text {
       grid-column: 3;
+    }
+
+    .docs-sidebar[data-align='center'] .docs-right {
+      grid-column: 5;
     }
   }
 }
