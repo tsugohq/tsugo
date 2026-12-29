@@ -3,42 +3,50 @@ import type { ContentPage, Load } from '@tsugo/core'
 
 import ContentsList from '@tsugo/docs/contents.client'
 import CopyButton from '@tsugo/docs/copy.client'
+import FilterIsland from '@tsugo/docs/filter.client'
 import { Glyph } from '@tsugo/docs/glyph'
 import { Icon, iconOf } from '@tsugo/docs/icon'
-import { type Group, makeMenu, makeTabs, pagesOf } from '@tsugo/docs/menu'
+import { markdownOf } from '@tsugo/docs/markdown'
+import { type Group, isGroup, listOf, makeMenu, makeTabs, trailOf } from '@tsugo/docs/menu'
 import ModeIsland from '@tsugo/docs/mode.client'
-import type { DocsOptions, Labels } from '@tsugo/docs/options'
+import type { DocsOptions, Labels, Link } from '@tsugo/docs/options'
+import { Pages, PlaceContext } from '@tsugo/docs/pages'
 import { SAVED_MODE } from '@tsugo/docs/saved_mode'
 import SearchIsland from '@tsugo/docs/search.client'
 
 export { Icon } from '@tsugo/docs/icon'
+export { Pages } from '@tsugo/docs/pages'
 export type { Group, Tab } from '@tsugo/docs/menu'
 
-export type Options = Omit<DocsOptions, 'labels'> & Required<Pick<DocsOptions, 'path' | 'theme' | 'mode'>> & { index: string; labels: Labels }
+type WithDefault = 'path' | 'theme' | 'mode' | 'align' | 'icons' | 'breadcrumb' | 'markdown' | 'overview' | 'filter'
+
+export type Options = Omit<DocsOptions, 'labels'> & Required<Pick<DocsOptions, WithDefault>> & { index: string; labels: Labels }
 
 /** All that the parts need. A layout exports it as its own `load`. */
 export function load({ content, page, options }: Load & { options: Options }) {
   const menu = makeMenu(content, options.path, options.labels.start)
-  const tabs = makeTabs(menu, options.path)
-  const list = menu.flatMap(pagesOf)
+  const tabs = makeTabs(menu)
+  const list = menu.flatMap(listOf)
   const at = list.findIndex(({ path }) => path === page?.path)
-  const group = menu.find(group => pagesOf(group).some(({ path }) => path === page?.path))
-  const tab = tabs.find(({ groups }) => groups.includes(group!))
+  const trail = trailOf(menu, page?.path)
+  const tab = tabs.find(({ folder }) => folder === trail[0]?.folder)
 
-  return { menu, tabs, tab: tab!, group: group!, options, page: page!, previous: list[at - 1], next: list[at + 1] }
+  return { menu, tabs, tab: tab!, trail, group: trail.at(-1)!, options, page: page!, previous: list[at - 1], next: list[at + 1] }
 }
 
 export type DocsData = ReturnType<typeof load>
 
 type With<Name extends keyof DocsData> = Pick<DocsData, Name>
 
+type FrameProps = With<'options' | 'menu' | 'trail' | 'page'> & { className: string; children: ReactNode }
+
 /** The box around a template. It has the colors of the theme. */
-export function Frame({ options: { theme, mode }, className, children }: With<'options'> & { className: string; children: ReactNode }) {
+export function Frame({ options: { theme, mode, align }, menu, trail, page, className, children }: FrameProps) {
   return (
-    <div className={`tsugo-docs ${className}`} data-theme={theme} data-mode={mode}>
+    <div className={`tsugo-docs ${className}`} data-theme={theme} data-mode={mode} data-align={align}>
       {mode === 'system' && <script dangerouslySetInnerHTML={{ __html: SAVED_MODE }} />}
 
-      {children}
+      <PlaceContext value={{ menu, trail, page }}>{children}</PlaceContext>
     </div>
   )
 }
@@ -83,11 +91,22 @@ export function ModeButton({ options: { mode, labels } }: With<'options'>) {
 }
 
 export function Links({ options: { links = [] } }: With<'options'>) {
-  return links.map(({ title, href }) => <a key={href} href={href}>{title}</a>)
+  return links.map(link => <OutLink key={link.href} {...link} />)
 }
 
 export function ActionLink({ options: { action } }: With<'options'>) {
-  return action ? <a className="docs-action" href={action.href}>{action.title}</a> : null
+  return action ? <OutLink {...action} className="docs-action" /> : null
+}
+
+/** A link to another site has an arrow. */
+function OutLink({ title, href, className }: Link & { className?: string }) {
+  return (
+    <a href={href} className={className}>
+      {title}
+
+      {/^https?:/.test(href) && <Glyph name="out" />}
+    </a>
+  )
 }
 
 export function Note({ options: { note } }: With<'options'>) {
@@ -109,7 +128,7 @@ export function Tabs({ tabs, tab: current }: With<'tabs' | 'tab'>) {
   )
 }
 
-type MenuProps = With<'page' | 'options'> & {
+type MenuProps = With<'page' | 'trail' | 'options'> & {
   /** The groups to show: all of them, or only those of a tab. */
   groups: Group[]
 
@@ -121,13 +140,23 @@ type MenuProps = With<'page' | 'options'> & {
 }
 
 /** The list of pages, by folder. On a small screen it is a drawer. */
-export function Menu({ groups, page, options: { labels }, folds, children }: MenuProps) {
+export function Menu({ groups, page, trail, options, folds, children }: MenuProps) {
+  const { labels, filter, icons } = options
   const Part = folds ? FoldingGroup : OpenGroup
+  const shared = { current: page.path, trail, overview: labels.overview, hasAllIcons: icons === 'all' }
 
   return (
     <div id="docs-menu" popover="auto">
+      {filter && <FilterIsland labels={{ filter: labels.filter, noResults: labels.noResults }} />}
+
       <nav aria-label={labels.menu}>
-        {groups.map(group => <Part key={group.folder} group={group} current={page.path} overview={labels.overview} />)}
+        {partsOf(groups).map(({ section, groups }) => (
+          <div key={groups[0]!.folder} className="docs-part">
+            {section && <strong className="docs-section">{section}</strong>}
+
+            {groups.map(group => <Part key={group.folder} group={group} {...shared} />)}
+          </div>
+        ))}
       </nav>
 
       {children}
@@ -135,22 +164,77 @@ export function Menu({ groups, page, options: { labels }, folds, children }: Men
   )
 }
 
+/** The folders that are together below one heading. */
+function partsOf(groups: Group[]) {
+  const parts: Array<{ section?: string; groups: Group[] }> = []
+
+  for (const group of groups) {
+    const last = parts.at(-1)
+
+    if (last && last.section === group.section) last.groups.push(group)
+    else parts.push({ section: group.section, groups: [group] })
+  }
+
+  return parts
+}
+
 /** The place of the page: Docs / Guides / Pages. */
-export function Crumbs({ tab, group, page, options }: With<'tab' | 'group' | 'page' | 'options'>) {
-  const names = [tab.title, group.title, page.title]
+export function Crumbs({ trail, page, options: { path, labels, breadcrumb } }: With<'trail' | 'page' | 'options'>) {
+  if (!breadcrumb) return null
+
+  const folders = trail.filter(({ folder, index }) => folder !== path && index !== page)
 
   return (
     <nav className="docs-crumbs" aria-label="Breadcrumb">
-      <a href={options.path}>{options.labels.home}</a>
+      <a href={path}>{labels.home}</a>
 
-      {names.filter((name, i) => name !== names[i + 1]).map(name => <span key={name} aria-current={name === page.title ? 'page' : undefined}>{name}</span>)}
+      {folders.map(({ folder, title, index }) => (index ? <a key={folder} href={index.path}>{title}</a> : <span key={folder}>{title}</span>))}
+
+      <span aria-current="page">{page.title}</span>
     </nav>
   )
 }
 
-/** Copies the text of the page, for example to ask an AI about it. */
-export function CopyPage({ options }: With<'options'>) {
-  return <CopyButton from=".docs-body" label={options.labels.copy} />
+/** Copies the page, for example to ask an AI about it. With "markdown", it is the text that the author wrote. */
+export function CopyPage({ options: { markdown, labels }, page }: With<'options' | 'page'>) {
+  if (markdown && !page.isGuarded) return <CopyButton file={markdownOf(page.path)} label={labels.copy} />
+
+  return <CopyButton from=".docs-body" label={labels.copy} />
+}
+
+/** The links below the title: copy the text, see the text, and change the file. */
+export function PageActions({ options: { markdown, edit, labels }, page }: With<'options' | 'page'>) {
+  const text = markdown && !page.isGuarded ? markdownOf(page.path) : null
+  const source = edit && page.file ? `${edit.replace(/\/$/, '')}/${page.file}` : null
+
+  if (!text && !source) return null
+
+  return (
+    <div className="docs-actions">
+      {text && <CopyButton file={text} label={labels.copyMarkdown} />}
+
+      {text && (
+        <a className="docs-button" href={text} target="_blank" aria-label={labels.viewMarkdown}>
+          <Glyph name="file" />
+
+          <span>{labels.viewMarkdown}</span>
+        </a>
+      )}
+
+      {source && (
+        <a className="docs-button" href={source} aria-label={labels.edit}>
+          <Glyph name="pencil" />
+
+          <span>{labels.edit}</span>
+        </a>
+      )}
+    </div>
+  )
+}
+
+/** The cards of a folder, if its index page has no text of its own. A layout puts it after the text. */
+export function Overview({ options: { overview }, trail, page }: With<'options' | 'trail' | 'page'>) {
+  return overview && page.isEmpty && trail.at(-1)?.index === page ? <Pages /> : null
 }
 
 /** The title and the description, for a text without its own "# title". */
@@ -164,24 +248,55 @@ export function Title({ page: { title, description, sections } }: With<'page'>) 
   )
 }
 
-/** The headings of the page. */
-export function Contents({ page, options }: With<'page' | 'options'>) {
-  const headings = page.sections.filter(({ depth }) => depth === 2 || depth === 3)
-  const top = Math.min(...headings.map(({ depth }) => depth))
+/** The headings of the page, next to the text on a wide screen. */
+export function Contents({ page, options: { labels } }: With<'page' | 'options'>) {
+  const headings = headingsOf(page)
 
   if (headings.length < 2) return null
 
   return (
-    <nav className="docs-contents" aria-label={options.labels.contents}>
+    <nav className="docs-contents" aria-label={labels.contents}>
       <strong>
         <Glyph name="text" />
 
-        {options.labels.contents}
+        {labels.contents}
       </strong>
 
-      <ContentsList headings={headings.map(({ id, title, depth }) => ({ id, title, level: depth - top }))} />
+      <ContentsList headings={headings} />
     </nav>
   )
+}
+
+/** The headings of the page on a small screen: a line above the text that opens. */
+export function SmallContents({ page, options: { labels } }: With<'page' | 'options'>) {
+  const headings = headingsOf(page)
+
+  if (headings.length < 2) return null
+
+  return (
+    <details className="docs-headings">
+      <summary>
+        <span>{labels.contents}</span>
+
+        <Glyph name="chevron" />
+      </summary>
+
+      <ul>
+        {headings.map(({ id, title, level }) => (
+          <li key={id} data-level={level}>
+            <a href={`#${id}`}>{title}</a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function headingsOf({ sections }: ContentPage) {
+  const headings = sections.filter(({ depth }) => depth === 2 || depth === 3)
+  const top = Math.min(...headings.map(({ depth }) => depth))
+
+  return headings.map(({ id, title, depth }) => ({ id, title, level: depth - top }))
 }
 
 /** The links to the previous and the next page. */
@@ -207,50 +322,93 @@ export function NextLinks({ previous, next, options: { labels } }: With<'previou
   )
 }
 
-type GroupProps = { group: Group; current: string; overview: string }
+type GroupProps = { group: Group; current: string; trail: Group[]; overview: string; hasAllIcons: boolean }
 
-function FoldingGroup({ group, current, overview }: GroupProps) {
-  const isCurrent = pagesOf(group).some(({ path }) => path === current)
+function FoldingGroup(props: GroupProps) {
+  const { group, trail } = props
 
   return (
-    <details open={isCurrent}>
+    <details open={trail.includes(group)}>
       <summary>
         <PageIcon page={group.index} other="folder" />
 
-        <span>{group.title}</span>
-
-        <Glyph name="chevron" />
+        <FolderName {...props} />
       </summary>
 
-      <GroupPages group={group} current={current} overview={overview} />
+      <GroupItems {...props} />
     </details>
   )
 }
 
-function OpenGroup({ group, current, overview }: GroupProps) {
+function OpenGroup(props: GroupProps) {
   return (
     <section>
-      <strong>{group.title}</strong>
+      <strong>{props.group.title}</strong>
 
-      <GroupPages group={group} current={current} overview={overview} />
+      <GroupItems {...props} />
     </section>
   )
 }
 
-function GroupPages({ group, current, overview }: GroupProps) {
+function FolderName({ group }: GroupProps) {
+  return (
+    <>
+      <span>{group.title}</span>
+
+      <Badge page={group.index} />
+
+      <Glyph name="chevron" />
+    </>
+  )
+}
+
+function GroupItems(props: GroupProps) {
+  const { group, current, overview, hasAllIcons } = props
+  const { index, items } = group
+
+  const line = (page: ContentPage, title = page.title) => (
+    <li key={page.path}>
+      <a href={page.path} aria-current={page.path === current ? 'page' : undefined}>
+        {hasAllIcons && <PageIcon page={page} />}
+
+        <span>{title}</span>
+
+        {page !== index && <Badge page={page} />}
+      </a>
+    </li>
+  )
+
   return (
     <ul>
-      {pagesOf(group).map(page => (
-        <li key={page.path}>
-          <a href={page.path} aria-current={page.path === current ? 'page' : undefined}>
-            <PageIcon page={page} />
+      {index && line(index, index.title === group.title ? overview : index.title)}
 
-            {page === group.index && page.title === group.title ? overview : page.title}
-          </a>
-        </li>
-      ))}
+      {items.map(item => (isGroup(item) ? <InnerGroup key={item.folder} {...props} group={item} /> : line(item)))}
     </ul>
   )
+}
+
+/** A folder in another folder. It opens and closes in all the templates. */
+function InnerGroup(props: GroupProps) {
+  const { group, trail, hasAllIcons } = props
+
+  return (
+    <li>
+      <details open={trail.includes(group)}>
+        <summary>
+          {hasAllIcons && <PageIcon page={group.index} />}
+
+          <FolderName {...props} />
+        </summary>
+
+        <GroupItems {...props} />
+      </details>
+    </li>
+  )
+}
+
+/** A small word next to a line of the menu: "badge: New" at the top of the file. */
+function Badge({ page }: { page?: ContentPage }) {
+  return page?.data.badge ? <span className="docs-badge">{String(page.data.badge)}</span> : null
 }
 
 function PageIcon({ page, other }: { page?: ContentPage; other?: 'folder' }) {

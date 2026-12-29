@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { findFile, safeDecode } from '@tsugo/core/adapters/files'
+import { findFile, safeDecode, typeOf } from '@tsugo/core/adapters/files'
 import { TsugoError } from '@tsugo/core/errors'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 
@@ -14,7 +14,7 @@ export async function createPreview(root: string) {
   const redirects = await readRedirects(join(out, '_redirects'))
   const headersOf = await readHeaders(join(out, '_headers'))
 
-  const send = (file: Bun.BunFile, pathname: string, status = 200) => new Response(file, { status, headers: { 'content-type': file.type, ...headersOf(pathname) } })
+  const send = (file: Bun.BunFile, pathname: string, status = 200) => new Response(file, { status, headers: { 'content-type': typeOf(file), ...headersOf(pathname) } })
 
   return async (request: Request): Promise<Response> => {
     const { pathname } = new URL(request.url)

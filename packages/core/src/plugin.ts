@@ -86,14 +86,23 @@ export type RunningTasks = {
   stop: () => Promise<void>
 }
 
-export type Site = { name: string; url: string; content: ContentPage[] }
+export type Site = {
+  name: string
+  url: string
+
+  /** The pages of content/ that everybody can read. "source" is the text of the file, without the values at the top. */
+  content: Array<ContentPage & { source: string }>
+}
 
 /** A plugin adds only these things. It cannot change the core. */
 export type Plugin = {
   name: string
 
-  /** A layout for the content pages of an address. `file` is an absolute path. With `ownsTitle`, the layout writes the title of the page. */
-  layouts?: Array<{ path: string; file: string; options?: object; ownsTitle?: boolean }>
+  /**
+   * A layout for the content pages of an address. `file` is an absolute path. With `ownsTitle`, the layout writes the title of the
+   * page. With `folderPages`, a folder without an index page also has a page. It has no text, so the layout must fill it.
+   */
+  layouts?: Array<{ path: string; file: string; options?: object; ownsTitle?: boolean; folderPages?: boolean }>
 
   /** Files with components that all the .mdx pages can use. Absolute paths. */
   components?: string[]
@@ -139,4 +148,5 @@ export type Plugin = {
 export const foldersOf = (plugins: Plugin[]) => ({
   functions: plugins.flatMap(({ server }) => server?.folder ?? []),
   tasks: plugins.flatMap(({ tasks }) => tasks?.folder ?? []),
+  pages: plugins.flatMap(({ layouts = [] }) => layouts.filter(({ folderPages }) => folderPages).map(({ path }) => path)),
 })

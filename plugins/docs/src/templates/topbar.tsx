@@ -3,7 +3,27 @@ import type { Layout } from '@tsugo/core'
 import '@tsugo/docs/docs.css'
 import '@tsugo/docs/templates/topbar.css'
 
-import { ActionLink, BrandLink, Contents, CopyPage, Crumbs, Frame, Links, type load, Menu, MenuButton, ModeButton, NextLinks, Note, Search, Tabs, Title } from '@tsugo/docs/parts'
+import {
+  ActionLink,
+  BrandLink,
+  Contents,
+  CopyPage,
+  Crumbs,
+  Frame,
+  Links,
+  type load,
+  Menu,
+  MenuButton,
+  ModeButton,
+  NextLinks,
+  Note,
+  Overview,
+  PageActions,
+  Search,
+  SmallContents,
+  Tabs,
+  Title,
+} from '@tsugo/docs/parts'
 
 export { load } from '@tsugo/docs/parts'
 
@@ -46,13 +66,19 @@ export default function TopbarLayout({ children, ...docs }: Layout<typeof load>)
         <div className="docs-head">
           <Crumbs {...docs} />
 
-          <CopyPage {...docs} />
+          {!docs.options.markdown && <CopyPage {...docs} />}
         </div>
 
         <article className="docs-body">
           <Title {...docs} />
 
+          <PageActions {...docs} />
+
+          <SmallContents {...docs} />
+
           {children}
+
+          <Overview {...docs} />
         </article>
 
         <NextLinks {...docs} />

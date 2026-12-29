@@ -3,18 +3,25 @@ import { type MouseEvent, useState } from 'react'
 import { Glyph } from '@tsugo/docs/glyph'
 
 type Props = {
-  /** Copies the text of this element. Without it, the button copies the code next to it. */
+  /** Copies the text of this element. Without "from" and "file", the button copies the code next to it. */
   from?: string
+
+  /** Copies the text at this address. */
+  file?: string
   label?: string
 }
 
-export default function Copy({ from, label }: Props) {
+export default function Copy({ from, file, label }: Props) {
   const [done, setDone] = useState(false)
 
   async function copy(event: MouseEvent<HTMLButtonElement>) {
-    const source = from ? document.querySelector<HTMLElement>(from) : event.currentTarget.closest('.docs-code')?.querySelector('pre')
+    if (file) {
+      await copyFile(file)
+    } else {
+      const source = from ? document.querySelector<HTMLElement>(from) : event.currentTarget.closest('.docs-code')?.querySelector('pre')
 
-    await navigator.clipboard.writeText(source?.innerText ?? '')
+      await navigator.clipboard.writeText(source?.innerText ?? '')
+    }
 
     setDone(true)
     setTimeout(() => setDone(false), 1500)
@@ -27,4 +34,17 @@ export default function Copy({ from, label }: Props) {
       {label && <span>{label}</span>}
     </button>
   )
+}
+
+/** Safari permits a copy only during the click, so the clipboard gets the request, and waits for its text. */
+async function copyFile(file: string) {
+  const text = fetch(file).then(response => {
+    if (!response.ok) throw new Error(`${file}: ${response.status}`)
+
+    return response.text()
+  })
+
+  if (typeof ClipboardItem === 'undefined') return navigator.clipboard.writeText(await text)
+
+  await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(value => new Blob([value], { type: 'text/plain' })) })])
 }

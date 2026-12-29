@@ -2,31 +2,38 @@ import { join } from 'node:path'
 
 import type { Plugin } from '@tsugo/core'
 
-import { type DocsOptions, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
+import { makeMarkdown } from '@tsugo/docs/markdown'
+import { ALIGNS, type DocsOptions, ICON_PLACES, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
 import { SAVED_MODE } from '@tsugo/docs/saved_mode'
 import { makeIndex } from '@tsugo/docs/search'
 
 export type { Brand, DocsOptions, Labels, Link } from '@tsugo/docs/options'
 
 export function docs(options: DocsOptions = {}): Plugin {
-  const { path = '/docs', template = 'sidebar', theme = 'stone', mode = 'system' } = options
+  const { path = '/docs', template = 'sidebar', theme = 'stone', mode = 'system', align = 'center', icons = 'folders' } = options
+  const { breadcrumb = true, markdown = true, overview = true, filter = false, edit } = options
 
   if (!/^\/([\w.~-]+(\/[\w.~-]+)*)?$/.test(path)) throw new Error(`docs(): "${path}" is not a valid path, for example "/docs"`)
 
   requireOne('template', template, TEMPLATES)
   requireOne('theme', theme, THEMES)
   requireOne('mode', mode, MODES)
+  requireOne('align', align, ALIGNS)
+  requireOne('icons', icons, ICON_PLACES)
+
+  if (edit !== undefined && !/^https?:\/\/[^/]/.test(edit)) throw new Error(`docs(): "edit" must be an address, for example "https://github.com/acme/site/edit/main", and not "${edit}"`)
 
   const file = (name: string) => join(import.meta.dir, name)
   const index = `${path === '/' ? '' : path}/search.json`
-  const values = { ...options, path, theme, mode, index, labels: { ...LABELS, ...options.labels } }
+  const labels = { ...LABELS, ...options.labels }
+  const values = { ...options, path, theme, mode, align, icons, breadcrumb, markdown, overview, filter, index, labels }
 
   return {
     name: 'docs',
-    layouts: [{ path, file: options.layout ?? file(`templates/${template}.tsx`), options: values, ownsTitle: true }],
+    layouts: [{ path, file: options.layout ?? file(`templates/${template}.tsx`), options: values, ownsTitle: true, folderPages: overview }],
     components: [file('components.tsx'), ...(options.components ? [options.components] : [])],
     scripts: [SAVED_MODE],
-    files: ({ content }) => ({ [index.slice(1)]: JSON.stringify(makeIndex(content, path)) }),
+    files: site => ({ [index.slice(1)]: JSON.stringify(makeIndex(site.content, path)), ...(markdown && makeMarkdown(site, path, labels.start)) }),
   }
 }
 

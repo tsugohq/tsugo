@@ -24,10 +24,13 @@
     "./templates/topbar": "./src/templates/topbar.tsx",
     "./parts": "./src/parts.tsx",
     "./components": "./src/components.tsx",
+    "./cards": "./src/cards.tsx",
+    "./pages": "./src/pages.tsx",
     "./icon": "./src/icon.tsx",
     "./glyph": "./src/glyph.tsx",
     "./contents.client": "./src/contents.client.tsx",
     "./copy.client": "./src/copy.client.tsx",
+    "./filter.client": "./src/filter.client.tsx",
     "./mode.client": "./src/mode.client.tsx",
     "./search.client": "./src/search.client.tsx",
     "./*": "./src/*.ts"

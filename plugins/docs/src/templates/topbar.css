@@ -93,8 +93,20 @@
     font-weight: 700;
   }
 
-  .docs-topbar #docs-menu li a {
+  .docs-topbar #docs-menu section > ul > li > :is(a, details) {
     margin-left: 0.75rem;
+  }
+
+  .docs-topbar #docs-menu li summary {
+    padding-left: calc(0.875rem + 2px);
+  }
+
+  .docs-topbar #docs-menu li details > ul {
+    margin-left: calc(0.875rem + 2px);
+  }
+
+  .docs-topbar #docs-menu li summary:hover {
+    background: none;
   }
 
   .docs-topbar #docs-menu li a[aria-current] {
@@ -118,23 +130,8 @@
     margin-bottom: 1.25rem;
   }
 
-  .docs-crumbs {
-    display: flex;
-    flex-wrap: wrap;
-    color: var(--docs-soft);
-    font-size: 0.875rem;
-  }
-
-  .docs-crumbs > * + *::before {
-    content: '/';
-    margin: 0 0.4375rem;
-    color: var(--docs-soft);
-    font-weight: 400;
-  }
-
-  .docs-crumbs [aria-current] {
-    color: var(--docs-accent);
-    font-weight: 600;
+  .docs-head .docs-crumbs {
+    margin: 0;
   }
 
   /* text */
@@ -244,6 +241,18 @@
       scrollbar-width: none;
     }
 
+    .docs-topbar .docs-menu-filter {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 1.75rem 0.75rem 0.5rem 1.5rem;
+      background: var(--docs-page);
+    }
+
+    .docs-topbar #docs-menu:has(.docs-menu-filter) > nav {
+      padding-top: 1rem;
+    }
+
     .docs-topbar #docs-menu nav {
       padding: 1.75rem 0.75rem 1.75rem 1.5rem;
     }
@@ -263,6 +272,10 @@
       grid-template-columns: 16rem minmax(0, calc(var(--docs-width) + 3rem)) minmax(13rem, 1fr);
     }
 
+    .docs-topbar .docs-headings {
+      display: none;
+    }
+
     .docs-topbar .docs-contents {
       position: sticky;
       top: var(--docs-top);
@@ -273,6 +286,23 @@
       padding: 2.5rem 1rem;
       overflow-y: auto;
       scrollbar-width: none;
+    }
+  }
+
+  /* the text in the middle of the space next to the menu */
+  @media (min-width: 56rem) and (max-width: 75.99rem) {
+    .docs-topbar[data-align='center'] .docs-text {
+      justify-self: center;
+    }
+  }
+
+  @media (min-width: 76rem) {
+    .docs-topbar[data-align='center'] {
+      grid-template-columns: 16rem minmax(0, 1fr) minmax(0, calc(var(--docs-width) + 3rem)) minmax(13rem, 17rem) minmax(0, 1fr);
+    }
+
+    .docs-topbar[data-align='center'] .docs-text {
+      grid-column: 3;
     }
   }
 }

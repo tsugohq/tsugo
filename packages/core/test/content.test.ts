@@ -65,8 +65,9 @@ test('200 pages of documentation', async () => {
   const { root, result } = await built({ 'tsugo.config.ts': DOCS, 'content/docs/index.md': '# Start', ...pages })
   const html = await read(root, 'out/docs/part-3/page-13.html')
 
-  expect(result.pages).toHaveLength(201)
-  expect(html).toContain('aria-current="page">Page 13</a>')
+  // The ten folders have a page too.
+  expect(result.pages).toHaveLength(211)
+  expect(html).toContain('aria-current="page"><span>Page 13</span></a>')
   expect(html).toContain('<span>Part 3</span>')
   expect(await read(root, 'out/docs/search.json')).toContain('"/docs/part-3/page-13#one"')
 })
@@ -153,4 +154,44 @@ test('an app changes the layout, a component and the colors of the docs', async 
 
   expect(css).toMatch(/@layer tsugo-docs/)
   expect(css).toMatch(/--docs-accent: ?green/)
+})
+
+const FOLDERS = config('{ name: "p", layouts: [{ path: "/docs", file: import.meta.dir + "/app/plugin.tsx", ownsTitle: true, folderPages: true }], files: ({ content }) => ({ "list.json": JSON.stringify(content) }) }')
+const PLUGIN_LAYOUT = 'export const load = ({ page }) => ({ page })\nexport default ({ page, children }) => <main title={page.title} data-empty={page.isEmpty}>{children}</main>'
+
+test('a folder without an index page has a page, if a plugin fills it', async () => {
+  const { root, result } = await built({
+    'tsugo.config.ts': FOLDERS,
+    'app/plugin.tsx': PLUGIN_LAYOUT,
+    'content/docs/big-ideas/deep/a.md': '---\ntitle: A\n---\n\nThe text.',
+    'content/docs/api/b.md': '# B',
+    'content/docs/api/index.md': '---\ntitle: API\n---\n',
+    'content/docs/own/c.md': '# C',
+    'content/blog/d.md': '# D',
+    'app/views/docs/own/index.tsx': page('own'),
+  })
+
+  expect(result.pages.toSorted()).toEqual(['/blog/d', '/docs', '/docs/api', '/docs/api/b', '/docs/big-ideas', '/docs/big-ideas/deep', '/docs/big-ideas/deep/a', '/docs/own', '/docs/own/c'])
+  expect(await read(root, 'out/docs/big-ideas.html')).toContain('<main title="Big ideas" data-empty="true"></main>')
+  expect(await read(root, 'out/docs/api.html')).toContain('<main title="API" data-empty="true">')
+  expect(await read(root, 'out/docs/own.html')).toContain('own')
+
+  const list = JSON.parse(await read(root, 'out/list.json')) as Array<{ path: string; file: string | null; source: string }>
+  const fileOf = (path: string) => list.find(page => page.path === path)
+
+  expect(fileOf('/docs/big-ideas/deep/a')).toMatchObject({ file: 'content/docs/big-ideas/deep/a.md', source: 'The text.', isEmpty: false })
+  expect(fileOf('/docs/big-ideas')).toMatchObject({ file: null, source: '' })
+})
+
+test('docs() makes a page for a folder, and a text for each page', async () => {
+  const { root } = await built({ 'tsugo.config.ts': DOCS, 'content/docs/guides/a.mdx': '---\ntitle: Ação\ndescription: The first\n---\n\nText.' })
+  const html = await read(root, 'out/docs/guides.html')
+
+  expect(html).toContain('<h1>Guides</h1>')
+  expect(html).toContain('href="/docs/guides/a"')
+  expect(await read(root, 'out/docs/guides/a.md')).toBe('# Ação\n\nThe first\n\nText.\n')
+
+  const preview = await createPreview(root)
+
+  expect((await preview(new Request('http://localhost/docs/guides/a.md'))).headers.get('content-type')).toBe('text/markdown;charset=utf-8')
 })

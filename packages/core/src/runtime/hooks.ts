@@ -33,6 +33,9 @@ export type Hook<Run> = {
 
 export type HookSet = { before: Array<Hook<Before>>; after: Array<Hook<After>>; around: Array<Hook<Around>>; rescue: Array<Hook<Rescue>> }
 
+/** These hooks can refuse a person. The build cannot know if they do it. */
+export const isGuarded = ({ before, around }: HookSet) => before.length + around.length > 0
+
 export const HOOK_KEYS = ['action', 'only', 'except', 'if', 'unless']
 
 /** The names that a file can export. */

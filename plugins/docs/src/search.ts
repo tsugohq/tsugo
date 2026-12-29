@@ -110,11 +110,11 @@ function excerptOf(text: string, words: string[]): string {
   return `${start ? '…' : ''}${part}${start + 120 < text.length ? '…' : ''}`
 }
 
-function wordsOf(query: string): string[] {
+export function wordsOf(query: string): string[] {
   return plain(query).split(/\s+/).filter(Boolean)
 }
 
 /** Without accents and capital letters: "Instalação" is "instalacao". The length stays the same. */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text.normalize('NFC').replace(/[^\0-\x7f]/g, letter => letter.normalize('NFD')[0]!).toLowerCase()
 }

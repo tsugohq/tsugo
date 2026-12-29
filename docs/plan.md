@@ -153,6 +153,8 @@ export default function OrderPage({ order }: Page<typeof load>) {
 - `load` receives all the content in `content`, for a list of posts for example.
 - `docs()` is made of public pieces (`@tsugo/docs/parts`). An app can change the colors, replace a
   component, or write its own layout with the pieces that it wants.
+- The layout of a plugin can ask for `folderPages`: a folder without an index page gets an empty page, and
+  the layout fills it. `docs()` puts a card there for each page of the folder. A file always wins.
 - We do not use Fumadocs. Its components share one React context in the whole page, and islands do not
   share a context.
 

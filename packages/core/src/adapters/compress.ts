@@ -4,6 +4,8 @@ import { pipeline, Readable } from 'node:stream'
 import type { ReadableStream as NodeStream } from 'node:stream/web'
 import { brotliCompressSync, constants, createGzip, gzipSync } from 'node:zlib'
 
+import { typeOf } from '@tsugo/core/adapters/files'
+
 /** Text becomes much smaller. An image or a font is already compressed. */
 const TEXT = /^(?:text\/(?!event-stream)|image\/svg\+xml|application\/(?:json|javascript|xml|wasm|[\w.-]+\+(?:json|xml))\b)/
 
@@ -35,7 +37,7 @@ export function compressFiles(folder: string) {
 export async function sendFile(file: Bun.BunFile, request: Request, headers: Record<string, string>): Promise<Response> {
   if (!TEXT.test(file.type)) return new Response(file, { headers })
 
-  const all = { ...headers, 'content-type': file.type, 'vary': 'accept-encoding' }
+  const all = { ...headers, 'content-type': typeOf(file), 'vary': 'accept-encoding' }
 
   for (const { name, ending } of COPIES) {
     const copy = Bun.file(file.name + ending)

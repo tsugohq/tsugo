@@ -1,7 +1,7 @@
 import { existsSync, type FSWatcher, watch } from 'node:fs'
 import { join } from 'node:path'
 
-import { findFile, safeDecode } from '@tsugo/core/adapters/files'
+import { findFile, safeDecode, typeOf } from '@tsugo/core/adapters/files'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { buildHotClient } from '@tsugo/core/build/hot'
 import { pathsOf } from '@tsugo/core/build/paths'
@@ -265,7 +265,7 @@ async function answerOf({ project, app, policy }: Exclude<State, { error: unknow
 
   const extra = project.extras[pathname.slice(1)]
 
-  if (extra !== undefined) return new Response(extra, { headers: { 'content-type': Bun.file(pathname).type } })
+  if (extra !== undefined) return new Response(extra, { headers: { 'content-type': typeOf(Bun.file(pathname)) } })
 
   const isServer = project.config.output === 'server'
   const correct = isServer ? null : withoutSlash(request.url)

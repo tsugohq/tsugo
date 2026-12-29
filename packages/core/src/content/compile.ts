@@ -5,6 +5,7 @@ import rehypeSlug from 'rehype-slug'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 
+import { TOP, withoutTop } from '@tsugo/core/content/top'
 import type { Section } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 
@@ -12,6 +13,7 @@ export type ContentModule = {
   default: React.ComponentType<{ components?: object }>
   data: Record<string, unknown>
   sections: Section[]
+  isEmpty: boolean
 }
 
 const cache = new Map<string, { source: string; result: string }>()
@@ -48,7 +50,7 @@ async function compileFile(file: string, source: string): Promise<string> {
       },
     )
 
-    return `${result}\nexport const data = ${JSON.stringify(data)}\nexport const sections = ${JSON.stringify(sections)}\n`
+    return `${result}\nexport const data = ${JSON.stringify(data)}\nexport const sections = ${JSON.stringify(sections)}\nexport const isEmpty = ${!withoutTop(source)}\n`
   } catch (error) {
     if (error instanceof Error && 'reason' in error) {
       const line = 'line' in error && error.line ? `:${error.line}` : ''
@@ -61,7 +63,7 @@ async function compileFile(file: string, source: string): Promise<string> {
 }
 
 function readTop(file: string, source: string): Record<string, unknown> {
-  const text = /^---\r?\n([\s\S]*?)\r?\n---(\r?\n|$)/.exec(source)?.[1]
+  const text = TOP.exec(source)?.[1]
 
   if (!text) return {}
 
@@ -90,7 +92,7 @@ function sectionsOf(tree: Html): Section[] {
       if (depth) {
         const heading = node as Element
 
-        sections.push({ id: String(heading.properties.id ?? ''), title: textOf(heading), depth, text: '' })
+        sections.push({ id: String(heading.properties.id ?? ''), title: wordsOf(heading), depth, text: '' })
       } else if (node.type === 'text') {
         sections.at(-1)!.text += node.value
       } else if ('children' in node) {
@@ -106,6 +108,6 @@ function sectionsOf(tree: Html): Section[] {
   return sections.map(section => ({ ...section, text: section.text.replace(/\s+/g, ' ').trim() }))
 }
 
-function textOf(node: Element): string {
-  return node.children.map(child => (child.type === 'text' ? child.value : 'children' in child ? textOf(child as Element) : '')).join('')
+function wordsOf(node: Element): string {
+  return node.children.map(child => (child.type === 'text' ? child.value : 'children' in child ? wordsOf(child as Element) : '')).join('')
 }

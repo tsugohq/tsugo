@@ -3,14 +3,23 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ViewModule } from '@tsugo/core/runtime/types'
 
-export function describe(path: string, file: string, { data, sections }: ContentModule): ContentPage {
+export function describe(path: string, file: string, { data, sections, isEmpty }: ContentModule, isGuarded: boolean): ContentPage {
   const title = data.title ?? sections.find(({ depth }) => depth === 1)?.title
 
   if (typeof title !== 'string' || !title) throw new TsugoError(`${file} needs a title: write "title: ..." at the top, or a "# ..." heading`)
 
   if (data.order !== undefined && typeof data.order !== 'number') throw new TsugoError(`${file}: "order" must be a number`)
 
-  return { path, title, description: String(data.description ?? ''), order: data.order ?? null, data, sections }
+  return { path, file, title, description: String(data.description ?? ''), order: data.order ?? null, data, sections, isEmpty, isGuarded }
+}
+
+/** The page of a folder without an index file. The layout of a plugin fills it, so it has no text. */
+export const folderModule: ContentModule = { default: () => null, data: {}, sections: [], isEmpty: true }
+
+export function describeFolder(path: string, isGuarded: boolean): ContentPage {
+  const name = path.split('/').at(-1)!.replaceAll(/[-_]/g, ' ')
+
+  return { ...describe(path, path, { ...folderModule, data: { title: name.charAt(0).toUpperCase() + name.slice(1) } }, isGuarded), file: null, data: {} }
 }
 
 /** Makes a page from a content file. The title is also the first heading, if the text and the layout have none. */

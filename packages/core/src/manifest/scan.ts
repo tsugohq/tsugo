@@ -21,6 +21,9 @@ export type ViewEntry = {
   /** The page is a .md or .mdx file of content/. */
   content?: true
 
+  /** A folder of content/ without an index page. A plugin fills this page, and "file" is the folder. */
+  isFolder?: true
+
   /** All the page is live: it is a .web.tsx file, or starts with 'use client'. */
   isLive?: boolean
 }
@@ -104,7 +107,7 @@ const RESERVED = new Set(['request', 'ip', 'requestId', 'params', 'query', 'sett
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[] } = { functions: [], tasks: [] }): Manifest {
+export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
@@ -126,6 +129,9 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
   const actions = actionsIn(root, hooks, lines)
   const tasks = folders.tasks.flatMap(folder => tasksIn(root, folder))
   const ofPlugins = folders.functions.flatMap(folder => functionsIn(root, folder, hooks))
+
+  views.push(...folderViews(folders.pages ?? [], [...views, ...actions.filter(({ method }) => method === 'GET'), ...redirects], known, hooks, views))
+  views.sort((a, b) => comparePaths(a.path, b.path))
 
   if (!views.length && !actions.length) throw new TsugoError(`There is no page in ${VIEWS}. Create ${VIEWS}/index.tsx.`)
 
@@ -358,6 +364,21 @@ function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[])
 
       return { path, file: `${CONTENT}/${file}`, layouts: layoutsOf(`${path.slice(1)}/index`, known), params: [], hooks: hooksOf(path, hooks), content: true }
     })
+}
+
+/** One page for each folder below these addresses that has content, and no other answer. */
+function folderViews(roots: string[], taken: Array<{ path: string }>, known: Map<string, string>, hooks: HookEntry[], views: ViewEntry[]): ViewEntry[] {
+  const seen = new Set(taken.map(({ path }) => shapeOf(path)))
+
+  const folders = views.filter(({ content }) => content).flatMap(({ path }) => {
+    const parts = path.split('/').slice(1, -1)
+
+    return parts.map((_, i) => `/${parts.slice(0, i + 1).join('/')}`)
+  })
+
+  return [...new Set(folders)]
+    .filter(path => !seen.has(shapeOf(path)) && roots.some(root => root === '/' || path === root || path.startsWith(`${root}/`)))
+    .map(path => ({ path, file: `${CONTENT}${path}/`, layouts: layoutsOf(`${path.slice(1)}/index`, known), params: [], hooks: hooksOf(path, hooks), content: true, isFolder: true }))
 }
 
 /** The views by their name without ".server" or ".web". */

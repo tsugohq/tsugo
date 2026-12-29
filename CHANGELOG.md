@@ -2,6 +2,25 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.18.0 (2026-12-28)
+
+### Added
+
+- **The menu of `docs()` has three levels.** A folder in a folder opens and closes inside it, with a line at its left. Before, it was a separate group.
+- **A folder without `index.mdx` has a page** with its name and a card for each of its pages. Before, it was a 404. An `index.mdx` with only values at the top uses them, and the cards come below. An `index.mdx` with text shows only its text, and `<Pages />` puts the cards in it.
+- **Each page is also a text**, at its address with `.md`: `/docs/install.md`. Below the title there are links to copy it and to see it.
+- **More in each page:** the place of the page above the title, `On this page` also on a phone, and an arrow on the links to other sites.
+- **`section: Build`** at the top of the `index.mdx` of a first folder puts a heading above it in the menu. Folders with the same section are together. `badge: New` puts a small word next to a page.
+- **New values of `docs()`:** `filter: true` adds a field above the menu (the key `/` goes to it), and `edit: 'https://github.com/acme/site/edit/main'` adds a link to the file of each page. `align`, `icons`, `breadcrumb`, `markdown` and `overview` change the rest.
+- **For a plugin:** `folderPages` in a layout asks for the pages of the folders without an index page. A content page has `file`, `isEmpty` and `isGuarded`, and `files()` also gets its `source`.
+
+What to know:
+
+- The documentation looks different after the update. The text is in the middle of a wide screen, and the menu has icons only on the first folders. `docs({ align: 'left', icons: 'all' })` puts these two back. The names of the folders in the menu are not in capital letters now.
+- Everybody can read the `.md` files. As in the search, a page with a `before` or `around` hook is not in them. `markdown: false` makes none.
+- `docs({ overview: false })` makes no pages for the folders.
+- Your own layout (`docs({ layout })`) must put `<Overview {...docs} />` after `{children}`, or the page of such a folder has only a title. `PageActions`, `Crumbs` and `SmallContents` are the other new pieces.
+
 ## 0.17.2 (2026-12-28)
 
 ### Added

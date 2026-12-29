@@ -1,7 +1,7 @@
 import { goAction } from '@tsugo/core/bridge/action'
 import type { GoRoute, GoSend } from '@tsugo/core/bridge/types'
 import type { ContentModule } from '@tsugo/core/content/compile'
-import { contentView, describe } from '@tsugo/core/content/page'
+import { contentView, describe, describeFolder, folderModule } from '@tsugo/core/content/page'
 import type { ContentPage } from '@tsugo/core/content/types'
 import { METHODS } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
@@ -10,7 +10,7 @@ import type { Plugin, PluginServer, PluginTasks } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
-import { HOOK_KEYS, HOOKS, hooksFor, type HookSet, joinHooks } from '@tsugo/core/runtime/hooks'
+import { HOOK_KEYS, HOOKS, hooksFor, type HookSet, isGuarded, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
 import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
@@ -30,8 +30,10 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
 
   const pages = new Map<string, ContentPage>()
 
-  for (const { path, file } of manifest.views.filter(({ content }) => content)) {
-    pages.set(file, describe(path, file, modules[file] as ContentModule))
+  for (const { path, file, hooks, isFolder } of manifest.views.filter(({ content }) => content)) {
+    const isClosed = isGuarded(hooksOf(hooks))
+
+    pages.set(file, isFolder ? describeFolder(path, isClosed) : describe(path, file, modules[file] as ContentModule, isClosed))
   }
 
   const special = (entry: SpecialEntry | null, view: ViewModule) => ({
@@ -55,7 +57,7 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
       path: entry.path,
       page,
       hooks: hooksOf(entry.hooks),
-      view: contentView(modules[entry.file] as ContentModule, page, components, !layoutsFor(plugins, entry).some(({ ownsTitle }) => ownsTitle)),
+      view: contentView(entry.isFolder ? folderModule : modules[entry.file] as ContentModule, page, components, !layoutsFor(plugins, entry).some(({ ownsTitle }) => ownsTitle)),
       layouts: [...layouts, ...pluginLayouts(modules, plugins, entry)],
     }
   })

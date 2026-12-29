@@ -34,6 +34,12 @@ export type Labels = {
   /** The index page of a folder, in the menu. */
   overview: string
   copy: string
+  copyMarkdown: string
+  viewMarkdown: string
+
+  /** The link to the file of the page, for example on GitHub. */
+  edit: string
+  filter: string
   mode: string
   previous: string
   next: string
@@ -50,6 +56,10 @@ export const LABELS: Labels = {
   home: 'Docs',
   overview: 'Overview',
   copy: 'Copy page',
+  copyMarkdown: 'Copy as Markdown',
+  viewMarkdown: 'View as Markdown',
+  edit: 'Edit this page',
+  filter: 'Filter the menu',
   mode: 'Change between light and dark',
   previous: 'Previous',
   next: 'Next',
@@ -58,6 +68,8 @@ export const LABELS: Labels = {
 export const TEMPLATES = ['sidebar', 'topbar'] as const
 export const THEMES = ['stone', 'violet', 'navy', 'paper'] as const
 export const MODES = ['system', 'light', 'dark'] as const
+export const ALIGNS = ['center', 'left'] as const
+export const ICON_PLACES = ['folders', 'all'] as const
 
 export type DocsOptions = {
   /** The address of the documentation. Its files are in the same folder of content/. */
@@ -71,6 +83,27 @@ export type DocsOptions = {
 
   /** "system" follows the device, and lets the person change it. */
   mode?: (typeof MODES)[number]
+
+  /** The place of the text on a wide screen. The default is "center". */
+  align?: (typeof ALIGNS)[number]
+
+  /** The icons in the menu: only on the first folders, or on all the lines. The default is "folders". */
+  icons?: (typeof ICON_PLACES)[number]
+
+  /** The place of the page above its title: Docs / Guides / Pages. The default is true. */
+  breadcrumb?: boolean
+
+  /** Each page is also a text at its address with ".md", with links to copy it and to see it. The default is true. */
+  markdown?: boolean
+
+  /** A folder without an index page, or with an empty one, shows a card for each of its pages. The default is true. */
+  overview?: boolean
+
+  /** A field above the menu that hides the other lines. The key "/" goes to it. The default is false. */
+  filter?: boolean
+
+  /** The address of the folder of the app where a person can change a file: 'https://github.com/acme/site/edit/main'. */
+  edit?: string
 
   brand?: Brand
   links?: Link[]

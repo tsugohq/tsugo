@@ -10,7 +10,7 @@ import { LABELS } from '@tsugo/docs/options'
 
 const section = (id: string, title: string, depth: number): Section => ({ id, title, depth, text: `${title} text` })
 
-const page = (path: string, title: string, order: number, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {} })
+const page = (path: string, title: string, order: number, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {}, file: `content${path}.mdx`, isEmpty: false, isGuarded: false })
 
 const content = [
   page('/docs', 'Start', 1),
@@ -80,11 +80,11 @@ test('the sidebar template has all the groups, and opens the one of the page', a
 
   expect(view.querySelector<HTMLElement>('.tsugo-docs')!.dataset).toMatchObject({ theme: 'violet', mode: 'system' })
   expect(view.querySelector('.docs-brand')!.textContent).toBe('Acmev1')
-  expect(texts(view, 'summary')).toEqual(['Getting started', 'Guides'])
-  expect([...view.querySelectorAll('details')].map(({ open }) => open)).toEqual([true, false])
-  expect(texts(view, 'details:last-of-type a')).toEqual(['Overview', 'Pages'])
-  expect(texts(view, '[aria-current=page]')).toEqual(['Install'])
-  expect(view.querySelector('main')!.textContent).toContain('InstallHow to installThe text')
+  expect(texts(view, '#docs-menu summary')).toEqual(['Getting started', 'Guides'])
+  expect([...view.querySelectorAll<HTMLDetailsElement>('#docs-menu details')].map(({ open }) => open)).toEqual([true, false])
+  expect(texts(view, '#docs-menu details:last-of-type a')).toEqual(['Overview', 'Pages'])
+  expect(texts(view, '#docs-menu [aria-current=page]')).toEqual(['Install'])
+  expect(view.querySelector('article')!.textContent).toMatch(/^InstallHow to install.*The text$/)
   expect([...view.querySelectorAll('.docs-contents a')].map(link => link.getAttribute('href'))).toEqual(['#mac', '#brew'])
   expect(view.querySelector('[rel=prev]')!.textContent).toBe('PreviousStart')
   expect(view.querySelector('[rel=next]')!.textContent).toBe('NextGuides')
@@ -103,7 +103,8 @@ test('the topbar template has one tab for each folder, and the menu of the open 
 
   expect(texts(view, '#docs-menu a')).toEqual(['Overview', 'Pages'])
   expect(texts(view, '.docs-crumbs > *')).toEqual(['Docs', 'Guides', 'Pages'])
-  expect(view.querySelector('.docs-head button')!.textContent).toBe('Copy page')
+  expect(texts(view, '.docs-actions > *')).toEqual(['Copy as Markdown', 'View as Markdown'])
+  expect(view.querySelector('.docs-head button')).toBeNull()
   expect(view.querySelector('.docs-brand a')!.getAttribute('href')).toBe('/docs')
   expect(view.querySelector('script')).toBeNull()
   expect(view.querySelector('.docs-action')).toBeNull()
@@ -113,7 +114,7 @@ test('a page can have an icon, and a wrong name stops', async () => {
   const { Menu } = await import('@tsugo/docs/parts')
   const withIcon = (icon: unknown) => [{ ...page('/docs', 'Start', 1), data: { icon } }]
   const menu = async (icon: unknown) => {
-    const data = await dataOf({}, 0, withIcon(icon))
+    const data = await dataOf({ icons: 'all' }, 0, withIcon(icon))
 
     return show(createElement(Menu, { ...data, groups: data.menu }))
   }
@@ -394,10 +395,194 @@ test('the search says when it cannot read the index, and tries again', async () 
 
 test('docs() names its files, and makes the index of the search', () => {
   const plugin = docs({ layout: 'app/docs/layout.tsx', components: 'app/docs/parts.tsx' })
-  const files = plugin.files!({ name: 'a', url: 'https://a.com', content })
+  const files = plugin.files!({ name: 'a', url: 'https://a.com', content: content.map(page => ({ ...page, source: '' })) })
 
   expect(plugin.layouts![0]).toMatchObject({ path: '/docs', file: 'app/docs/layout.tsx', options: { index: '/docs/search.json' } })
   expect(plugin.components!.at(-1)).toBe('app/docs/parts.tsx')
   expect(JSON.parse(files['docs/search.json']!)).toContainEqual(['/docs/install#mac', 'Install', 'On a Mac', 'On a Mac text'])
   expect(docs({ path: '/' }).layouts![0]).toMatchObject({ path: '/', options: { index: '/search.json' } })
+})
+
+/** Three levels: /docs/guides/data/redis. The folder "data" has no index file, so its page has no file. */
+const tree = [
+  page('/docs', 'Start', 1),
+  { ...page('/docs/api', 'API', 9), data: { section: 'Build' } },
+  page('/docs/api/users', 'Users', 1),
+  { ...page('/docs/guides', 'Guides', 2), data: { section: 'Build', icon: 'rocket' }, isEmpty: true },
+  { ...page('/docs/guides/pages', 'Pages', 1), description: 'Files', data: { icon: 'file-text', badge: 'New' } },
+  { ...page('/docs/guides/data', 'Data', 2), file: null, isEmpty: true },
+  page('/docs/guides/data/redis', 'Redis', 1),
+  page('/docs/help/faq', 'FAQ', 1),
+]
+
+async function sidebar(options: DocsOptions, path: string) {
+  const { default: Sidebar } = await import('@tsugo/docs/templates/sidebar')
+
+  return show(createElement(Sidebar, { ...(await dataOf(options, tree.findIndex(page => page.path === path), tree)), children: null }))
+}
+
+test('a folder in a folder is a third level, and a section is a heading above its folders', async () => {
+  const view = await sidebar({}, '/docs/guides/data/redis')
+
+  expect([...view.querySelectorAll('.docs-part')].map(part => [part.querySelector('.docs-section')?.textContent, texts(part, ':scope > details > summary > span:first-of-type')])).toEqual([
+    [undefined, ['Getting started']],
+    ['Build', ['Guides', 'API']],
+    [undefined, ['Help']],
+  ])
+
+  expect(texts(view, 'li > details a')).toEqual(['Overview', 'Redis'])
+  expect(texts(view, 'details[open] > summary > span')).toEqual(['Guides', 'Data'])
+  expect(texts(view, '.docs-badge')).toEqual(['New'])
+  expect([...view.querySelectorAll('.docs-crumbs a')].map(link => link.getAttribute('href'))).toEqual(['/docs', '/docs/guides', '/docs/guides/data'])
+  expect(view.querySelector('[rel=prev]')!.getAttribute('href')).toBe('/docs/guides/data')
+})
+
+test('the menu has icons on the folders, or on all the lines', async () => {
+  expect((await sidebar({}, '/docs')).querySelectorAll('#docs-menu li .docs-icon:first-child')).toHaveLength(0)
+  expect((await sidebar({ icons: 'all' }, '/docs')).querySelectorAll('#docs-menu li a .docs-icon')).toHaveLength(2)
+})
+
+test('an index page without text shows a card for each page, and a heading for each folder inside', async () => {
+  const view = await sidebar({}, '/docs/guides')
+
+  expect([...view.querySelectorAll('.docs-card')].map(card => [card.getAttribute('href'), card.textContent])).toEqual([['/docs/guides/pages', 'PagesFiles'], ['/docs/guides/data/redis', 'Redis']])
+  expect(view.querySelector('.docs-folder h2 a')!.getAttribute('href')).toBe('/docs/guides/data')
+
+  expect((await sidebar({ overview: false }, '/docs/guides')).querySelector('.docs-card')).toBeNull()
+  expect((await sidebar({}, '/docs/api')).querySelector('.docs-card')).toBeNull()
+})
+
+test('<Pages /> shows the cards in a text, and the first page shows the folders', async () => {
+  const { Frame, Pages } = await import('@tsugo/docs/parts')
+  const view = await show(createElement(Frame, { ...(await dataOf({}, 0, tree)), className: 'a', children: createElement(Pages) }))
+
+  expect(texts(view, '.docs-card strong')).toEqual(['Guides', 'API', 'Help'])
+  expect([...view.querySelectorAll('.docs-card')].map(card => card.getAttribute('href'))).toEqual(['/docs/guides', '/docs/api', '/docs/help/faq'])
+
+  const { renderToString } = await import('react-dom/server')
+
+  expect(() => renderToString(createElement(Pages))).toThrow('must be in the text of a page')
+})
+
+test('the links below the title: the text of the page, and its file', async () => {
+  const hrefs = (view: Element) => [...view.querySelectorAll('.docs-actions a')].map(link => link.getAttribute('href'))
+  const edit = 'https://github.com/acme/site/edit/main/'
+
+  expect(hrefs(await sidebar({ edit }, '/docs/api'))).toEqual(['/docs/api.md', 'https://github.com/acme/site/edit/main/content/docs/api.mdx'])
+  expect(hrefs(await sidebar({ edit }, '/docs/guides/data'))).toEqual(['/docs/guides/data.md'])
+  expect((await sidebar({ markdown: false, breadcrumb: false }, '/docs/api')).querySelector('.docs-actions, .docs-crumbs')).toBeNull()
+
+  const { CopyPage, PageActions } = await import('@tsugo/docs/parts')
+  const data = await dataOf({ edit }, 1, tree)
+  const closed = { ...data, page: { ...data.page, isGuarded: true } }
+
+  expect(hrefs(await show(createElement(PageActions, closed)))).toEqual([`${edit}content/docs/api.mdx`])
+  expect((await show(createElement(CopyPage, closed))).querySelector('button')!.textContent).toBe('Copy page')
+})
+
+test('a link to another site has an arrow', async () => {
+  const { Links } = await import('@tsugo/docs/parts')
+  const view = await show(createElement(Links, await dataOf({ links: [{ title: 'Blog', href: '/blog' }, { title: 'GitHub', href: 'https://github.com' }] })))
+
+  expect([...view.querySelectorAll('a')].map(link => link.querySelectorAll('svg').length)).toEqual([0, 1])
+})
+
+test('the headings of the page are also above the text, for a small screen', async () => {
+  const { SmallContents } = await import('@tsugo/docs/parts')
+
+  expect(texts(await show(createElement(SmallContents, await dataOf({}, 1))), 'details a')).toEqual(['On a Mac', 'Homebrew'])
+  expect((await show(createElement(SmallContents, await dataOf({}, 0)))).innerHTML).toBe('')
+})
+
+test('the button copies the text of the file', async () => {
+  const { default: Copy } = await import('@tsugo/docs/copy.client')
+  const copied: string[] = []
+
+  const write = async ([item]: ClipboardItem[]) => void copied.push(await (await item!.getType('text/plain')).text())
+  const writeText = async (text: string) => void copied.push(text)
+
+  Object.defineProperty(navigator, 'clipboard', { value: { write, writeText }, configurable: true })
+  globalThis.fetch = mock(async () => new Response('# The text')) as unknown as typeof fetch
+
+  const view = await show(createElement(Copy, { file: '/docs/a.md', label: 'Copy' }))
+
+  await click(view.querySelector('button'))
+  await act(() => Bun.sleep(20))
+
+  expect(copied).toEqual(['# The text'])
+  expect(view.querySelector('button')!.dataset.done).toBe('true')
+
+  const { ClipboardItem } = globalThis
+
+  Object.assign(globalThis, { ClipboardItem: undefined })
+
+  await click(view.querySelector('button'))
+  await act(() => Bun.sleep(20))
+
+  Object.assign(globalThis, { ClipboardItem })
+
+  expect(copied).toHaveLength(2)
+})
+
+test('the field filters the menu, opens the folders, and puts them back', async () => {
+  const view = await sidebar({ filter: true }, '/docs')
+  const input = view.querySelector<HTMLInputElement>('.docs-menu-filter input')!
+
+  const type = (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+  const shown = () => [...view.querySelectorAll('nav a')].filter(link => link.closest('#docs-menu') && !link.closest('[hidden]')).map(link => link.getAttribute('href'))
+  const open = () => [...view.querySelectorAll<HTMLDetailsElement>('#docs-menu details')].filter(details => details.open).length
+  const all = shown()
+
+  expect(open()).toBe(1)
+
+  await press('/', {})
+
+  expect(document.activeElement).toBe(input)
+
+  await type('rédis')
+
+  expect(shown()).toEqual(['/docs/guides/data/redis'])
+  expect(open()).toBe(2)
+
+  await type('data')
+
+  expect(shown()).toEqual(['/docs/guides/data', '/docs/guides/data/redis'])
+
+  await type('nothing')
+
+  expect(shown()).toEqual([])
+  expect(view.querySelector('[role=status]')!.textContent).toBe('No results for “nothing”')
+
+  await act(async () => void input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+
+  expect(shown()).toEqual(all)
+  expect(open()).toBe(1)
+
+  await type('redis')
+  await act(async () => void document.dispatchEvent(new Event('tsugo:page')))
+
+  expect(input.value).toBe('')
+})
+
+test('each page is also a text, with the cards as a list of links', () => {
+  const sources: Record<string, string> = { '/docs': 'Hello.\n\n<Pages />\n\nBye.', '/docs/guides/pages': '# Own title' }
+  const pages = tree.map(page => ({ ...page, source: sources[page.path] ?? '', sections: page.path === '/docs/guides/pages' ? [section('own', 'Own title', 1)] : [] }))
+  const files = docs().files!({ name: 'a', url: 'https://a.com', content: pages })
+
+  expect(files['docs.md']).toBe('# Start\n\nHello.\n\n- [Guides](https://a.com/docs/guides.md)\n- [API](https://a.com/docs/api.md)\n- [Help](https://a.com/docs/help/faq.md)\n\nBye.\n')
+  expect(files['docs/guides.md']).toBe('# Guides\n\n- [Pages](https://a.com/docs/guides/pages.md): Files\n- [Data](https://a.com/docs/guides/data.md)\n')
+  expect(files['docs/guides/pages.md']).toBe('# Own title\n')
+  expect(Object.keys(docs({ markdown: false }).files!({ name: 'a', url: 'https://a.com', content: pages }))).toEqual(['docs/search.json'])
+  expect(docs({ path: '/' }).files!({ name: 'a', url: 'https://a.com', content: [{ ...page('/', 'Home', 1), source: '' }] })['index.md']).toBe('# Home\n')
+})
+
+test('a wrong value stops', () => {
+  expect(() => docs({ align: 'right' as 'left' })).toThrow('"align" can be center, left')
+  expect(() => docs({ icons: 'none' as 'all' })).toThrow('"icons" can be folders, all')
+  expect(() => docs({ edit: 'acme/site' })).toThrow('"edit" must be an address')
 })

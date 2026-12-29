@@ -3,7 +3,25 @@ import type { Layout } from '@tsugo/core'
 import '@tsugo/docs/docs.css'
 import '@tsugo/docs/templates/sidebar.css'
 
-import { ActionLink, BrandLink, Contents, Frame, Links, type load, Menu, MenuButton, ModeButton, NextLinks, Note, Search, Title } from '@tsugo/docs/parts'
+import {
+  ActionLink,
+  BrandLink,
+  Contents,
+  Crumbs,
+  Frame,
+  Links,
+  type load,
+  Menu,
+  MenuButton,
+  ModeButton,
+  NextLinks,
+  Note,
+  Overview,
+  PageActions,
+  Search,
+  SmallContents,
+  Title,
+} from '@tsugo/docs/parts'
 
 export { load } from '@tsugo/docs/parts'
 
@@ -39,10 +57,18 @@ export default function SidebarLayout({ children, ...docs }: Layout<typeof load>
       </div>
 
       <main className="docs-text">
+        <Crumbs {...docs} />
+
         <article className="docs-body">
           <Title {...docs} />
 
+          <PageActions {...docs} />
+
+          <SmallContents {...docs} />
+
           {children}
+
+          <Overview {...docs} />
         </article>
 
         <NextLinks {...docs} />

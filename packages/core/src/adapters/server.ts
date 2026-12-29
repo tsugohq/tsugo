@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path'
 
 import { compress, sendFile } from '@tsugo/core/adapters/compress'
-import { findFile } from '@tsugo/core/adapters/files'
+import { findFile, typeOf } from '@tsugo/core/adapters/files'
 import { createLog } from '@tsugo/core/adapters/log'
 import { openPort } from '@tsugo/core/adapters/port'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
@@ -133,7 +133,7 @@ export async function createServer({ modules, manifest, config, assets, go, text
     const text = isRead ? made[pathname] : undefined
 
     if (text !== undefined) {
-      const { type } = Bun.file(pathname)
+      const type = typeOf(Bun.file(pathname))
       const headers = headersOfFile(type, REVALIDATE, own, `W/"${Bun.hash(text).toString(36)}"`)
 
       return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : compress(request, new Response(text, { headers: { ...headers, 'content-type': type } }))

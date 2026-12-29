@@ -13,4 +13,6 @@ export default defineConfig({
 })
 ```
 
+A page can be in a folder of a folder, and a folder without an `index.mdx` gets a page with a card for each of its pages. Each page is also a text, at its address with `.md`.
+
 The pages are the `.mdx` files in `content/docs`. The icons are from [Lucide](https://lucide.dev) (ISC license, in `src/icons.LICENSE`).

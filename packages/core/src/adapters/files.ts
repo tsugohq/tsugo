@@ -16,6 +16,11 @@ export async function findFile(folder: string, pathname: string, endings = [''])
   return null
 }
 
+/** The content type of a file. Bun gives no charset for Markdown, and then a browser shows "ã" as two letters. */
+export function typeOf({ type }: Bun.BunFile): string {
+  return type === 'text/markdown' ? 'text/markdown;charset=utf-8' : type
+}
+
 /** Gives null for an address that is not valid. */
 export function safeDecode(pathname: string): string | null {
   try {

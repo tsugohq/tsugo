@@ -6,7 +6,7 @@ import { docs } from '@tsugo/docs/index'
 import { makeMenu, makeTabs } from '@tsugo/docs/menu'
 import { type Entry, find, makeIndex, markWords } from '@tsugo/docs/search'
 
-const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {} })
+const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {}, file: null, isEmpty: false, isGuarded: false })
 
 const index: Entry[] = [
   ['/docs/install', 'Instalação', '', 'Como instalar o pacote no computador'],
@@ -66,9 +66,9 @@ test('the menu has one group for each folder', () => {
 test('the tabs are the first folders', () => {
   const menu = makeMenu([page('/', 'Start'), page('/api', 'API'), page('/api/users/list', 'List'), page('/deep/er/x', 'X')], '/', 'First')
 
-  expect(makeTabs(menu, '/').map(({ folder, title, first, groups }) => [folder, title, first.path, groups.length])).toEqual([
-    ['/', 'First', '/', 1],
-    ['/api', 'API', '/api', 2],
+  expect(makeTabs(menu).map(({ folder, title, first, groups }) => [folder, title, first.path, groups[0]!.items.length])).toEqual([
+    ['/', 'First', '/', 0],
+    ['/api', 'API', '/api', 1],
     ['/deep', 'Deep', '/deep/er/x', 1],
   ])
 })

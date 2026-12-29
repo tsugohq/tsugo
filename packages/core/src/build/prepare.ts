@@ -8,12 +8,13 @@ import { checkFile, typesFile } from '@tsugo/core/build/types'
 import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
 import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
 import { llmsText } from '@tsugo/core/content/llms'
+import { withoutTop } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
 import { foldersOf } from '@tsugo/core/plugin'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
-import { HOOKS, type HookSet } from '@tsugo/core/runtime/hooks'
+import { HOOKS } from '@tsugo/core/runtime/hooks'
 import type { Routes } from '@tsugo/core/runtime/types'
 
 export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
@@ -51,11 +52,12 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   // Only the server knows an address of the environment, and it writes that one in these texts when it starts.
   const isLater = typeof config.url !== 'string' && config.output === 'server' && !isDev
   const url = isLater ? AT_START : readUrl(config.url, process.env, LOCAL)
-  const closed = new Set(routes.views.filter(({ hooks }) => isGuarded(hooks)).map(({ path }) => path))
-  const guarded = routes.content.map(({ path }) => path).filter(path => closed.has(path))
+  const guarded = routes.content.filter(page => page.isGuarded).map(({ path }) => path)
 
   // Everybody can read the files that this makes, for example the search of the docs.
-  const site = { name: config.name, url, content: routes.content.filter(({ path }) => !closed.has(path)) }
+  const open = routes.content.filter(page => !page.isGuarded)
+  const content = await Promise.all(open.map(async page => ({ ...page, source: page.file ? withoutTop(await Bun.file(join(root, page.file)).text()) : '' })))
+  const site = { name: config.name, url, content }
   const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
 
   Object.assign(extras, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
@@ -71,9 +73,6 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
 
   return { root, config, manifest, routes, assets, files, entry, extras, guarded, go }
 }
-
-/** These hooks can refuse a person. The build cannot know if they do it. */
-export const isGuarded = ({ before, around }: HookSet) => before.length + around.length > 0
 
 /** A static page has no server, so its hooks would never run. */
 function refuseHooks(manifest: Manifest, { views }: Routes) {

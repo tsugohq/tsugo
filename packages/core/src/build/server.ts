@@ -6,11 +6,12 @@ import { OutputFiles } from '@tsugo/core/adapters/output'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { checkTypes } from '@tsugo/core/build/check'
 import { compileGo } from '@tsugo/core/build/go'
-import { isGuarded, plainConfig, type Project } from '@tsugo/core/build/prepare'
+import { plainConfig, type Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
 import { AT_START } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
 import { areaOf } from '@tsugo/core/manifest/path'
+import { isGuarded } from '@tsugo/core/runtime/hooks'
 
 /** Makes out/server, one executable, and out/public with the files for the browser. */
 export async function writeServer(project: Project, target?: string) {
