@@ -13,6 +13,7 @@ import type { DocsOptions, Labels, Link } from '@tsugo/docs/options'
 import { Pages, PlaceContext } from '@tsugo/docs/pages'
 import { SAVED_MODE } from '@tsugo/docs/saved_mode'
 import SearchIsland from '@tsugo/docs/search.client'
+import SearchButtonIsland from '@tsugo/docs/search_button.client'
 
 export { Icon } from '@tsugo/docs/icon'
 export { Pages } from '@tsugo/docs/pages'
@@ -74,6 +75,11 @@ export function Search({ options: { index, labels }, tabs = [] }: With<'options'
   const sections = tabs.map(({ folder, title }) => ({ folder, title }))
 
   return <SearchIsland index={index} labels={{ search, all, noResults, searchError }} sections={sections} />
+}
+
+/** The same field in a second place, for a layout that moves it on a wide screen. It opens the window of <Search>. */
+export function SearchButton({ options: { labels } }: With<'options'>) {
+  return <SearchButtonIsland label={labels.search} />
 }
 
 /** The button that opens the menu on a small screen. */

@@ -2,6 +2,13 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.18.1 (2026-12-28)
+
+### Changed
+
+- **With `docs({ filter: true })`, the search is at the right**, above `On this page`, and the menu has only its filter. Before, the two fields were one above the other. On a window without a place at the right, the search is an icon next to the logo. Without `filter`, and in the template `topbar`, nothing changes.
+- `SearchButton` of `@tsugo/docs/parts` is a second field that opens the window of `<Search>`, for your own layout.
+
 ## 0.18.0 (2026-12-28)
 
 ### Added

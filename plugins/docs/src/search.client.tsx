@@ -2,7 +2,7 @@ import { type FormEvent, type KeyboardEvent as KeyPress, useEffect, useRef, useS
 
 import { Glyph } from '@tsugo/docs/glyph'
 import type { Labels } from '@tsugo/docs/options'
-import { type Entry, find, inFolder, markWords } from '@tsugo/docs/search'
+import { type Entry, find, inFolder, markWords, OPEN_SEARCH } from '@tsugo/docs/search'
 
 type Props = {
   index: string
@@ -55,8 +55,12 @@ export default function Search({ index, labels, sections = [] }: Props) {
     }
 
     addEventListener('keydown', onKey)
+    addEventListener(OPEN_SEARCH, open)
 
-    return () => removeEventListener('keydown', onKey)
+    return () => {
+      removeEventListener('keydown', onKey)
+      removeEventListener(OPEN_SEARCH, open)
+    }
   })
 
   useEffect(() => {

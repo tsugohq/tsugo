@@ -30,6 +30,10 @@
     padding: 2rem 1rem 4rem;
   }
 
+  .docs-sidebar .docs-right {
+    display: none;
+  }
+
   /* groups that open and close */
   .docs-sidebar .docs-part > details {
     margin-bottom: 0.25rem;
@@ -170,6 +174,30 @@
     }
   }
 
+  /* the menu has the filter: the search is an icon next to the logo, and a field at the right when there is a place for it */
+  @media (min-width: 64rem) {
+    .docs-apart .docs-bar .docs-search {
+      position: absolute;
+      top: 0.625rem;
+      right: 0.75rem;
+      justify-content: center;
+      width: 2.25rem;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+
+    .docs-apart .docs-bar .docs-search :is(span, kbd) {
+      display: none;
+    }
+
+    .docs-apart .docs-bar .docs-search .docs-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+    }
+  }
+
   @media (min-width: 80rem) {
     .docs-sidebar {
       grid-template-columns: 17rem minmax(0, var(--docs-width)) minmax(13rem, 1fr);
@@ -179,16 +207,34 @@
       display: none;
     }
 
-    .docs-sidebar .docs-contents {
+    .docs-sidebar .docs-right {
       position: sticky;
       top: 0;
-      display: block;
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
       align-self: start;
       max-width: 17rem;
       max-height: 100dvh;
-      padding: 3rem 1rem;
+      padding: 3rem 1rem 0;
+    }
+
+    .docs-sidebar .docs-contents {
+      display: block;
+      min-height: 0;
+      padding-bottom: 3rem;
       overflow-y: auto;
       scrollbar-width: none;
+    }
+
+    .docs-apart .docs-bar .docs-search {
+      display: none;
+    }
+
+    .docs-apart .docs-right .docs-search {
+      flex: none;
+      width: 100%;
+      margin: 0;
     }
   }
 

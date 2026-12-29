@@ -2,6 +2,9 @@ import type { ContentPage } from '@tsugo/core'
 
 import { isBelow } from '@tsugo/docs/paths'
 
+/** The event of the window that opens the search. */
+export const OPEN_SEARCH = 'docs:search'
+
 /** One entry for each section: address, title of the page, heading, text. */
 export type Entry = [href: string, page: string, heading: string, text: string]
 

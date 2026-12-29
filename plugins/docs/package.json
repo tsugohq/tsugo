@@ -33,6 +33,7 @@
     "./filter.client": "./src/filter.client.tsx",
     "./mode.client": "./src/mode.client.tsx",
     "./search.client": "./src/search.client.tsx",
+    "./search_button.client": "./src/search_button.client.tsx",
     "./*": "./src/*.ts"
   },
   "scripts": {

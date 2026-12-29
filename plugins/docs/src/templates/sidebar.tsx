@@ -19,6 +19,7 @@ import {
   Overview,
   PageActions,
   Search,
+  SearchButton,
   SmallContents,
   Title,
 } from '@tsugo/docs/parts'
@@ -26,12 +27,15 @@ import {
 export { load } from '@tsugo/docs/parts'
 
 /**
- * All the pages at the left. It has only the public parts, so an app can copy it and change it.
+ * All the pages at the left. The menu has only one field: with "filter", the search is at the right.
+ * It has only the public parts, so an app can copy it and change it.
  * It uses <div>, because the CSS of an app often changes each <header> and <footer>.
  */
 export default function SidebarLayout({ children, ...docs }: Layout<typeof load>) {
+  const { filter } = docs.options
+
   return (
-    <Frame {...docs} className="docs-sidebar">
+    <Frame {...docs} className={filter ? 'docs-sidebar docs-apart' : 'docs-sidebar'}>
       <div className="docs-side">
         <div className="docs-bar">
           <BrandLink {...docs} />
@@ -74,7 +78,11 @@ export default function SidebarLayout({ children, ...docs }: Layout<typeof load>
         <NextLinks {...docs} />
       </main>
 
-      <Contents {...docs} />
+      <div className="docs-right">
+        {filter && <SearchButton {...docs} />}
+
+        <Contents {...docs} />
+      </div>
     </Frame>
   )
 }

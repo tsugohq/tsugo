@@ -524,6 +524,22 @@ test('the button copies the text of the file', async () => {
   expect(copied).toHaveLength(2)
 })
 
+test('with the filter, the search has a second field at the right, which opens the same window', async () => {
+  globalThis.fetch = mock(async () => Response.json([])) as unknown as typeof fetch
+
+  expect((await sidebar({}, '/docs')).querySelectorAll('.docs-search')).toHaveLength(1)
+
+  const view = await sidebar({ filter: true, labels: { search: 'Find' } }, '/docs')
+  const field = view.querySelector('.docs-right .docs-search')!
+
+  expect(field.textContent).toContain('Find')
+  expect(view.querySelectorAll('dialog')).toHaveLength(1)
+
+  await click(field)
+
+  expect(view.querySelector('dialog')!.open).toBe(true)
+})
+
 test('the field filters the menu, opens the folders, and puts them back', async () => {
   const view = await sidebar({ filter: true }, '/docs')
   const input = view.querySelector<HTMLInputElement>('.docs-menu-filter input')!
