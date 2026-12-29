@@ -13,6 +13,9 @@ const FOLDER = 'node_modules/@tsugo/core/go'
 /** All the code of the app can be Go, but not its packages or what the build makes. */
 const OUTSIDE = /(^|\/)(node_modules|\.tsugo|out|\.git)\//
 
+/** Without the folders of this computer in the program. */
+const TRIMPATH = '-trimpath'
+
 export type GoBuild = { binary: string; routes: GoRoute[] }
 
 type Kept = { hash: string; routes: GoRoute[] }
@@ -40,7 +43,8 @@ export async function buildGo(root: string, { actions }: Manifest, isDev = false
 
   if (kept?.hash === hash) return { binary, routes: kept.routes }
 
-  await compile(root, binary)
+  // With the flag of compileGo, the build uses the packages that are ready, and does not compile all of them again.
+  await compile(root, binary, isDev ? [] : [TRIMPATH])
 
   const list = join(folder, 'routes.json')
   const { err, code } = await run([binary, 'describe', list], root)
@@ -58,7 +62,7 @@ export async function buildGo(root: string, { actions }: Manifest, isDev = false
 export function compileGo(root: string, binary: string, target?: string): Promise<void> {
   const [os, arch] = target?.split('-') ?? []
 
-  return compile(root, binary, ['-trimpath', '-ldflags=-s -w'], os && arch ? { GOOS: os, GOARCH: arch === 'x64' ? 'amd64' : arch } : {})
+  return compile(root, binary, [TRIMPATH, '-ldflags=-s -w'], os && arch ? { GOOS: os, GOARCH: arch === 'x64' ? 'amd64' : arch } : {})
 }
 
 async function compile(root: string, binary: string, flags: string[] = [], env: Record<string, string> = {}) {

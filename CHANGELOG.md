@@ -2,6 +2,12 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.19.1 (2026-12-29)
+
+### Changed
+
+- **`tsugo build` compiles the packages of Go one time, and not two.** Most of all in Docker, where the cache of Go is empty: with 2 cores, an app with 90 pages needed 15 seconds, and before 22.
+
 ## 0.19.0 (2026-12-29)
 
 ### Added
