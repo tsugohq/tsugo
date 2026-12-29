@@ -62,7 +62,7 @@ async function writePages(project: Project, app: App, url: string): Promise<Stat
   for (const { name, content } of project.files) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
   for (const [i, entry] of manifest.views.entries()) {
-    for (const path of await pathsOf(entry, routes.views[i]!)) {
+    for (const path of await pathsOf(entry, routes.views[i]!, routes.content)) {
       const response = await ask(app, url, path, entry.file)
       const location = response.headers.get('location')
 

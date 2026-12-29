@@ -1,16 +1,17 @@
+import type { ContentPage } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ViewEntry } from '@tsugo/core/manifest/scan'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
 
 /** The addresses of one file in a static site: one, or one for each item of `paths`. */
-export async function pathsOf(entry: ViewEntry, route: ViewRoute): Promise<string[]> {
+export async function pathsOf(entry: ViewEntry, route: ViewRoute, content: ContentPage[]): Promise<string[]> {
   if (!entry.params.length) return [entry.path]
 
   if (!route.view.paths) {
     throw new TsugoError(`${entry.file} has [${entry.params[0]}], so a static build needs "export function paths()" with the list of pages`)
   }
 
-  const list = await route.view.paths()
+  const list = await route.view.paths({ content })
 
   if (!Array.isArray(list)) throw new TsugoError(`${entry.file}: paths() must return a list`)
 

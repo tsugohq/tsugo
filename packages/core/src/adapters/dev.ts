@@ -298,7 +298,7 @@ export async function isListed({ manifest, routes }: Project, pathname: string):
   const name = safeDecode(pathname)
 
   for (const [i, entry] of manifest.views.entries()) {
-    const paths = await pathsOf(entry, routes.views[i]!)
+    const paths = await pathsOf(entry, routes.views[i]!, routes.content)
 
     if (paths.some(path => decodeURIComponent(path) === name)) return true
   }

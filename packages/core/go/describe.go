@@ -4,7 +4,10 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 // description becomes the TypeScript types of an action.
@@ -18,6 +21,7 @@ type description struct {
 type shape struct {
 	Kind     string       `json:"kind"`
 	Nullable bool         `json:"nullable,omitzero"`
+	Values   []any        `json:"values,omitzero"`
 	Items    *shape       `json:"items,omitzero"`
 	Fields   []shapeField `json:"fields,omitzero"`
 }
@@ -38,7 +42,7 @@ func describeInput(t reflect.Type) shape {
 
 	_ = validate.Struct(reflect.New(t).Interface())
 
-	return describe(t, nil)
+	return describe(t, nil, true)
 }
 
 func checkTags(t reflect.Type, seen []reflect.Type) {
@@ -60,14 +64,15 @@ func checkTags(t reflect.Type, seen []reflect.Type) {
 	}
 }
 
-func describe(t reflect.Type, seen []reflect.Type) shape {
+// describe has no values of "oneof" in an output, because nothing checks what a function returns.
+func describe(t reflect.Type, seen []reflect.Type, isInput bool) shape {
 	// As in TypeScript, nobody knows what is in a complete answer.
 	if t == reflect.TypeFor[*http.Response]() || t == reflect.TypeFor[*Socket]() {
 		return shape{Kind: "never"}
 	}
 
 	if t.Kind() == reflect.Pointer {
-		inner := describe(t.Elem(), seen)
+		inner := describe(t.Elem(), seen, isInput)
 		inner.Nullable = true
 
 		return inner
@@ -95,19 +100,19 @@ func describe(t reflect.Type, seen []reflect.Type) shape {
 		return shape{Kind: "number"}
 
 	case reflect.Slice, reflect.Array:
-		return shape{Kind: "array", Items: new(describe(t.Elem(), seen))}
+		return shape{Kind: "array", Items: new(describe(t.Elem(), seen, isInput))}
 
 	case reflect.Map:
-		return shape{Kind: "record", Items: new(describe(t.Elem(), seen))}
+		return shape{Kind: "record", Items: new(describe(t.Elem(), seen, isInput))}
 
 	case reflect.Struct:
-		return describeStruct(t, append(seen, t))
+		return describeStruct(t, append(seen, t), isInput)
 	}
 
 	panic(fmt.Sprintf("%v cannot be JSON", t))
 }
 
-func describeStruct(t reflect.Type, seen []reflect.Type) shape {
+func describeStruct(t reflect.Type, seen []reflect.Type, isInput bool) shape {
 	result := shape{Kind: "object"}
 
 	for _, f := range fieldsOf(t) {
@@ -116,11 +121,84 @@ func describeStruct(t reflect.Type, seen []reflect.Type) shape {
 		if slices.Contains(f.options, "string") {
 			inner.Kind = "string"
 		} else if len(f.options) == 0 {
-			inner = describe(f.typ, seen)
+			inner = describe(f.typ, seen, isInput)
+		}
+
+		if isInput {
+			inner.limit(f.typ, f.rules)
 		}
 
 		result.Fields = append(result.Fields, shapeField{Name: f.name, Optional: f.optional, Type: inner})
 	}
 
 	return result
+}
+
+// oneofPart finds the values of "oneof", as the validator does: a value with a space is between two quotes.
+var oneofPart = regexp.MustCompile(`'[^']*'|\S+`)
+
+// limit reads "oneof" in the rules, so that TypeScript knows the only values that a field can have.
+func (s *shape) limit(t reflect.Type, rules string) {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+
+	own, inner, hasInner := strings.Cut(rules, "dive")
+
+	if s.Kind == "array" && hasInner {
+		s.Items.limit(t.Elem(), strings.TrimPrefix(inner, ","))
+
+		return
+	}
+
+	isNumber := s.Kind == "number"
+
+	if !isNumber && (s.Kind != "string" || t.Kind() != reflect.String) {
+		return
+	}
+
+	var values []any
+
+	isEmptyToo := false
+
+	for rule := range strings.SplitSeq(own, ",") {
+		name, list, _ := strings.Cut(rule, "=")
+
+		switch name {
+		case "omitempty", "omitzero":
+			isEmptyToo = true
+
+		case "oneof":
+			// With "|", another rule can accept more values.
+			if strings.Contains(list, "|") {
+				return
+			}
+
+			for _, part := range oneofPart.FindAllString(list, -1) {
+				if !isNumber {
+					values = append(values, strings.ReplaceAll(part, "'", ""))
+				} else if number, err := strconv.ParseInt(part, 10, 64); err == nil {
+					values = append(values, number)
+				}
+			}
+		}
+	}
+
+	if len(values) == 0 {
+		return
+	}
+
+	if isEmptyToo {
+		empty := any("")
+
+		if isNumber {
+			empty = int64(0)
+		}
+
+		if !slices.Contains(values, empty) {
+			values = append(values, empty)
+		}
+	}
+
+	s.Values = values
 }

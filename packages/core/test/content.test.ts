@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 
+import { createDev } from '@tsugo/core/adapters/dev'
 import { createPreview } from '@tsugo/core/adapters/preview'
 import { build } from '@tsugo/core/build/build'
 
@@ -194,4 +195,62 @@ test('docs() makes a page for a folder, and a text for each page', async () => {
   const preview = await createPreview(root)
 
   expect((await preview(new Request('http://localhost/docs/guides/a.md'))).headers.get('content-type')).toBe('text/markdown;charset=utf-8')
+})
+
+const TAGS = `
+  import type { Load, Page, Paths } from '@tsugo/core'
+
+  type Post = { tags?: string[] }
+
+  export const paths = ({ content }: Pick<Load, 'content'>): Paths => [...new Set(content.flatMap(({ data }) => (data as Post).tags ?? []))].map(tag => ({ tag }))
+
+  export const load = ({ params }: Load) => ({ tag: params.tag })
+
+  export default ({ tag }: Page<typeof load>) => <h1>{tag}</h1>`
+
+test('paths() receives the content, for one page for each tag', async () => {
+  const { result } = await built({
+    'app/views/tags/[tag].tsx': TAGS,
+    'content/a.md': '---\ntags: [go, web]\n---\n# A',
+    'content/b.md': '---\ntags: [go]\n---\n# B',
+    'content/c.md': '# C',
+  })
+
+  expect(result.pages.filter(path => path.startsWith('/tags/'))).toEqual(['/tags/go', '/tags/web'])
+})
+
+test('a draft is only in dev', async () => {
+  const files = { 'content/blog/ready.md': '# Ready', 'content/blog/later.md': '---\ntitle: Later\ndraft: true\n---\nNot now', 'content/blog/open.md': '---\ndraft: false\n---\n# Open' }
+  const { root, result } = await built(files)
+
+  expect(result.pages).toEqual(['/blog/open', '/blog/ready'])
+
+  for (const name of ['sitemap.xml', 'llms.txt', 'llms-full.txt']) expect(await read(root, `out/${name}`)).not.toMatch(/later/i)
+
+  const dev = await createDev(await makeApp(files), () => {})
+
+  expect(await (await dev.fetch(new Request('http://localhost/blog/later'))).text()).toContain('Not now')
+
+  await dev.close()
+
+  await expect(built({ ...files, 'content/blog/later.md': '---\ndraft: "yes"\n---' })).rejects.toThrow('content/blog/later.md: "draft" must be true or false')
+})
+
+test('llms-full.txt has the text of all the pages, and llms.txt goes to the Markdown of a plugin', async () => {
+  const { root } = await built({
+    'tsugo.config.ts': "export default { name: 'My app', url: 'https://example.com', plugins: [{ name: 'texts', files: () => ({ 'docs/a.md': '# A from the plugin\\n' }) }] }",
+    'content/docs/a.md': '---\ntitle: A\ndescription: The first\n---\n\nText **a**',
+    'content/docs/b.md': '---\ntitle: B\ndescription: The second\n---\n\nText **b**',
+    'content/index.md': '# Home\n\nHello',
+  })
+
+  const list = await read(root, 'out/llms.txt')
+  const full = await read(root, 'out/llms-full.txt')
+
+  expect(list).toStartWith('# My app\n\n> All the pages in one file: https://example.com/llms-full.txt\n\n## Pages\n\n')
+  expect(list).toContain('- [A](https://example.com/docs/a.md): The first\n')
+  expect(list).toContain('- [B](https://example.com/docs/b): The second\n')
+  expect(full).toContain('<page url="https://example.com/docs/a">\n\n# A from the plugin\n\n</page>\n')
+  expect(full).toContain('<page url="https://example.com/docs/b">\n\n# B\n\nThe second\n\nText **b**\n\n</page>\n')
+  expect(full).toContain('<page url="https://example.com/">\n\n# Home\n\nHello\n\n</page>\n')
 })

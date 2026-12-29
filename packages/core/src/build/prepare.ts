@@ -7,7 +7,7 @@ import { findShare } from '@tsugo/core/build/share'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
 import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
 import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
-import { llmsText } from '@tsugo/core/content/llms'
+import { llmsFiles } from '@tsugo/core/content/llms'
 import { withoutTop } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
 import { type Manifest, scan } from '@tsugo/core/manifest/scan'
@@ -36,7 +36,7 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 /** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
 export async function prepare(root: string, isDev = false, folder?: string): Promise<Project> {
   const config = await loadConfig(root)
-  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins))
+  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins), isDev)
 
   const [bundled, built] = await Promise.all([bundle(root, manifest, config, isDev, folder), buildGo(root, manifest, isDev)])
   const { modules, entry } = bundled
@@ -58,9 +58,8 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
   const open = routes.content.filter(page => !page.isGuarded)
   const content = await Promise.all(open.map(async page => ({ ...page, source: page.file ? withoutTop(await Bun.file(join(root, page.file)).text()) : '' })))
   const site = { name: config.name, url, content }
-  const extras: Record<string, string> = site.content.length ? { 'llms.txt': llmsText(site) } : {}
-
-  Object.assign(extras, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
+  const made: Record<string, string> = Object.assign({}, pwa.extras, ...config.plugins.map(plugin => plugin.files?.(site)))
+  const extras = { ...llmsFiles(site, made), ...made }
 
   await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
   await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))

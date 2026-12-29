@@ -259,7 +259,7 @@ type output struct {
 func TestDescribe(t *testing.T) {
 	kinds := map[string]string{}
 
-	for _, f := range describe(reflect.TypeFor[output](), nil).Fields {
+	for _, f := range describe(reflect.TypeFor[output](), nil, false).Fields {
 		text, _ := json.Marshal(f.Type)
 		kinds[f.Name] = string(text)
 	}
@@ -275,6 +275,55 @@ func TestDescribe(t *testing.T) {
 
 	if !maps.Equal(kinds, want) {
 		t.Errorf("got  %v\nwant %v", kinds, want)
+	}
+}
+
+type color string
+
+type limited struct {
+	Theme  color    `json:"theme" validate:"oneof=light dark"`
+	Named  string   `json:"named" validate:"required,oneof='light blue' red"`
+	Empty  string   `json:"empty,omitzero" validate:"omitempty,oneof=a b"`
+	Size   int      `json:"size" validate:"oneof=1 2"`
+	Note   *string  `json:"note" validate:"omitnil,oneof=a b"`
+	Tags   []string `json:"tags" validate:"max=2,dive,oneof=a b"`
+	Either string   `json:"either" validate:"oneof=a b|email"`
+	Free   string   `json:"free" validate:"max=2"`
+	Inner  struct {
+		Kind string `json:"kind" validate:"oneof=a"`
+	} `json:"inner"`
+}
+
+func TestDescribeTheValuesOfOneof(t *testing.T) {
+	texts := func(s shape) map[string]string {
+		result := map[string]string{}
+
+		for _, f := range s.Fields {
+			text, _ := json.Marshal(f.Type)
+			result[f.Name] = string(text)
+		}
+
+		return result
+	}
+
+	want := map[string]string{
+		"theme":  `{"kind":"string","values":["light","dark"]}`,
+		"named":  `{"kind":"string","values":["light blue","red"]}`,
+		"empty":  `{"kind":"string","values":["a","b",""]}`,
+		"size":   `{"kind":"number","values":[1,2]}`,
+		"note":   `{"kind":"string","nullable":true,"values":["a","b"]}`,
+		"tags":   `{"kind":"array","items":{"kind":"string","values":["a","b"]}}`,
+		"either": `{"kind":"string"}`,
+		"free":   `{"kind":"string"}`,
+		"inner":  `{"kind":"object","fields":[{"name":"kind","type":{"kind":"string","values":["a"]}}]}`,
+	}
+
+	if got := texts(describeInput(reflect.TypeFor[limited]())); !maps.Equal(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+
+	if text := texts(describe(reflect.TypeFor[limited](), nil, false))["theme"]; text != `{"kind":"string"}` {
+		t.Errorf("an output has the values: %s", text)
 	}
 }
 

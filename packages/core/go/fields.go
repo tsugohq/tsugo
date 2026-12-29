@@ -16,6 +16,9 @@ type field struct {
 	typ      reflect.Type
 	optional bool
 
+	// rules is the tag "validate".
+	rules string
+
 	// options are the parts of the json tag that change the format, such as "string".
 	options []string
 }
@@ -50,6 +53,7 @@ func fieldsOf(t reflect.Type) []field {
 		fields = append(fields, field{
 			name:     name,
 			index:    f.Index,
+			rules:    f.Tag.Get("validate"),
 			typ:      f.Type,
 			optional: f.Type.Kind() == reflect.Pointer || slices.ContainsFunc(options, isOption),
 			options:  slices.DeleteFunc(options, isOption),

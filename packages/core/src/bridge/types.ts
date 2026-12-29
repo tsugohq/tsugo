@@ -4,6 +4,9 @@ import type { Cookies } from '@tsugo/core/runtime/cookies'
 export type GoShape = {
   kind: 'string' | 'number' | 'boolean' | 'unknown' | 'never' | 'array' | 'record' | 'object'
   nullable?: boolean
+
+  /** The only values that a string or a number can have. */
+  values?: Array<string | number>
   items?: GoShape
   fields?: GoField[]
 }
@@ -28,8 +31,8 @@ export type GoPerson = { toApp?: ToApp; cookies?: Cookies; isSocket?: boolean }
 export type GoSend = (name: string, body: string, signal: AbortSignal, person?: GoPerson) => Promise<Response>
 
 /** The TypeScript type, as text. */
-export function typeText({ kind, nullable, items, fields = [] }: GoShape): string {
-  const text = textOf(kind, items, fields)
+export function typeText({ kind, nullable, values, items, fields = [] }: GoShape): string {
+  const text = values ? `(${values.map(value => JSON.stringify(value)).join(' | ')})` : textOf(kind, items, fields)
 
   return nullable ? `(${text} | null)` : text
 }

@@ -5,7 +5,7 @@ import rehypeSlug from 'rehype-slug'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkGfm from 'remark-gfm'
 
-import { TOP, withoutTop } from '@tsugo/core/content/top'
+import { readTop, withoutTop } from '@tsugo/core/content/top'
 import type { Section } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 
@@ -60,26 +60,6 @@ async function compileFile(file: string, source: string): Promise<string> {
 
     throw error
   }
-}
-
-function readTop(file: string, source: string): Record<string, unknown> {
-  const text = TOP.exec(source)?.[1]
-
-  if (!text) return {}
-
-  let data: unknown
-
-  try {
-    data = Bun.YAML.parse(text)
-  } catch (error) {
-    throw new TsugoError(`${file}: the values at the top are not valid YAML: ${error instanceof Error ? error.message : error}`)
-  }
-
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) {
-    throw new TsugoError(`${file}: the values at the top must be names and values, for example "title: Install"`)
-  }
-
-  return data as Record<string, unknown>
 }
 
 function sectionsOf(tree: Html): Section[] {

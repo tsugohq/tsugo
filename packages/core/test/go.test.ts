@@ -443,6 +443,24 @@ test('finds the function of a Go file', () => {
   expect(goPath('orders/id_/item_.go')).toBe('orders/[id]/[item].go')
   expect(() => goPath('orders/[id].go')).toThrow('Write id_')
   expect(typeText({ kind: 'unknown', nullable: true })).toBe('(unknown | null)')
+  expect(typeText({ kind: 'string', nullable: true, values: ['a "b"', ''] })).toBe('(("a \\"b\\"" | "") | null)')
+  expect(typeText({ kind: 'array', items: { kind: 'number', values: [1, 2] } })).toBe('Array<(1 | 2)>')
+})
+
+test('TypeScript knows the values of "oneof"', async () => {
+  const caller = (theme: string) => `import type { Action } from '@tsugo/core'\n\nexport default async function relay({ http }: Action) {\n  return (await http.get('/paint', { query: { theme: '${theme}' } })).status\n}`
+
+  const root = await goApp({
+    ...inGo,
+    'app/actions/paint.go': 'package actions\n\nimport "go.tsugo.dev/sdk"\n\ntype PaintInput struct {\n\tTheme string `json:"theme" validate:"oneof=light dark"`\n}\n\nfunc Paint(_ *tsugo.Ctx[tsugo.None], in PaintInput) (PaintInput, error) { return in, nil }\n',
+    'app/actions/relay.ts': caller('dark'),
+  })
+
+  await prepare(root)
+  await checkTypes(root)
+
+  await Bun.write(join(root, 'app/actions/relay.ts'), caller('blue'))
+  await expect(checkTypes(root)).rejects.toThrow("Type '\"blue\"' is not assignable to type")
 })
 
 test('a Go action can ask for the public address of the request', async () => {

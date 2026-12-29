@@ -129,7 +129,7 @@ export type ViewModule = {
   default: ComponentType
   load?: Loader
   seo?: SeoExport
-  paths?: () => Paths | Promise<Paths>
+  paths?: (ctx: { content: ContentPage[] }) => Paths | Promise<Paths>
 }
 
 export type ViewRoute = {

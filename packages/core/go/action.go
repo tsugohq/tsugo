@@ -181,7 +181,7 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				Name:    name,
 				Context: describeInput(reflect.TypeFor[C]()),
 				Input:   describeInput(reflect.TypeFor[I]()),
-				Output:  describe(reflect.TypeFor[O](), nil),
+				Output:  describe(reflect.TypeFor[O](), nil, false),
 			}
 		},
 	}

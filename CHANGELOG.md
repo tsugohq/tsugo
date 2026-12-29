@@ -2,6 +2,19 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.20.0 (2026-12-29)
+
+### Added
+
+- **`draft: true`** at the top of a content file. The page is in `tsugo dev`, and the build leaves it out: also of the sitemap, of the search of the docs and of the files for language models.
+- **`paths({ content })`**: in a static site, the list of the pages can come from the content, for example one page for each tag.
+- **`llms-full.txt`**, with the text of all the content pages in one file. `llms.txt` has its address, and goes to the `.md` files of `docs()`, which are smaller than the pages.
+
+### Changed
+
+- **`validate:"oneof=light dark"` in the input of a Go action is `'light' | 'dark'` in TypeScript**, and not `string`. With `omitempty`, the empty value is there too. A call with a `string` stops the build: check the value first, or give it that type.
+- A content file with a `draft` that is not `true` or `false` stops the build. A file that already had `draft: true` was on the site, and now it is not.
+
 ## 0.19.1 (2026-12-29)
 
 ### Changed

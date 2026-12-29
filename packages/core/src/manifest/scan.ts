@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { type Drawn, type Formats, isStandard, lineFor, type RedirectLine, type RouteLine, ROUTES } from '@tsugo/core/config/routes'
+import { isDraft } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
 import { partsOf } from '@tsugo/core/manifest/parts'
 import { goPath, manyInGo, readGo } from '@tsugo/core/manifest/go'
@@ -107,7 +108,7 @@ const RESERVED = new Set(['request', 'ip', 'requestId', 'params', 'query', 'sett
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']
 
-export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }): Manifest {
+export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }, hasDrafts = false): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
@@ -123,7 +124,7 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
 
       return { path, file: `${VIEWS}/${file}`, layouts: layoutsOf(file, known), params: paramsOf(path), hooks: hooksOf(path, hooks), isLive: LIVE.test(file) || hasUseClient(readFileSync(join(root, VIEWS, file), 'utf8')) }
     })
-    .concat(contentIn(root, known, hooks))
+    .concat(contentIn(root, known, hooks, hasDrafts))
     .sort((a, b) => comparePaths(a.path, b.path))
 
   const actions = actionsIn(root, hooks, lines)
@@ -354,9 +355,11 @@ function codeIn(root: string, folder: string, hasJsx = false): string[] {
 }
 
 /** A content page uses the layouts of app/views that have the same address. */
-function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[]): ViewEntry[] {
+/** A draft is only in "tsugo dev", so nothing that the build makes can have its address. */
+function contentIn(root: string, known: Map<string, string>, hooks: HookEntry[], hasDrafts: boolean): ViewEntry[] {
   return filesIn(join(root, CONTENT))
     .filter(file => /\.mdx?$/.test(file))
+    .filter(file => hasDrafts || !isDraft(`${CONTENT}/${file}`, readFileSync(join(root, CONTENT, file), 'utf8')))
     .map(file => {
       const path = pathOf(file, CONTENT)
 
