@@ -1,6 +1,7 @@
 import type { BunPlugin } from 'bun'
 
 import type { ContentPage } from '@tsugo/core/content/types'
+import { TsugoError } from '@tsugo/core/errors'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Sealer } from '@tsugo/core/runtime/seal'
 import type { Initializer } from '@tsugo/core/runtime/types'
@@ -144,9 +145,25 @@ export type Plugin = {
   bundler?: BunPlugin[]
 }
 
-/** The folders of the app that belong to the plugins. */
-export const foldersOf = (plugins: Plugin[]) => ({
-  functions: plugins.flatMap(({ server }) => server?.folder ?? []),
-  tasks: plugins.flatMap(({ tasks }) => tasks?.folder ?? []),
-  pages: plugins.flatMap(({ layouts = [] }) => layouts.filter(({ folderPages }) => folderPages).map(({ path }) => path)),
-})
+/** The folders of the app that belong to the plugins. Two plugins in one folder would both run all its files. */
+export function foldersOf(plugins: Plugin[]) {
+  const owners = new Map<string, string>()
+
+  for (const { name, server, tasks } of plugins) {
+    for (const folder of [server?.folder, tasks?.folder]) {
+      if (folder === undefined) continue
+
+      const other = owners.get(folder)
+
+      if (other !== undefined) throw new TsugoError(`The plugins "${other}" and "${name}" both use app/${folder}. Keep one of them in tsugo.config.ts.`)
+
+      owners.set(folder, name)
+    }
+  }
+
+  return {
+    functions: plugins.flatMap(({ server }) => server?.folder ?? []),
+    tasks: plugins.flatMap(({ tasks }) => tasks?.folder ?? []),
+    pages: plugins.flatMap(({ layouts = [] }) => layouts.filter(({ folderPages }) => folderPages).map(({ path }) => path)),
+  }
+}

@@ -221,3 +221,19 @@ test('a mistake in the folder stops the build', async () => {
 
   for (const [files, text] of wrong) await expect(prepare(await makeApp({ ...FILES, ...files }))).rejects.toThrow(text)
 })
+
+test('two plugins cannot use the same folder', async () => {
+  const plugin = (name: string, part: string) => `{ name: '${name}', ${part}: { folder: 'workers', file: '/plugin.ts' } }`
+  const config = (...plugins: string[]) => `export default { name: 'My app', url: 'https://example.com', output: 'server', plugins: [${plugins.join(', ')}] }`
+
+  const pairs = [
+    [plugin('jobs', 'tasks'), plugin('mail', 'tasks')],
+    [plugin('jobs', 'server'), plugin('mail', 'tasks')],
+  ]
+
+  for (const pair of pairs) {
+    const root = await makeApp({ ...FILES, 'tsugo.config.ts': config(...pair) })
+
+    await expect(prepare(root)).rejects.toThrow('The plugins "jobs" and "mail" both use app/workers. Keep one of them in tsugo.config.ts.')
+  }
+})

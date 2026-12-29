@@ -2,6 +2,16 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.19.0 (2026-12-29)
+
+### Added
+
+- **`@tsugo/workers`**, a new package: `app/workers` for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages. `config/workers.ts` receives the messages with the library of your app, and calls `run('email.welcome', { data })`. The function gets each value by its name, next to the deps. The package has no library of a server in it.
+
+### Changed
+
+- **Two plugins that use the same folder stop the build**, for example `anway()` and `workers()`, which both use `app/workers`. Before, both ran all its files.
+
 ## 0.18.1 (2026-12-28)
 
 ### Changed

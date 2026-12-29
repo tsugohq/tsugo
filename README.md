@@ -51,6 +51,7 @@ An app installs only the plugins that it uses, and imports them in `tsugo.config
 | `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
 | `@tsugo/turbo` | Turbo 8: links and forms without a reload, and live pages |
 | `@tsugo/anway` | [Anway](https://anway.clowk.in) workers: jobs, topics and cron |
+| `@tsugo/workers` | Workers for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages |
 
 ## Memory
 
