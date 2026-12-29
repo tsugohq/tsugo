@@ -3,16 +3,17 @@ import { join } from 'node:path'
 import { type Bridge, createBridge } from '@tsugo/core/bridge/process'
 import { type Bundle, bundle } from '@tsugo/core/build/bundle'
 import { buildGo, type GoBuild } from '@tsugo/core/build/go'
-import { type MadePages, makePages, writePages } from '@tsugo/core/build/pages'
+import { type MadePages, writePages } from '@tsugo/core/build/pages'
+import { readApp } from '@tsugo/core/build/read'
 import { findShare } from '@tsugo/core/build/share'
 import { checkFile, typesFile } from '@tsugo/core/build/types'
+import { writeChanged } from '@tsugo/core/build/write'
 import { AT_START, LOCAL, readUrl } from '@tsugo/core/config/address'
-import { type LoadedConfig, loadConfig, loadRoutes } from '@tsugo/core/config/load'
+import { type LoadedConfig, loadConfig } from '@tsugo/core/config/load'
 import { llmsFiles } from '@tsugo/core/content/llms'
 import { withoutTop } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
-import { type Manifest, scan } from '@tsugo/core/manifest/scan'
-import { foldersOf } from '@tsugo/core/plugin'
+import type { Manifest } from '@tsugo/core/manifest/scan'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
 import { HOOKS } from '@tsugo/core/runtime/hooks'
@@ -37,8 +38,7 @@ export type Project = Pick<Bundle, 'assets' | 'files' | 'entry'> & {
 /** Does all the work that "build", "dev" and the tests share. "folder" is the name of the work folder in .tsugo/. */
 export async function prepare(root: string, isDev = false, folder?: string): Promise<Project> {
   const config = await loadConfig(root)
-  const pages = await makePages(root, config.plugins)
-  const manifest = scan(root, config.output, await loadRoutes(root, config.output), foldersOf(config.plugins), isDev, pages)
+  const { pages, manifest } = await readApp(root, config, isDev)
 
   await writePages(root, pages)
 
@@ -99,13 +99,4 @@ function refuseHooks(manifest: Manifest, { views }: Routes) {
 /** The config without functions: names of secrets, and never their values. */
 export function plainConfig({ plugins, ...config }: LoadedConfig) {
   return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType, server, tasks }) => ({ name, layouts, components, scripts, styles, jsxType, server, tasks })) }
-}
-
-/** An editor reads these files, so they change only when their text changes. */
-async function writeChanged(path: string, text: string) {
-  const file = Bun.file(path)
-
-  if ((await file.exists()) && (await file.text()) === text) return
-
-  await Bun.write(path, text)
 }

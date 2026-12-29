@@ -116,6 +116,7 @@ function block(name: string, lines: string[]) {
 /** Paths from .tsugo/, because an app can give "@/" another meaning. */
 const typeOf = (file: string) => `typeof import(${JSON.stringify(`../${file.replace(/\.tsx?$/, '')}`)})`
 
-const actionOf = ({ file, part }: Pick<ActionEntry, 'file' | 'part'>) => (part ? `Part<${typeOf(file)}, ${JSON.stringify(part)}>` : typeOf(file))
+/** The type of an action, as if it were alone in its file. */
+export const actionOf = ({ file, part }: Pick<ActionEntry, 'file' | 'part'>) => (part ? `Part<${typeOf(file)}, ${JSON.stringify(part)}>` : typeOf(file))
 
 const listOf = (files: string[]) => `[${files.map(typeOf).join(', ')}]`

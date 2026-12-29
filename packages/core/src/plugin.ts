@@ -110,6 +110,41 @@ export type MadePage = {
   markdown?: string
 }
 
+/** JSON Schema. The build makes it from the types and the schemas of the app. */
+export type JsonSchema = { [key: string]: unknown }
+
+/** An action of the app, for a program that calls it. */
+export type ActionShape = {
+  method: string
+
+  /** As in config/routes.ts: /orders/:id. In a subdomain, it is without the name of the subdomain. */
+  path: string
+  subdomain?: string
+
+  /** The format of each parameter of the path, as the source of a RegExp. */
+  params: Record<string, string | undefined>
+
+  /** What it receives: the query of a GET, and the body of the others. */
+  input?: JsonSchema
+
+  /** The value that the function returns. Without it, the function makes its own Response, or JSX. */
+  output?: JsonSchema
+
+  /** The function returns nothing, so the status is 204. */
+  isEmpty: boolean
+}
+
+/** What a plugin can ask about the app. */
+export type AppShape = {
+  name: string
+
+  /** The public address. Undefined if it comes from the environment, because a build does not know it. */
+  url?: string
+
+  /** The actions with one of these addresses: "/api/orders", or "/api/*" for all below /api. It runs TypeScript, so ask only when you need it. */
+  actions: (addresses: string[]) => Promise<ActionShape[]>
+}
+
 /** A plugin adds only these things. It cannot change the core. */
 export type Plugin = {
   name: string
@@ -128,7 +163,7 @@ export type Plugin = {
    * page of the plugin. `files` are the files that it reads, from the folder of the app: "tsugo dev" makes the pages again when
    * one of them changes.
    */
-  pages?: { files?: string[]; make: (root: string) => MadePage[] | Promise<MadePage[]> }
+  pages?: { files?: string[]; make: (root: string, app: AppShape) => MadePage[] | Promise<MadePage[]> }
 
   /** More files for the site, for example a search index. The key is the address, without the first "/". */
   files?: (site: Site) => Record<string, string>

@@ -30,9 +30,49 @@ The first page has the servers and all the operations. Each tag is a folder of t
 | Option | Default | Use |
 |---|---|---|
 | `file` | `'openapi.yml'` | The file, in YAML or JSON, from the folder of the app. |
+| `routes` | `[]` | The actions of the app that go in the pages: `'/api/*'`, or a list. See [From your actions](#from-your-actions). |
 | `path` | `'/docs/api'` | The address of the first page. It is inside the address of `docs()`. |
 | `page` | `{}` | The values at the top of the first page, as in a file of `content/`: `title`, `icon`, `order`, `section`, `badge`. |
 | `languages` | `[]` | The languages of the examples, after cURL. |
+
+## From your actions
+
+In an app with a server, the code already says what each action receives and returns. `routes` puts the actions of these addresses in the pages, in TypeScript and Go:
+
+```ts
+openapi({ routes: '/api/*' })
+```
+
+`'/api/*'` is all below `/api`, and `'/api/orders'` is only that address. Without `routes`, no action is in the pages.
+
+| From the code | Where |
+|---|---|
+| The address, the method and the parameters | `config/routes.ts` |
+| What it receives | `schema`, with its limits and its `.describe()`. In Go, the type of the input |
+| What it returns | The type of the function. A function that returns nothing is a 204, and one that makes its own `Response` has no type |
+
+The `openapi.yml` then has only what the code does not say. The app can be without the file.
+
+```yaml
+paths:
+  /api/orders:
+    post:
+      summary: Make an order
+      description: The person gets a receipt by email.
+      responses:
+        201:
+          description: The order.
+        409:
+          description: The order is there already.
+```
+
+- The file wins in all that it has. The type of the answer goes to the first 2xx status that you write, here 201.
+- An address below `routes` that the app does not have stops the build. Other addresses are added as they are.
+- `x-internal: true` leaves out an action.
+- The first part of the address after `/api` is the group in the menu. `tags` in the operation gives another one.
+- The server of the examples is `url` of the app. If it comes from the environment, write `servers` in the file.
+
+It reads the types with TypeScript 7, and the limits of a `schema` from a library with [Standard JSON Schema](https://standardschema.dev/json-schema), such as Zod 4. With another library, the pages have only the types.
 
 ## Languages
 

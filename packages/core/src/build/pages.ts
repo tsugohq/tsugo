@@ -1,19 +1,19 @@
 import { join } from 'node:path'
 
 import { TsugoError } from '@tsugo/core/errors'
-import type { MadePage, Plugin } from '@tsugo/core/plugin'
+import type { AppShape, MadePage, Plugin } from '@tsugo/core/plugin'
 
 /** The pages that the plugins make, by file. The bundler needs a file for each one, so they are in .tsugo/. */
 export type MadePages = Map<string, MadePage>
 
 const FOLDER = '.tsugo/pages'
 
-export async function makePages(root: string, plugins: Plugin[]): Promise<MadePages> {
+export async function makePages(root: string, plugins: Plugin[], app: AppShape): Promise<MadePages> {
   const pages: MadePages = new Map()
   const owners = new Map<string, string>()
 
   for (const { name, pages: part } of plugins) {
-    for (const page of (await part?.make(root)) ?? []) {
+    for (const page of (await part?.make(root, app)) ?? []) {
       const { path } = page
       const other = owners.get(path)
 

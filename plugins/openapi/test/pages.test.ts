@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 
 import { openapi } from '@tsugo/openapi'
 
-import { makeApp, oneOperation, pagesFor, removeApps, SHOP } from '@test/app'
+import { appWith, makeApp, oneOperation, pagesFor, removeApps, SHOP } from '@test/app'
 
 afterAll(removeApps)
 
@@ -221,7 +221,7 @@ test('two operations with the same name, and a title from the address', async ()
 })
 
 test('a file that is not good says why', async () => {
-  const make = async (files: Record<string, string>, options = {}) => openapi(options).pages!.make(await makeApp({ 'a.txt': '', ...files }))
+  const make = async (files: Record<string, string>, options = {}) => openapi(options).pages!.make(await makeApp({ 'a.txt': '', ...files }), appWith())
   const ref = (name: string, others = {}) => oneOperation({ requestBody: { $ref: name } }, others)
 
   expect(make({})).rejects.toThrow('openapi(): there is no openapi.yml in the folder of the app')

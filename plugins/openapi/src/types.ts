@@ -82,7 +82,7 @@ export type Spec = {
   tags?: Tag[]
   security?: Security
   paths?: Record<string, Ref<PathItem>>
-  components?: { securitySchemes?: Record<string, Ref<SecurityScheme>> }
+  components?: { securitySchemes?: Record<string, Ref<SecurityScheme>>; schemas?: Record<string, Schema> }
 }
 
 export const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'trace', 'query'] as const

@@ -1,12 +1,10 @@
-import { makePages } from '@tsugo/core/build/pages'
-import { loadConfig, loadRoutes } from '@tsugo/core/config/load'
+import { readApp } from '@tsugo/core/build/read'
+import { loadConfig } from '@tsugo/core/config/load'
 import { areaOf, pluginPath } from '@tsugo/core/manifest/path'
-import { type Manifest, placeOf, scan } from '@tsugo/core/manifest/scan'
-import { foldersOf } from '@tsugo/core/plugin'
+import { type Manifest, placeOf } from '@tsugo/core/manifest/scan'
 
 export async function runRoutes(root: string) {
-  const { output, plugins } = await loadConfig(root)
-  const manifest = scan(root, output, await loadRoutes(root, output), foldersOf(plugins), false, await makePages(root, plugins))
+  const { manifest } = await readApp(root, await loadConfig(root))
   const rows = [...pagesOf(manifest), ...actionsOf(manifest), ...functionsOf(manifest), ...redirectsOf(manifest)]
 
   if (manifest.notFound) rows.push(['GET', '404', manifest.notFound.file, ''])

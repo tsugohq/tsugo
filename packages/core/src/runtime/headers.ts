@@ -10,7 +10,7 @@ export const SAFE_HEADERS = {
 }
 
 /** "/admin/*" is also for /admin, as a hook file is. */
-const isFor = (rule: string, path: string) => rule === '*' || rule === path || (rule.endsWith('/*') && `${path}/`.startsWith(rule.slice(0, -1)))
+export const isFor = (rule: string, path: string) => rule === '*' || rule === path || (rule.endsWith('/*') && `${path}/`.startsWith(rule.slice(0, -1)))
 
 /** From general to exact, so that the last one wins. */
 const byPlace = (a: Rule, b: Rule) => rank(a.path) - rank(b.path) || a.path.length - b.path.length

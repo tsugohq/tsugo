@@ -8,19 +8,30 @@ import type { Ref, Spec } from '@tsugo/openapi/types'
 export type Api = { file: string; spec: Spec; find: <T extends object>(value: Ref<T>) => { value: T; names: string[] } }
 
 export async function readApi(root: string, name: string): Promise<Api> {
-  const file = Bun.file(join(root, name))
+  const spec = await readFile(root, name)
 
-  if (!(await file.exists())) throw new TsugoError(`openapi(): there is no ${name} in the folder of the app`)
-
-  const spec = parse(name, await file.text())
-
-  if ('swagger' in spec) throw new TsugoError(`${name} is a Swagger ${spec.swagger} file. Change it to OpenAPI 3, for example with "npx swagger2openapi".`)
+  if (!spec) throw new TsugoError(`openapi(): there is no ${name} in the folder of the app`)
 
   if (!/^3\.\d/.test(String(spec.openapi))) throw new TsugoError(`${name} must start with the version of OpenAPI, for example "openapi: 3.1.0"`)
 
   if (!(spec.info as Spec['info'] | undefined)?.title) throw new TsugoError(`${name} needs a title: "info: { title: ... }"`)
 
-  return { file: name, spec: spec as Spec, find: value => find(name, spec, value) }
+  return apiOf(name, spec as Spec)
+}
+
+export const apiOf = (file: string, spec: Spec): Api => ({ file, spec, find: value => find(file, spec, value) })
+
+/** Undefined if there is no file. */
+export async function readFile(root: string, name: string): Promise<Record<string, unknown> | undefined> {
+  const file = Bun.file(join(root, name))
+
+  if (!(await file.exists())) return undefined
+
+  const spec = parse(name, await file.text())
+
+  if ('swagger' in spec) throw new TsugoError(`${name} is a Swagger ${spec.swagger} file. Change it to OpenAPI 3, for example with "npx swagger2openapi".`)
+
+  return spec
 }
 
 function parse(name: string, text: string): Record<string, unknown> {

@@ -59,6 +59,9 @@ export type Call<M> = {
   output: Output<RunOf<M>>
 }
 
+/** What a plugin can know about an action. With `isEmpty`, the function returns nothing. */
+export type Described<M> = Call<M> & { isEmpty: RunOf<M> extends (...args: never[]) => infer R ? ([Awaited<R>] extends [void | null | undefined] ? true : false) : false }
+
 type Values<Files extends readonly unknown[]> = Provided<Files>
 
 export type LoadOf<M> = M extends { load: infer F } ? F : () => void

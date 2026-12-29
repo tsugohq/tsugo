@@ -2,10 +2,12 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
-## Next
+## 0.22.0 (2026-12-29)
 
 ### Added
 
+- **`@tsugo/openapi`**: `openapi({ routes: '/api/*' })` makes the pages from the actions, in TypeScript and Go. The types and the `schema` of an action give what it receives and returns, and the `openapi.yml` has only what the code does not say: the titles, the texts, the other statuses and how to sign in. The file wins, and an address in it that the app does not have stops the build. Without `routes`, nothing changes. For the types, it needs TypeScript 7.
+- `make` of `pages` in a plugin gets a second value, with the name of the app, its address and `actions()`, which describes the actions in JSON Schema.
 - `tsugo new` writes an `AGENTS.md`: the commands, the folders and the rules of this app, for an AI that works on it.
 
 ### Fixed
