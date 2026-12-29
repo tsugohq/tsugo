@@ -54,7 +54,10 @@ test('a tag goes to all who listen, and to no other team', async () => {
 
   await checkTypes(root)
 
-  const [ana, bia, other] = await Promise.all([enter(answer, 'red'), enter(answer, 'red'), enter(answer, 'blue')])
+  // The files of tests share one process, in an order that is not the same on each computer. A new team has no messages from them.
+  const team = crypto.randomUUID()
+
+  const [ana, bia, other] = await Promise.all([enter(answer, team), enter(answer, team), enter(answer, 'blue')])
   const response = await ana.listen()
 
   expect(response.headers.get('content-type')).toBe('text/event-stream')
