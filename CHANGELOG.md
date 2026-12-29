@@ -2,6 +2,20 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.21.0 (2026-12-29)
+
+### Added
+
+- **A Go action receives files**: `Photo *multipart.FileHeader` in its input, the type of a form in `net/http`. In TypeScript it is a `File`.
+- **`app.socket('/chat')` in `@tsugo/testing`** opens a WebSocket as the person of the test, with `send`, `next` and `close`.
+- **`route` in the context**: the address as the app declares it, such as `/orders/:id`. A tool for metrics or traces uses it as a name. In Go, it is in `c.Values` when the struct declares it.
+
+### Changed
+
+- **`http` sends an object with a file as a form.** Before, it was JSON, and the file was lost.
+- **The server starts in about half of the time**: `tsugo build` puts the bytecode in the executable, which has about 9 MB more.
+- `route` is a name of tsugo now, so a dep cannot have it.
+
 ## 0.20.0 (2026-12-29)
 
 ### Added

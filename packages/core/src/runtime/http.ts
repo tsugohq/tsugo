@@ -1,5 +1,6 @@
 import { TsugoError } from '@tsugo/core/errors'
 import { fillPath } from '@tsugo/core/manifest/path'
+import { formOf } from '@tsugo/core/runtime/form'
 import type { AnyOptions, As, Failure, Http, Query, Reason, Result } from '@tsugo/core/runtime/http_types'
 import { type Errors, errorsOf } from '@tsugo/core/runtime/input'
 import { readSse } from '@tsugo/core/runtime/sse'
@@ -196,13 +197,14 @@ function withQuery(address: string, values?: Query): string {
   return `${path}${path!.includes('?') ? '&' : '?'}${query}${hash === undefined ? '' : `#${hash}`}`
 }
 
-async function bodyOf({ body, headers: own, compress }: AnyOptions, as: As): Promise<RequestInit> {
+async function bodyOf({ body: given, headers: own, compress }: AnyOptions, as: As): Promise<RequestInit> {
   const headers = new Headers(own)
 
   if (!headers.has('accept')) headers.set('accept', ACCEPT[as])
 
-  if (body === undefined) return { headers }
+  if (given === undefined) return { headers }
 
+  const body = formOf(given) ?? given
   const isRaw = typeof body === 'string' || [FormData, URLSearchParams, Blob, ArrayBuffer, ReadableStream].some(type => body instanceof type) || ArrayBuffer.isView(body)
 
   if (!isRaw && !headers.has('content-type')) headers.set('content-type', 'application/json')

@@ -2,6 +2,7 @@ import { inject } from 'vitest'
 
 import { createVisitor, findApp, type Visitor } from '@tsugo/testing/app/visitor'
 
+export type { TestSocket } from '@tsugo/testing/app/socket'
 export type { Visitor } from '@tsugo/testing/app/visitor'
 
 declare module 'vitest' {

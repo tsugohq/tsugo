@@ -1,6 +1,7 @@
 import { createHttp } from '@tsugo/core/runtime/http'
 import type { Http } from '@tsugo/core/runtime/http_types'
 import type { Message } from '@tsugo/testing/app/process'
+import { openSocket, type TestSocket } from '@tsugo/testing/app/socket'
 import type { Running } from '@tsugo/testing/app/starter'
 
 export type Visitor = {
@@ -9,6 +10,17 @@ export type Visitor = {
 
   /** Opens a page: await app.get('/orders?month=2026-12'). It does not follow a redirect, so a test can see it. */
   get: (address: string, options?: { headers?: HeadersInit }) => Promise<Response>
+
+  /**
+   * Opens a WebSocket of an action, in TypeScript or in Go, with the cookies of this person. It fails if the app refuses it.
+   *
+   * @example
+   * const chat = await app.socket('/chat')
+   *
+   * chat.send('hi')
+   * expect(await chat.next()).toBe('hi')
+   */
+  socket: (address: string) => Promise<TestSocket>
 }
 
 /** Asks for the app, which starts now if no test asked before. */
@@ -24,10 +36,10 @@ export async function findApp(starter: string): Promise<Running> {
 export function createVisitor({ address, site }: Running): Visitor {
   const jars = new Map<string, Map<string, string>>()
 
-  const send = async (to: string, init: RequestInit) => {
-    const { host, pathname, search } = new URL(to, site)
+  const open = (to: string, own?: HeadersInit) => {
+    const { host, origin, pathname, search } = new URL(to, site)
     const jar = jars.get(host) ?? new Map<string, string>()
-    const headers = new Headers(init.headers)
+    const headers = new Headers(own)
 
     jars.set(host, jar)
 
@@ -36,7 +48,12 @@ export function createVisitor({ address, site }: Running): Visitor {
 
     if (jar.size && !headers.has('cookie')) headers.set('cookie', [...jar].map(([name, value]) => `${name}=${value}`).join('; '))
 
-    const response = await fetch(address + pathname + search, { redirect: 'manual', ...init, headers })
+    return { url: address + pathname + search, path: pathname, origin, headers, jar }
+  }
+
+  const send = async (to: string, init: RequestInit) => {
+    const { url, headers, jar } = open(to, init.headers)
+    const response = await fetch(url, { redirect: 'manual', ...init, headers })
 
     for (const cookie of response.headers.getSetCookie()) keep(jar, cookie)
 
@@ -46,6 +63,12 @@ export function createVisitor({ address, site }: Running): Visitor {
   return {
     http: createHttp(send),
     get: (to, { headers } = {}) => send(to, { headers: { accept: 'text/html', ...Object.fromEntries(new Headers(headers)) } }),
+
+    socket(to) {
+      const { url, path, origin, headers } = open(to, {})
+
+      return openSocket(url.replace('http', 'ws'), path, { ...Object.fromEntries(headers), origin })
+    },
   }
 }
 

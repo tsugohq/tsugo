@@ -56,7 +56,7 @@ type Outside<S, A> = Common & {
   as?: A
   query?: Query
 
-  /** An object goes as JSON. Text, a form, a file and a stream go as they are. */
+  /** An object goes as JSON, or as a form if it has a file. Text, a form, a file and a stream go as they are. */
   body?: unknown
 
   /** Sends the body in a compressed form. The other server must accept it. */

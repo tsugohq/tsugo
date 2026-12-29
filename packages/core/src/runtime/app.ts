@@ -131,19 +131,19 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   }
 
   /** Makes the context, and saves the session after the answer. */
-  const answer = async (request: Request, params: Record<string, string>, handler: Handler) => {
+  const answer = async (request: Request, route: string, params: Record<string, string>, handler: Handler) => {
     const session = sessions ? await sessions.open(request) : new Session()
     const cookies = cookiesOf(request)
     const { pathname, search, searchParams } = new URL(request.url)
     const url = urlOf(request)
     const { ip, id: requestId } = callerOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
+    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, route, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp }))
 
     return sessions ? sessions.save(session, cookies.save(response)) : response
   }
 
-  const missing = (request: Request) => answer(request, {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
+  const missing = (request: Request) => answer(request, '', {}, ctx => page({ ...notFound, hooks: NO_HOOKS }, ctx, 404))
 
   /** The log has the error, and the person sees the page of the app. */
   const fail = async (error: unknown, request: Request) => {
@@ -163,7 +163,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     })
   }
 
-  const failedPage = (request: Request) => answer(request, {}, ctx => page({ ...failed!, hooks: NO_HOOKS }, ctx, 500))
+  const failedPage = (request: Request) => answer(request, '', {}, ctx => page({ ...failed!, hooks: NO_HOOKS }, ctx, 500))
 
   const page = async (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
     const errors = ctx.session.takeErrors()
@@ -215,7 +215,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     if (isTooLarge()) return refuseSize(route)
 
-    const response = answer(request, params, async ctx => {
+    const response = answer(request, route.path, params, async ctx => {
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
@@ -255,10 +255,10 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     return tooLarge()
   }
 
-  const ofPlugin = ({ run, hooks, answer: answerOf, file }: PluginRoute, request: Request, params: Record<string, string>) => {
+  const ofPlugin = ({ path, run, hooks, answer: answerOf, file }: PluginRoute, request: Request, params: Record<string, string>) => {
     if (!isFromHere(request, urlOf(request))) return new Response(null, { status: 403 })
 
-    return answer(request, params, ctx =>
+    return answer(request, path, params, ctx =>
       runHooks(hooks, ctx, async () => {
         const value = await run(ctx)
 
@@ -273,7 +273,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   type Item = { area?: string; path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute }
 
   const items: Item[] = [
-    ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, params, ctx => page(route, ctx)) })),
+    ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, route.path, params, ctx => page(route, ctx)) })),
     ...actions.map(route => ({ path: route.path, method: route.method, formats: route.formats, action: route, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
     ...ofPlugins.map(route => ({ area: areaOf(route.path, subdomains), path: pluginPath(route.folder, route.path), method: 'GET', run: (request: Request, params: Record<string, string>) => ofPlugin(route, request, params) })),
     ...redirects.map(({ path, to, status, formats }) => ({ path, method: 'GET', formats, run: (request: Request, params: Record<string, string>) => moved(fillPath(to, params), status, request) })),
@@ -289,7 +289,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const app = new Hono()
 
     // The worker of the browser asks for it one time, and keeps it.
-    if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
+    if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, OFFLINE, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
     if (onHint && failed) app.get(FAILED, c => failedPage(c.req.raw))
 

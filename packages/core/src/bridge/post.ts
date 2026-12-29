@@ -7,7 +7,7 @@ import { EMPTY } from '@tsugo/core/runtime/reply'
 const MAX_HEADERS = 1024 * 1024
 
 /** The connections to one Go program. With "isSocket", the answer can be a WebSocket. */
-export type Line = { post: (headers: Record<string, string>, body: string, signal: AbortSignal, isSocket?: boolean) => Promise<Response>; close: () => void }
+export type Line = { post: (headers: Record<string, string>, body: string | Uint8Array, signal: AbortSignal, isSocket?: boolean) => Promise<Response>; close: () => void }
 
 /**
  * Sends requests through a socket. "fetch" cannot do it: Bun permits only 256 at the same time in the process,

@@ -55,12 +55,21 @@ func fieldsOf(t reflect.Type) []field {
 			index:    f.Index,
 			rules:    f.Tag.Get("validate"),
 			typ:      f.Type,
-			optional: f.Type.Kind() == reflect.Pointer || slices.ContainsFunc(options, isOption),
+			optional: isOptional(f) || slices.ContainsFunc(options, isOption),
 			options:  slices.DeleteFunc(options, isOption),
 		})
 	}
 
 	return fields
+}
+
+// isOptional is true for a pointer. A file is always one, so its rules say if the person must send it.
+func isOptional(f reflect.StructField) bool {
+	if f.Type == fileType {
+		return !slices.Contains(strings.Split(f.Tag.Get("validate"), ","), "required")
+	}
+
+	return f.Type.Kind() == reflect.Pointer
 }
 
 func implements[T any](t reflect.Type) bool {

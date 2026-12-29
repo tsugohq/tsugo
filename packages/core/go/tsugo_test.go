@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"mime/multipart"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -52,7 +53,7 @@ type everything struct {
 func read(text string, isText bool) (everything, Errors) {
 	var target everything
 
-	errs := decode(jsontext.Value(text), &target, isText)
+	errs := decode(jsontext.Value(text), &target, isText, nil)
 
 	return target, errs
 }
@@ -123,7 +124,7 @@ func TestRequiredRule(t *testing.T) {
 		Name string `json:"name" validate:"required"`
 	}
 
-	if errs := decode(jsontext.Value(`{"name":""}`), &target, false); !reflect.DeepEqual(errs, Errors{"name": {"is required"}}) {
+	if errs := decode(jsontext.Value(`{"name":""}`), &target, false, nil); !reflect.DeepEqual(errs, Errors{"name": {"is required"}}) {
 		t.Fatal(errs)
 	}
 }
@@ -324,6 +325,45 @@ func TestDescribeTheValuesOfOneof(t *testing.T) {
 
 	if text := texts(describe(reflect.TypeFor[limited](), nil, false))["theme"]; text != `{"kind":"string"}` {
 		t.Errorf("an output has the values: %s", text)
+	}
+}
+
+func TestAFileInTheInput(t *testing.T) {
+	type wrong struct {
+		Photo multipart.FileHeader `json:"photo"`
+	}
+
+	defer func() {
+		if cause := recover(); cause == nil || !strings.Contains(fmt.Sprint(cause), "*multipart.FileHeader") {
+			t.Errorf("got %v", cause)
+		}
+	}()
+
+	describeInput(reflect.TypeFor[wrong]())
+}
+
+func TestReadCall(t *testing.T) {
+	read := func(contentType, body string) error {
+		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+		r.Header.Set("Content-Type", contentType)
+
+		var target call
+
+		_, err := readCall(r, &target)
+
+		return err
+	}
+
+	const form = "multipart/form-data; boundary=x"
+
+	for _, body := range []string{"", "--x\r\nContent-Disposition: form-data; name=\"other\"\r\n\r\n{}\r\n--x--\r\n", "--x\r\nContent-Disposition: form-data; name=\"call\"\r\n\r\n{\r\n--x--\r\n"} {
+		if read(form, body) == nil {
+			t.Errorf("no error for %q", body)
+		}
+	}
+
+	if err := read("", "{}"); err != nil {
+		t.Error(err)
 	}
 }
 

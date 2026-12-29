@@ -47,8 +47,11 @@ func describeInput(t reflect.Type) shape {
 
 func checkTags(t reflect.Type, seen []reflect.Type) {
 	switch {
-	case slices.Contains(seen, t) || isText(t) || isCustom(t):
+	case t == fileType || slices.Contains(seen, t) || isText(t) || isCustom(t):
 		return
+
+	case t == fileType.Elem():
+		panic(fmt.Sprintf("a file in the input is a pointer: *%v", t))
 
 	case t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Map:
 		checkTags(t.Elem(), seen)
@@ -69,6 +72,10 @@ func describe(t reflect.Type, seen []reflect.Type, isInput bool) shape {
 	// As in TypeScript, nobody knows what is in a complete answer.
 	if t == reflect.TypeFor[*http.Response]() || t == reflect.TypeFor[*Socket]() {
 		return shape{Kind: "never"}
+	}
+
+	if t == fileType && isInput {
+		return shape{Kind: "file"}
 	}
 
 	if t.Kind() == reflect.Pointer {

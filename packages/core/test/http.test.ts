@@ -121,6 +121,24 @@ test('sends each kind of body', async () => {
   expect(await send(new Response('stream').body)).toEqual(['stream', ''])
 })
 
+test('an object with a file goes as a form', async () => {
+  const photo = new File(['photo'], 'a.png', { type: 'image/png' })
+
+  const send = async (body: unknown, compress?: 'gzip') => {
+    const { data, headers } = await http.post(`${site}${compress ? 'unpack' : 'echo'}`, { body, compress, as: 'text' })
+
+    return new Response(data as string, { headers: { 'content-type': headers.get('x-type')! } }).formData()
+  }
+
+  const form = await send({ title: 'a', size: 2, on: true, at: new Date(0), photo, more: [photo, photo], none: null, missing: undefined })
+
+  expect([...form.keys()]).toEqual(['title', 'size', 'on', 'at', 'photo', 'more', 'more'])
+  expect(['title', 'size', 'on', 'at'].map(name => form.get(name))).toEqual(['a', '2', 'true', '1970-01-01T00:00:00.000Z'])
+  expect(form.get('photo')).toMatchObject({ name: 'a.png', type: 'image/png', size: 5 })
+  expect((await send({ photo }, 'gzip')).get('photo')).toMatchObject({ name: 'a.png', size: 5 })
+  expect(http.post(`${site}echo`, { body: { photo, place: { x: 1 } } })).rejects.toThrow('"place" is an object')
+})
+
 test('"compress" sends less, and keeps the type', async () => {
   const { data, headers } = await http.post(`${site}unpack`, { body: { text: 'a'.repeat(1000) }, compress: 'gzip', as: 'text' })
 

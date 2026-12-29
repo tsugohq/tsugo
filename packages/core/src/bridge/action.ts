@@ -1,4 +1,5 @@
 import { REPLY_HEADER, replyFrom } from '@tsugo/core/bridge/reply'
+import { splitFiles, withFiles } from '@tsugo/core/bridge/files'
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
 import { COOKIES_HEADER, cookiesFrom } from '@tsugo/core/bridge/cookies'
 import { GoSocket } from '@tsugo/core/bridge/socket'
@@ -27,15 +28,12 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
 
     if (body instanceof Invalid) return body
 
-    const file = Object.entries(body.value ?? {}).find(([, value]) => [value].flat().some(item => item instanceof Blob))
+    const { input, files } = splitFiles(body.value)
+    const call = JSON.stringify({ ip: ctx.ip, requestId: ctx.requestId, context: pick(context, ctx), input, text: body.isText, cookies: ctx.cookies.all() })
 
-    if (file) return new Invalid({ [file[0]]: ['A Go action cannot receive a file'] })
+    if (BROKEN.test(call) && isBroken(input)) return new Invalid({ input: ['The text is not valid'] }, 400)
 
-    const call = JSON.stringify({ ip: ctx.ip, requestId: ctx.requestId, context: pick(context, ctx), input: body.value, text: body.isText, cookies: ctx.cookies.all() })
-
-    if (BROKEN.test(call) && isBroken(body.value)) return new Invalid({ input: ['The text is not valid'] }, 400)
-
-    const response = await send(name, call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies, isSocket: isUpgrade(ctx.request) })
+    const response = await send(name, files.length ? await withFiles(call, files) : call, ctx.request.signal, { toApp: ctx[TO_APP], cookies: ctx.cookies, isSocket: isUpgrade(ctx.request) })
 
     flashFrom(response.headers, ctx.flash)
     cookiesFrom(response.headers, ctx.cookies)

@@ -27,6 +27,9 @@ export type Context = {
 
   /** The name of this request in the log, and in the header x-request-id of the answer. */
   requestId: string
+
+  /** The address as the app declares it, for example "/orders/:id". It is empty when no route answers. */
+  route: string
   params: Record<string, string>
 
   /** The part of the address after "?": query.get('month'). It is empty when a static site is built. */

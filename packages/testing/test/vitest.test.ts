@@ -34,6 +34,16 @@ test('an action in Go', async () => {
   expect(await app.http.post('/total', { body: { items: [1, 2] } })).toMatchObject({ data: { total: 3 } })
 })
 
+test('a WebSocket', async () => {
+  const echo = await app.socket('/echo')
+
+  echo.send('hi')
+
+  expect(await echo.next()).toBe('hi')
+
+  await echo.close()
+})
+
 test('the values of .env.test', () => {
   expect(process.env.WHO).toBe('tests')
   expect(process.env.ONLY_DEV).toBeUndefined()
@@ -65,7 +75,7 @@ test('Vitest runs the actions, the pages and a mock of an app', async () => {
   const child = start(root)
   const text = Bun.stripANSI((await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])).join('\n'))
 
-  expect(text).toContain('Tests  4 passed (4)')
+  expect(text).toContain('Tests  5 passed (5)')
   expect(await child.exited).toBe(0)
 
   // The app stopped, and its deps too.

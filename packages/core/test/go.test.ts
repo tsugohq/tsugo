@@ -248,12 +248,6 @@ func Index(c *tsugo.Ctx[Params], in Filter) (Order, error) {
   expect((await ask('/orders/1', { method: 'DELETE', headers: { origin: 'https://other.com' } })).status).toBe(204)
   expect(await (await ask('/account/all', { method: 'POST' }, cookie)).json()).toEqual({})
 
-  const files = new FormData()
-
-  files.set('file', new File(['x'], 'x.txt'))
-
-  expect(await (await ask('/account/all', { method: 'POST', body: files }, cookie)).json()).toEqual({ ok: false, errors: { file: ['A Go action cannot receive a file'] } })
-
   const types = await read(root, '.tsugo/types.d.ts')
 
   expect(types).toContain('"/orders/:id": { input: { "page"?: number; "tags"?: Array<string> }; output: { "name": string; "page": number; "tags": Array<string> } }')
@@ -278,7 +272,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
   const { goAction } = await import('@tsugo/core/bridge/action')
 
   const run = goAction(go!.routes.find(({ name }) => name === 'POST /account/report')!, async (_, body) => {
-    sent.push(body)
+    sent.push(body as string)
 
     return new Response(null, { status: 204 })
   })
@@ -463,6 +457,88 @@ test('TypeScript knows the values of "oneof"', async () => {
   await expect(checkTypes(root)).rejects.toThrow("Type '\"blue\"' is not assignable to type")
 })
 
+test('a Go action receives files, and TypeScript knows them', async () => {
+  const root = await goApp({
+    ...inGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "post('/photos', 'photos', { maxBody: '60mb' })"),
+    'app/actions/photos.go': `package actions
+
+import (
+	"io"
+	"mime/multipart"
+
+	"go.tsugo.dev/sdk"
+)
+
+type PhotosInput struct {
+	Title string                  \`json:"title"\`
+	Photo *multipart.FileHeader   \`json:"photo" validate:"required"\`
+	Extra *multipart.FileHeader   \`json:"extra"\`
+	More  []*multipart.FileHeader \`json:"more,omitzero"\`
+}
+
+type PhotosOutput struct {
+	Name  string \`json:"name"\`
+	Type  string \`json:"type"\`
+	Size  int64  \`json:"size"\`
+	Text  string \`json:"text"\`
+	Extra bool   \`json:"extra"\`
+	More  int    \`json:"more"\`
+}
+
+func Photos(c *tsugo.Ctx[tsugo.None], in PhotosInput) (out PhotosOutput, err error) {
+	file, err := in.Photo.Open()
+
+	if err != nil {
+		return out, err
+	}
+
+	defer file.Close()
+
+	text, err := io.ReadAll(io.LimitReader(file, 20))
+
+	return PhotosOutput{in.Photo.Filename, in.Photo.Header.Get("Content-Type"), in.Photo.Size, string(text), in.Extra != nil, len(in.More)}, err
+}
+`,
+  })
+
+  const { ask } = await serve(root)
+
+  const send = async (values: Record<string, string | File | File[]>) => {
+    const form = new FormData()
+
+    for (const [name, value] of Object.entries(values)) for (const item of [value].flat()) form.append(name, item as string)
+
+    return (await ask('/photos', { method: 'POST', body: form })).json()
+  }
+
+  const photo = new File(['a "photo"'], 'férias 1.png', { type: 'image/png' })
+  const nothing = new File([], '', { type: 'application/octet-stream' })
+
+  expect(await send({ title: 'a', photo })).toEqual({ name: photo.name, type: 'image/png', size: 9, text: 'a "photo"', extra: false, more: 0 })
+  expect(await send({ title: 'a', photo, extra: photo, more: [photo, nothing, photo] })).toMatchObject({ extra: true, more: 2 })
+  expect(await send({ title: 'a', photo, extra: nothing, more: photo })).toMatchObject({ extra: false, more: 1 })
+
+  // What is above the limit of the memory goes to a temporary file.
+  expect(await send({ title: 'a', photo: new File([new Uint8Array(45 << 20).fill(97)], 'large.bin') })).toMatchObject({ size: 45 << 20, text: 'a'.repeat(20) })
+
+  const refused = (message: string, name = 'photo') => ({ ok: false, errors: { [name]: [message] } })
+
+  expect(await send({ title: 'a' })).toEqual(refused('is required'))
+  expect(await send({ title: 'a', photo: nothing })).toEqual(refused('is required'))
+  expect(await send({ title: 'a', photo: '0' })).toEqual(refused('must be a file'))
+  expect(await send({ title: photo, photo })).toEqual(refused('must be text', 'title'))
+
+  // Nobody can point to a file that is not in the request.
+  for (const place of [{ file: 0 }, { file: -1 }, {}, 0]) {
+    const body = JSON.stringify({ title: 'a', photo: place })
+
+    expect(await (await ask('/photos', { method: 'POST', body, headers: { 'content-type': 'application/json' } })).json()).toEqual(refused('must be a file'))
+  }
+
+  expect(await read(root, '.tsugo/types.d.ts')).toContain('{ input: { "title": string; "photo": File; "extra"?: File; "more"?: Array<File> }')
+}, 180000)
+
 test('a Go action can ask for the public address of the request', async () => {
   const root = await goApp({
     ...inGo,
@@ -473,22 +549,24 @@ import tsugo "go.tsugo.dev/sdk"
 type WhereContext struct {
 	URL     string \`json:"url"\`
 	FullURL string \`json:"fullUrl"\`
+	Route   string \`json:"route"\`
 }
 
 type WhereOutput struct {
 	URL     string \`json:"url"\`
 	FullURL string \`json:"fullUrl"\`
+	Route   string \`json:"route"\`
 }
 
 func Where(c *tsugo.Ctx[WhereContext], _ tsugo.None) (WhereOutput, error) {
-	return WhereOutput{URL: c.Values.URL, FullURL: c.Values.FullURL}, nil
+	return WhereOutput{URL: c.Values.URL, FullURL: c.Values.FullURL, Route: c.Values.Route}, nil
 }
 `,
   })
 
   const { ask } = await serve(root)
 
-  expect(await (await ask('/where?a=1')).json()).toEqual({ url: 'https://example.com', fullUrl: 'https://example.com/where?a=1' })
+  expect(await (await ask('/where?a=1')).json()).toEqual({ url: 'https://example.com', fullUrl: 'https://example.com/where?a=1', route: '/where' })
 })
 
 /** One file of the package "account". */

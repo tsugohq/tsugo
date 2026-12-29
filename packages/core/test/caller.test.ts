@@ -225,3 +225,45 @@ test.each([
 test('a dep cannot have the name "ip"', async () => {
   await expect(prepare(await makeApp({ 'app/deps/ip.ts': "import { dep } from '@tsugo/core'\n\nexport default dep(() => 1)", 'app/views/index.tsx': page('Home') }))).rejects.toThrow('the name "ip" is already in use by tsugo')
 })
+
+test('each function knows the address that the app declared, and not the one of the request', async () => {
+  const { root, ask, close } = await open({
+    'config/routes.ts': `import { routes } from '@tsugo/core'
+
+export default routes(({ get, destroy, subdomain }) => {
+  subdomain('admin')
+  get('/orders/:id', 'show')
+  destroy('/orders/:id', 'show')
+  get('/files/*path', 'show')
+  get('/admin/users/:id', 'show')
+  get('/through/:id', 'ask')
+})
+`,
+    'app/actions/show.ts': 'import type { Action } from "@tsugo/core"\nexport default ({ route }: Action) => ({ route })',
+    'app/actions/ask.ts': 'import type { Action } from "@tsugo/core"\nexport default async ({ http, route, params }: Action) => [route, (await http.get("/orders/:id", { params: { id: params.id! } })).data]',
+    'app/actions/me.ts': 'export default () => 1',
+    'app/actions/through.ts': 'export default () => 1',
+    'app/hooks/index.ts': 'import type { Context } from "@tsugo/core"\nexport const after = [{ action: ({ route }: Context, response: Response) => { response.headers.set("x-route", route) } }]',
+    'app/views/posts/[id].tsx': 'import type { Load, Page } from "@tsugo/core"\nexport const load = ({ route }: Load) => ({ route })\nexport default ({ route }: Page<typeof load>) => <p>{route}</p>',
+  })
+  const { stop } = record()
+
+  await checkTypes(root)
+
+  try {
+    const json = async (path: string, init?: RequestInit) => (await ask(path, init)).json()
+
+    expect(await json('/orders/7')).toEqual({ route: '/orders/:id' })
+    expect(await json('/orders/7', { method: 'POST', body: new URLSearchParams({ _method: 'delete' }) })).toEqual({ route: '/orders/:id' })
+    expect(await json('/files/a/b')).toEqual({ route: '/files/*path' })
+    expect(await json('/through/7')).toEqual(['/through/:id', { route: '/orders/:id' }])
+    expect(await json('/users/7', { headers: { host: 'admin.example.com' } })).toEqual({ route: '/admin/users/:id' })
+
+    const page = await ask('/posts/7')
+
+    expect([page.headers.get('x-route'), await page.text()]).toEqual(['/posts/:id', expect.stringContaining('/posts/:id')])
+  } finally {
+    stop()
+    await close()
+  }
+}, 60000)

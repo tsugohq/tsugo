@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"reflect"
 	"regexp"
 	"strconv"
@@ -35,14 +36,14 @@ func newValidator() *validator.Validate {
 }
 
 // decode fills the target and gives all the errors, and not only the first one.
-func decode(raw jsontext.Value, target any, text bool) Errors {
+func decode(raw jsontext.Value, target any, text bool, files []*multipart.FileHeader) Errors {
 	value := reflect.ValueOf(target).Elem()
 
 	if value.NumField() == 0 {
 		return nil
 	}
 
-	d := &decoder{text: text, errs: Errors{}}
+	d := &decoder{text: text, files: files, errs: Errors{}}
 
 	d.value(raw, value, "")
 	d.rules(target)
@@ -55,8 +56,9 @@ func decode(raw jsontext.Value, target any, text bool) Errors {
 }
 
 type decoder struct {
-	text bool
-	errs Errors
+	text  bool
+	files []*multipart.FileHeader
+	errs  Errors
 }
 
 func (d *decoder) add(path, message string) {
@@ -71,6 +73,9 @@ func (d *decoder) value(raw jsontext.Value, v reflect.Value, path string) {
 	t := v.Type()
 
 	switch {
+	case t == fileType:
+		d.file(raw, v, path)
+
 	case t.Kind() == reflect.Pointer:
 		if raw.Kind() == 'n' {
 			return

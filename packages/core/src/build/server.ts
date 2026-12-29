@@ -57,6 +57,10 @@ export async function writeServer(project: Project, target?: string) {
     minify: { whitespace: true, syntax: true },
     sourcemap: 'inline',
     define: { 'process.env.NODE_ENV': '"production"' },
+
+    // The server starts in half of the time, because the engine does not read all the code again.
+    bytecode: true,
+    format: 'esm',
     compile: { outfile: join(temporary, 'server'), autoloadDotenv: false, ...(target ? { target: `bun-${target}` as Bun.Build.CompileTarget } : {}) },
     throw: false,
   })

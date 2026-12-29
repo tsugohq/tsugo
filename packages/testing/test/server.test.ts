@@ -55,6 +55,70 @@ describe('the app of a server', () => {
     expect(await me(ana)).toEqual({ id: null })
   })
 
+  test('a WebSocket has the session of the person, and keeps the order of the messages', async () => {
+    const { http, socket } = createVisitor(app)
+
+    await expect(socket('/chat')).rejects.toThrow('The app refused the WebSocket /chat with the status 401')
+
+    await http.post('/in' as never)
+
+    const chat = await socket('/chat?room=7')
+
+    chat.send('one')
+    chat.send(new Uint8Array([1, 2]))
+
+    expect(await chat.next()).toBe('hi ana in 7')
+    expect(await chat.next()).toBe('one')
+    expect(await chat.next()).toEqual(new Uint8Array([1, 2]))
+
+    // This one waits before the message arrives.
+    const late = chat.next()
+
+    chat.send('two')
+
+    expect(await late).toBe('two')
+
+    await chat.close()
+
+    expect(chat.next()).rejects.toThrow('The WebSocket /chat is closed: 1000')
+
+    // The function of the app can run a moment after the connection ended.
+    for (let i = 0; i < 100 && !(globalThis as { isLeft?: boolean }).isLeft; i++) await Bun.sleep(5)
+
+    expect((globalThis as { isLeft?: boolean }).isLeft).toBe(true)
+  })
+
+  test('the app closes a WebSocket, and "next" says why', async () => {
+    const { http, socket } = createVisitor(app)
+
+    await http.post('/in' as never)
+
+    const chat = await socket('/chat')
+
+    await chat.next()
+
+    const waiting = chat.next()
+
+    chat.send('leave')
+
+    expect(waiting).rejects.toThrow('The WebSocket /chat is closed: 4001 full')
+
+    await chat.close()
+  })
+
+  test('a WebSocket in Go, and an address without one', async () => {
+    const { socket } = createVisitor(app)
+    const echo = await socket('/echo')
+
+    echo.send('hi')
+
+    expect(await echo.next()).toBe('hi')
+
+    await echo.close()
+
+    expect(socket('/nothing')).rejects.toThrow('404')
+  })
+
   test('an action that fails is a 500, and the terminal shows the reason', async () => {
     const log = spyOn(console, 'error').mockImplementation(() => {})
     const { http } = createVisitor(app)

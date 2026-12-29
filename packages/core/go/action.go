@@ -11,6 +11,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"reflect"
 	"runtime/debug"
@@ -41,7 +42,7 @@ type Ctx[C any] struct {
 	// RequestID is the name of this request in the log of the app.
 	RequestID string
 
-	// Values has what the hooks give, and also "params", "settings", "url" and "fullUrl".
+	// Values has what the hooks give, and also "route", "params", "settings", "url" and "fullUrl".
 	// Only the fields that C declares leave the TypeScript process.
 	Values C
 }
@@ -82,6 +83,9 @@ type call struct {
 
 	// Cookies has the plain values, without the session.
 	Cookies map[string]string `json:"cookies"`
+
+	// files are what the input has a place for.
+	files []*multipart.FileHeader
 
 	http HTTP
 	open func(kind, name string) (jsontext.Value, error)
@@ -139,13 +143,13 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 				result.reply = reply
 			}()
 
-			if errs := decode(call.Context, &c.Values, false); errs != nil {
+			if errs := decode(call.Context, &c.Values, false, nil); errs != nil {
 				return failure(fmt.Errorf("the hooks do not give what the function asks for: %v", map[string][]string(errs)))
 			}
 
 			var in I
 
-			if errs := decode(call.Input, &in, call.Text); errs != nil {
+			if errs := decode(call.Input, &in, call.Text, call.files); errs != nil {
 				return invalid(errs)
 			}
 

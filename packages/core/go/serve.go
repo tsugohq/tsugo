@@ -119,9 +119,11 @@ func handler(routes []Route, client *http.Client) http.Handler {
 
 		if !ok {
 			result = failure(fmt.Errorf("the Go program does not have this action: build it again"))
-		} else if err := json.UnmarshalRead(r.Body, &call); err != nil {
+		} else if removeFiles, err := readCall(r, &call); err != nil {
 			result = failure(err)
 		} else {
+			defer removeFiles()
+
 			call.http = HTTP{ctx: ctx, app: client, call: r.Header.Get(callHeader)}
 			call.open = openerOf(ctx, client, r.Header.Get(callHeader))
 			result = route.run(app.With(ctx, senderOf(client, r.Header.Get(callHeader))), call)

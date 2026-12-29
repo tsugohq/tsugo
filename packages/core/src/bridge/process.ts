@@ -76,14 +76,15 @@ export function createBridge(binary: string, env: Record<string, string | undefi
 
       app.calls.set(key, { toApp, cookies, asPerson: keepPerson() })
 
-      const headers = { 'x-tsugo-action': name, 'x-tsugo-call': key }
+      const isText = typeof body === 'string'
+      const headers = { 'x-tsugo-action': name, 'x-tsugo-call': key, ...(!isText && { 'content-type': body.type }) }
       const limit = Date.now() + START_TIME
 
       const post = async (): Promise<Response> => {
         const program = await open()
 
         try {
-          return await program.line.post(headers, body, signal, isSocket)
+          return await program.line.post(headers, isText ? body : body.bytes, signal, isSocket)
         } catch (error) {
           if (signal.aborted) throw error
 

@@ -24,6 +24,8 @@ export default routes(({ get, post }) => {
   get('/me', 'me')
   post('/total', 'total')
   get('/broken', 'broken')
+  get('/chat', 'chat')
+  get('/echo', 'echo')
 })
 `,
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { id: string }\n}\n',
@@ -32,6 +34,38 @@ export default routes(({ get, post }) => {
   'app/actions/out.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ session }: Action) => { session.clear() }\n`,
   'app/actions/me.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ session }: Action) => ({ id: session.get('id') ?? null })\n`,
   'app/actions/broken.ts': `export default () => { throw new Error('the reason') }\n`,
+  'app/hooks/chat.ts': `import type { Context } from '@tsugo/core'
+
+const signedIn = ({ session }: Context) => (session.get('id') ? undefined : new Response(null, { status: 401 }))
+
+export const before = [{ action: signedIn }]
+`,
+  'app/actions/chat.ts': `import { type Action, socket } from '@tsugo/core'
+
+export default ({ session, query }: Action) => socket(connection => {
+  connection.send('hi ' + session.get('id') + ' in ' + query.get('room'))
+
+  return {
+    message(data) {
+      if (data === 'leave') return connection.close(4001, 'full')
+
+      connection.send(data)
+    },
+
+    close: () => { Object.assign(globalThis, { isLeft: true }) },
+  }
+})
+`,
+  'app/actions/echo.go': `package actions
+
+import "go.tsugo.dev/sdk"
+
+func Echo(*tsugo.Ctx[tsugo.None], tsugo.None) (*tsugo.Socket, error) {
+	return tsugo.NewSocket(func(conn *tsugo.Connection) tsugo.Handlers {
+		return tsugo.Handlers{Message: conn.Send}
+	}), nil
+}
+`,
   'app/actions/total.go': `package actions
 
 import "go.tsugo.dev/sdk"
