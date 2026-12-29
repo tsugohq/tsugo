@@ -135,6 +135,10 @@
     text-align: left;
   }
 
+  .docs-body .api-prose table code {
+    white-space: nowrap;
+  }
+
   /* fields */
   .docs-body .api-fields {
     margin: 0;

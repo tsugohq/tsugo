@@ -1,6 +1,6 @@
 import type { Language } from '@tsugo/openapi/languages'
 import type { Api } from '@tsugo/openapi/read'
-import { type Code, codesOf, isJson, withOwn } from '@tsugo/openapi/requests'
+import { type Code, codesOf, isJson, type Request, withOwn } from '@tsugo/openapi/requests'
 import { clean, type Direction, exampleOf, type Field, fieldOf, start } from '@tsugo/openapi/schema'
 import type { Media, Method, OperationObject, Parameter, PathItem, Ref, ResponseObject, Security, Server } from '@tsugo/openapi/types'
 
@@ -66,16 +66,27 @@ export function describe(api: Api, method: Method, path: string, item: PathItem,
 
   const [type, media] = mediaOf(body?.content)
 
-  const request = {
+  const good = responses.find(({ status }) => status.startsWith('2')) ?? responses.find(({ status }) => status === 'default')
+
+  const request: Request = {
     method: about.method,
     url: server + addressOf(api, path, parameters, query),
     headers: [...headers, ...parameters.filter(({ in: place, required }) => place === 'header' && required).map(parameter => [parameter.name, textOf(api, parameter)] as [string, string]), ...(type ? [['Content-Type', type] as [string, string]] : [])],
     ...(type && { body: { type, value: exampleOf(api, media!, 'request') } }),
+    answer: method === 'head' ? 'status' : answerOf(good?.response),
   }
 
   const own = (operation['x-codeSamples'] ?? []).map(({ lang, label = lang, source }) => ({ label, lang: lang.toLowerCase(), code: source.trimEnd() }))
 
   return { operation: about, examples: { requests: withOwn(codesOf(request, languages), own), responses: responses.map(({ status, response }) => ({ status, ...responseExample(api, response) })) } }
+}
+
+function answerOf({ content = {} }: ResponseObject = {}): Request['answer'] {
+  const types = Object.keys(content)
+
+  if (types.some(isJson)) return 'json'
+
+  return types.some(type => type.startsWith('text/')) ? 'text' : 'status'
 }
 
 /** The parameters of the address are for all its methods, and a method can change one. */
@@ -160,7 +171,8 @@ export function authOf(api: Api, security: Security) {
   const headers: Array<[string, string]> = []
   const query: string[] = []
 
-  for (const { type, scheme = '', in: place, key } of ways.find(way => way.length) ?? []) {
+  // The example is the first way of the author, which can be the one without a person.
+  for (const { type, scheme = '', in: place, key } of ways[0] ?? []) {
     if (type === 'apiKey' && place === 'query') query.push(`${encodeURIComponent(key)}=YOUR_KEY`)
     else if (type === 'apiKey') headers.push(place === 'cookie' ? ['Cookie', `${key}=YOUR_KEY`] : [key, 'YOUR_KEY'])
     else if (scheme.toLowerCase() === 'basic') headers.push(['Authorization', 'Basic YOUR_USER_AND_PASSWORD'])

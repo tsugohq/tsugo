@@ -280,7 +280,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   ]
 
   // A static site has no server. An app can have its own page or action with this address.
-  if (sessions && !items.some(({ path }) => path === HEALTH)) items.push({ path: HEALTH, method: 'GET', run: () => new Response('ok') })
+  if (sessions && !items.some(({ path }) => path === HEALTH)) items.push({ path: HEALTH, method: 'GET', run: () => new Response('ok', { headers: { 'content-type': 'text/plain; charset=utf-8' } }) })
 
   const apps = Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area)]))
 

@@ -143,6 +143,32 @@ test('the examples of the author are after ours, or in the place of the one with
   expect(page!.text).not.toContain('Net::HTTP')
 })
 
+test('the example uses the first way to sign in, which can be no way', async () => {
+  const schemes = { components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } } }
+  const { [THING]: open } = await pagesFor(oneOperation({ security: [{}, { token: [] }] }, schemes))
+  const { [THING]: closed } = await pagesFor(oneOperation({ security: [{ token: [] }, {}] }, schemes))
+
+  expect(open!.text).not.toContain('YOUR_TOKEN')
+  expect(closed!.text).toContain('YOUR_TOKEN')
+})
+
+test('the example reads the answer as what it is', async () => {
+  const endOf = async (responses?: object) => {
+    const { [THING]: page } = await pagesFor(oneOperation({ responses }), { languages: ['javascript', 'python'] })
+
+    return [page!.text.match(/console\.log\((.*)\)/)![1], page!.text.match(/print\((.*)\)/)![1]]
+  }
+
+  const json = { content: { 'application/problem+json': {} } }
+
+  expect(await endOf({ 201: json })).toEqual(['await response.json()', 'response.json()'])
+  expect(await endOf({ default: json })).toEqual(['await response.json()', 'response.json()'])
+  expect(await endOf({ 200: { content: { 'text/csv': {} } }, 400: json })).toEqual(['await response.text()', 'response.text'])
+  expect(await endOf({ 204: { description: 'Done' }, default: json })).toEqual(['response.status', 'response.status_code'])
+  expect(await endOf({ 200: { content: { 'audio/wav': {} } } })).toEqual(['response.status', 'response.status_code'])
+  expect(await endOf()).toEqual(['response.status', 'response.status_code'])
+})
+
 test('a text cannot leave its place in the code, and the less usual methods', async () => {
   const body = { content: { 'application/json': { example: { a: `#{x} $y 'z' "## \\`, line: 'one\ntwo\u001b $z' } } } }
   const item = { post: { requestBody: body }, head: {}, options: {}, query: {} }

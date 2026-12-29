@@ -2,6 +2,14 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.21.1 (2026-12-29)
+
+### Fixed
+
+- **`@tsugo/openapi`**: the examples in JavaScript and Python read each answer as what the file says. Before, they read a text, a file or an empty answer as JSON, which is an error.
+- **`@tsugo/openapi`**: when the first item of `security` is `{}`, the example has no key. A table in a description does not break its words on a phone.
+- `/up` has the type `text/plain`.
+
 ## 0.21.0 (2026-12-29)
 
 ### Added

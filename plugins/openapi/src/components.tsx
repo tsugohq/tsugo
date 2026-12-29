@@ -136,7 +136,8 @@ export function ApiNoExample() {
 }
 
 function Authorization({ auth }: { auth: Auth[] }) {
-  const isOptional = auth.some(way => !way.length)
+  const ways = auth.filter(way => way.length)
+  const isOptional = ways.length < auth.length
 
   return (
     <section>
@@ -144,10 +145,10 @@ function Authorization({ auth }: { auth: Auth[] }) {
 
       {isOptional && <p>The request is also good without it.</p>}
 
-      {auth.length > 1 && <p>Use one of these.</p>}
+      {ways.length > 1 && <p>Use one of these.</p>}
 
       <ul className="api-fields">
-        {auth.filter(way => way.length).map(way => (
+        {ways.map(way => (
           <li key={way.map(({ name }) => name).join()}>
             {way.map(({ name, how, text }) => (
               <div key={name}>

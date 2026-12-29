@@ -6,6 +6,9 @@ export type Request = {
   url: string
   headers: Array<[name: string, value: string]>
   body?: { type: string; value: unknown }
+
+  /** What the example reads from a good answer. A file, or an answer with nothing, has only its status. */
+  answer: 'json' | 'text' | 'status'
 }
 
 export type Code = { label: string; lang: string; code: string }

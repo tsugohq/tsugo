@@ -70,7 +70,9 @@ function literalOf(value: unknown, style: Style, depth = 0): string {
 
 const indented = (text: string, spaces: number) => text.replaceAll('\n', `\n${' '.repeat(spaces)}`)
 
-function javascript({ method, url, headers, body }: Request): string {
+const JAVASCRIPT_ANSWERS = { json: 'await response.json()', text: 'await response.text()', status: 'response.status' }
+
+function javascript({ method, url, headers, body, answer }: Request): string {
   const options = [
     ...(method === 'GET' ? [] : [`method: '${method}',`]),
     ...(headers.length ? [`headers: ${indented(json(Object.fromEntries(headers)), 2)},`] : []),
@@ -79,10 +81,12 @@ function javascript({ method, url, headers, body }: Request): string {
 
   const call = options.length ? `fetch(${JSON.stringify(url)}, {\n  ${options.join('\n  ')}\n})` : `fetch(${JSON.stringify(url)})`
 
-  return `const response = await ${call}\n\nconsole.log(${method === 'HEAD' ? 'response.status' : 'await response.json()'})`
+  return `const response = await ${call}\n\nconsole.log(${JAVASCRIPT_ANSWERS[answer]})`
 }
 
-function python({ method, url, headers, body }: Request): string {
+const PYTHON_ANSWERS = { json: 'response.json()', text: 'response.text', status: 'response.status_code' }
+
+function python({ method, url, headers, body, answer }: Request): string {
   const values = [
     JSON.stringify(method),
     JSON.stringify(url),
@@ -90,7 +94,7 @@ function python({ method, url, headers, body }: Request): string {
     ...(body ? [`json=${indented(literalOf(body.value, PYTHON), 4)}`] : []),
   ]
 
-  return `import requests\n\nresponse = requests.request(\n    ${values.join(',\n    ')},\n)\n\nprint(${method === 'HEAD' ? 'response.status_code' : 'response.json()'})`
+  return `import requests\n\nresponse = requests.request(\n    ${values.join(',\n    ')},\n)\n\nprint(${PYTHON_ANSWERS[answer]})`
 }
 
 function go({ method, url, headers, body }: Request): string {
