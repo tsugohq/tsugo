@@ -4,6 +4,7 @@ import { PwaTags } from '@tsugo/core/pwa/tags'
 import { type Assets, AssetsContext } from '@tsugo/core/runtime/assets'
 import { type Collected, CollectedContext } from '@tsugo/core/runtime/collect'
 import { toHtml } from '@tsugo/core/runtime/html'
+import { viewOf, withLang } from '@tsugo/core/runtime/layer'
 import { type Place, PlaceContext } from '@tsugo/core/runtime/place'
 import { type Seo, withSeo } from '@tsugo/core/runtime/seo'
 import type { ViewRoute } from '@tsugo/core/runtime/types'
@@ -45,12 +46,15 @@ export async function render(route: Pick<ViewRoute, 'view' | 'layouts'>, ctx: Ct
 
   if (!/^(<!doctype html>)?<html[\s>]/i.test(html)) throw new Error('The first layout must render <html>')
 
-  // A function, because "$" in the text of a title has a meaning in replace().
-  const complete = html.replace('</head>', end => [...collected.head].join('') + end)
-
   // An error page and the offline page are not for a search engine or a link.
   const isPublic = status === 200 && !pathname.startsWith('/_tsugo/')
   const seo = typeof route.view.seo === 'function' ? (route.view.seo as (data: object) => Seo | false)(props(data.at(-1))) : route.view.seo
+  const shown = viewOf(ctx.request)
+  const ofPlugins = shown?.head?.({ isPublic: isPublic && !(seo && seo.index === false) }) ?? ''
+
+  // A function, because "$" in the text of a title has a meaning in replace().
+  const complete = withLang(html, shown?.lang?.()).replace('</head>', end => [...collected.head].join('') + ofPlugins + end)
+
   const text = assets.seo && isPublic ? withSeo(complete, seo, assets.seo, { origin: ctx.url ?? new URL(ctx.request.url).origin, path: pathname }) : complete
 
   return new Response(text, {

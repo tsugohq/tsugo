@@ -12,6 +12,7 @@ import { AT_START } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
 import { areaOf } from '@tsugo/core/manifest/path'
 import { isGuarded } from '@tsugo/core/runtime/hooks'
+import { withPrefixes } from '@tsugo/core/runtime/layer'
 import { outagePage } from '@tsugo/core/runtime/outage'
 
 /** All the CSS in the page, because the server does not answer when a person sees it. */
@@ -39,7 +40,7 @@ export async function writeServer(project: Project, target?: string) {
   const output = new OutputFiles(folder)
 
   // A page with a hook that can stop it is not for a search engine, and a sitemap has only one host.
-  const open = routes.views.filter(({ path, hooks, view }) => !(typeof view.seo === 'object' && view.seo.index === false) && !path.includes(':') && !areaOf(path, manifest.subdomains) && !isGuarded(hooks)).map(({ path }) => path)
+  const open = routes.views.filter(({ path, hooks, view }) => !(typeof view.seo === 'object' && view.seo.index === false) && !path.includes(':') && !areaOf(path, manifest.subdomains) && !isGuarded(hooks)).flatMap(({ path, page }) => withPrefixes(path, Boolean(page), routes.views.map(view => view.path), routes.prefixes.pages))
 
   for (const { name, content } of files) await output.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 

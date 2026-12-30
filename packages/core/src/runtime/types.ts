@@ -13,6 +13,7 @@ import type { Http } from '@tsugo/core/runtime/http'
 import type { InitializerFile } from '@tsugo/core/runtime/initializers'
 import type { TaskGroup } from '@tsugo/core/runtime/tasks'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { Layer, Prefixes } from '@tsugo/core/runtime/layer'
 import type { RateLimit } from '@tsugo/core/runtime/rate_limit'
 import type { Reply } from '@tsugo/core/runtime/reply'
 import type { SeoExport } from '@tsugo/core/runtime/seo'
@@ -168,6 +169,10 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   plugins: Array<{ folder: string; server: PluginServer; config?: () => Promise<unknown> }>
   tasks: TaskGroup[]
   initializers: InitializerFile[]
+
+  /** The plugins that run around each request, the first one outside. */
+  layers: Layer[]
+  prefixes: Prefixes
 
   /** config/errors.ts. Dev and the tests do not run it, because they show the error. */
   errors?: InitializerFile

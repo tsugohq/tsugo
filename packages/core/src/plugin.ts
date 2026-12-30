@@ -3,6 +3,7 @@ import type { BunPlugin } from 'bun'
 import type { ContentPage } from '@tsugo/core/content/types'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Assets } from '@tsugo/core/runtime/assets'
+import type { Cookies } from '@tsugo/core/runtime/cookies'
 import type { Sealer } from '@tsugo/core/runtime/seal'
 import type { Initializer } from '@tsugo/core/runtime/types'
 
@@ -85,6 +86,60 @@ export type RunningTasks = {
 
   /** The work that runs can finish. The deps stop after this. */
   stop: () => Promise<void>
+}
+
+/** The part of a plugin that runs around each request, before the routes. Each name is an export of its file. */
+export type PluginLayer = {
+  /**
+   * Runs for each request that a browser or a program makes, also when no page has the address. next() continues with the
+   * routes, the hooks and the page. Without it, the plugin gives its own answer, for example a redirect. A request that the
+   * app makes to itself stays inside the first one.
+   */
+  around: (ctx: LayerContext, next: (view?: LayerView) => Promise<Response>) => Promise<Response>
+
+  /** Runs after the files of the app loaded, and before the first request. */
+  loaded?: () => void
+}
+
+export type LayerContext = {
+  /** As the browser sent it, with the prefix in the address. */
+  request: Request
+
+  /** The `options` of the plugin. */
+  options: object
+
+  /** The public address of the site, without a "/" at the end. */
+  url: string
+
+  /** Finds the page of an address of this site: "/pt/shop". */
+  find: (address: string) => LayerPlace
+
+  /** A static site has no cookies and no session. */
+  cookies?: Cookies
+  session?: () => Promise<{ get: (name: string) => unknown }>
+}
+
+export type LayerPlace = {
+  /** One of the prefixes of the plugins, or an empty text. */
+  prefix: string
+
+  /** The address that the routes get. It is without the prefix, but not with `isOwn`. */
+  path: string
+
+  /** The app has its own file for the complete address, such as content/pt/about.md. */
+  isOwn: boolean
+
+  /** Undefined if no page has the address. An action is not a page. */
+  page?: 'view' | 'content'
+}
+
+/** What a plugin adds to the page. */
+export type LayerView = {
+  /** The language for the tag <html>. tsugo asks for it after the page rendered. */
+  lang?: () => string
+
+  /** Tags for the end of <head>. `isPublic` is false for an error, and for a page that search engines must not show. */
+  head?: (page: { isPublic: boolean }) => string
 }
 
 export type Site = {
@@ -197,6 +252,16 @@ export type Plugin = {
    * `config` is as in `server`. `exports` has the names that a file can export next to its function.
    */
   tasks?: { folder: string; file: string; config?: string; exports?: string[] }
+
+  /**
+   * Code that runs around each request, before the routes. `file` is an absolute path, and its module is a PluginLayer.
+   * `options` are values for it, as in JSON. With `prefixes: ['/pt']`, /pt/shop shows the page of /shop, also in a static site and
+   * in the sitemap. An address with one of `redirects` also gets that page, but the plugin sends the browser to another one.
+   */
+  layer?: { file: string; options?: object; prefixes?: string[]; redirects?: string[] }
+
+  /** Types that the build puts in the namespace Tsugo of the app: "interface Texts { … }". `root` is the folder of the app. */
+  types?: (root: string) => string | Promise<string>
 
   /** Plugins for the bundler of Bun, for example Tailwind. */
   bundler?: BunPlugin[]

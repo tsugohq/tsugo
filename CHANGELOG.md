@@ -6,6 +6,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
+- **`@tsugo/i18n`**: one page in many languages, with i18next. `i18n.t('cart.title')` in a page, a model, an action or a hook gives the text in the language of the person, and `useI18n()` does it in an island. The language comes from the address (`/pt/cart`), the cookie, the session or the browser, in the order that you choose, before all the hooks. The texts are in `config/locales/pt.yml`, and a key that does not exist stops the build. The sitemap and the page have the addresses of the other languages.
+- `layer` in a plugin: a module that runs around each request, before the routes. It can answer, change the language of the page, or show a page also at an address with a prefix. `types` in a plugin adds types to the namespace `Tsugo` of the app.
 - **A limit of requests for each action**: `post('/orders', 'orders/create', { rate_limit: { to: 10, within: '3m' } })`, in TypeScript and Go. The next request gets the status 429 and `retry-after`. A `before` hook changes it with `rate_limit.set({ to, within, by })`, for example for each user. The count is in the memory of one server.
 
 ### Changed
@@ -14,6 +16,7 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Fixed
 
+- The functions of a WebSocket (`message` and `close`) run as the request that opened it, so they keep its values of `AsyncLocalStorage`.
 - A request of the app to its own action had the limit of `maxBody` when the same address also had a `PUT`, `PATCH` or `DELETE`.
 
 ## 0.24.0 (2026-12-29)

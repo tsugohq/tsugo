@@ -13,6 +13,7 @@ import { OFFLINE } from '@tsugo/core/pwa/head'
 import { type App, createApp } from '@tsugo/core/runtime/app'
 import { CSP_HEADER, policyOf } from '@tsugo/core/runtime/csp'
 import { headersFile, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
+import { withPrefixes } from '@tsugo/core/runtime/layer'
 import { hidesFromSearch } from '@tsugo/core/runtime/seo'
 
 export type StaticResult = { out: string; pages: string[]; redirects: string[] }
@@ -62,7 +63,9 @@ async function writePages(project: Project, app: App, url: string): Promise<Stat
   for (const { name, content } of project.files) await files.write(`${PUBLIC_PATH.slice(1)}${name}`, content)
 
   for (const [i, entry] of manifest.views.entries()) {
-    for (const path of await pathsOf(entry, routes.views[i]!, routes.content)) {
+    const own = await pathsOf(entry, routes.views[i]!, routes.content)
+
+    for (const path of own.flatMap(path => withPrefixes(path, Boolean(entry.content), manifest.views.map(view => view.path), routes.prefixes.all))) {
       const response = await ask(app, url, path, entry.file)
       const location = response.headers.get('location')
 

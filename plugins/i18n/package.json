@@ -1,0 +1,47 @@
+{
+  "name": "@tsugo/i18n",
+  "version": "0.0.0",
+  "description": "Many languages for a tsugo app, with i18next: the language of each request, one page for all the languages, and keys that the build checks.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsugohq/tsugo.git",
+    "directory": "plugins/i18n"
+  },
+  "type": "module",
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "exports": {
+    ".": {
+      "browser": "./src/browser.ts",
+      "default": "./src/server.ts"
+    },
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "bun test --timeout=60000",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "i18next": "^27.2.17"
+  },
+  "peerDependencies": {
+    "@tsugo/core": "workspace:*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@tsugo/core": "workspace:*",
+    "@tsugo/turbo": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "7.1.2",
+    "zod": "^4.6.7"
+  }
+}

@@ -68,7 +68,7 @@ export async function prepare(root: string, isDev = false, folder?: string): Pro
 
   await writeChanged(join(root, '.tsugo/config.json'), JSON.stringify(plainConfig(config), null, 2))
   await writeChanged(join(root, '.tsugo/manifest.json'), JSON.stringify(manifest, null, 2))
-  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, go?.routes))
+  await writeChanged(join(root, '.tsugo/types.d.ts'), typesFile(config, manifest, go?.routes, await Promise.all(config.plugins.map(plugin => plugin.types?.(root) ?? ''))))
   await writeChanged(join(root, '.tsugo/check.ts'), checkFile(manifest, go?.routes))
 
   const seo = { name: config.name, isAutomatic: config.seo, share: await findShare(root) }
@@ -98,5 +98,5 @@ function refuseHooks(manifest: Manifest, { views }: Routes) {
 
 /** The config without functions: names of secrets, and never their values. */
 export function plainConfig({ plugins, ...config }: LoadedConfig) {
-  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType, server, tasks }) => ({ name, layouts, components, scripts, styles, jsxType, server, tasks })) }
+  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType, server, tasks, layer }) => ({ name, layouts, components, scripts, styles, jsxType, server, tasks, layer })) }
 }

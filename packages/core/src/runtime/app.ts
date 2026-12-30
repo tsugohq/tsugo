@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { getPath } from 'hono/utils/url'
 
 import { safeDecode } from '@tsugo/core/adapters/files'
 import { TsugoError } from '@tsugo/core/errors'
@@ -18,6 +19,7 @@ import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
 import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
 import { createInitializers } from '@tsugo/core/runtime/initializers'
 import { isForm } from '@tsugo/core/runtime/input'
+import { findPlace, keepPlace, keepView, matcherOf, routePathOf } from '@tsugo/core/runtime/layer'
 import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
@@ -93,7 +95,7 @@ const MAX_BODY = 10 * 1024 * 1024
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_BODY, sessions, onError, onHint }: AppParts): App {
-  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, refused, outages, offline, content, jsxType } = routes
+  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, refused, outages, offline, content, jsxType, layers, prefixes } = routes
   const base = url && new URL(url)
   const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
@@ -333,10 +335,10 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   type Run = (request: Request, params: Record<string, string>) => Response | Promise<Response>
 
   /** The address of a plugin does not start with the name of its subdomain, so "area" has it. */
-  type Item = { area?: string; path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute }
+  type Item = { area?: string; path: string; method: string; formats?: Formats; run: Run; action?: ActionRoute; page?: 'view' | 'content' }
 
   const items: Item[] = [
-    ...views.map(route => ({ path: route.path, method: 'GET', run: (request: Request, params: Record<string, string>) => answer(request, route.path, params, ctx => page(route, ctx)) })),
+    ...views.map((route): Item => ({ path: route.path, method: 'GET', page: route.page ? 'content' : 'view', run: (request: Request, params: Record<string, string>) => answer(request, route.path, params, ctx => page(route, ctx)) })),
     ...actions.map(route => ({ path: route.path, method: route.method, formats: route.formats, action: route, run: (request: Request, params: Record<string, string>) => act(route, request, params) })),
     ...ofPlugins.map(route => ({ area: areaOf(route.path, subdomains), path: pluginPath(route.folder, route.path), method: 'GET', run: (request: Request, params: Record<string, string>) => ofPlugin(route, request, params) })),
     ...redirects.map(({ path, to, status, formats }) => ({ path, method: 'GET', formats, run: (request: Request, params: Record<string, string>) => moved(fillPath(to, params), status, request) })),
@@ -345,11 +347,13 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   // A static site has no server. An app can have its own page or action with this address.
   if (sessions && !items.some(({ path }) => path === HEALTH)) items.push({ path: HEALTH, method: 'GET', run: () => new Response('ok', { headers: { 'content-type': 'text/plain; charset=utf-8' } }) })
 
+  /** The addresses of the main site and of each subdomain, for the plugins that look at them before the routes. */
+  const reads = new Map<string, Parameters<typeof findPlace>[1]>()
   const apps = Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area)]))
 
   /** The main site and each subdomain have their own routes, so that /:page of one never answers for the other. */
   function routerOf(area: string): Hono {
-    const app = new Hono()
+    const app = new Hono({ getPath: request => routePathOf(request) ?? getPath(request) })
 
     // The worker of the browser asks for it one time, and keeps it.
     if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, OFFLINE, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
@@ -368,6 +372,8 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     const ofArea = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
     const all = (area ? ofArea.flatMap(item => (item.area ? item : inArea(item, area))) : ofArea).sort((a, b) => comparePaths(a.path, b.path))
+
+    if (layers.length) reads.set(area, all.filter(({ method }) => method === 'GET').map(({ path, page, formats }) => ({ path, kind: page, fits: fitterOf(path, formats) })))
 
     // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
     for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
@@ -426,7 +432,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
       const correct = isPage ? withoutSlash(c.req.url) : null
 
-      if (correct && app.router.match('GET', new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
+      if (correct && app.router.match('GET', withoutSlash(new URL(c.req.path, c.req.url).href) ?? new URL(correct, c.req.url).pathname)[0].length) return c.redirect(correct, 307)
 
       // A program that did not ask for HTML, such as a client of an API, gets JSON. A static site asks for the page to write it.
       const wantsPage = isPage && (!sessions || c.req.header('accept')?.includes('text/html'))
@@ -444,9 +450,39 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const { pathname } = new URL(request.url)
 
     // Without the real text, the address still belongs to its folder.
-    const path = safeDecode(pathname) ?? pathname
+    const complete = safeDecode(pathname) ?? pathname
+    const path = layers.length ? findPlace(complete, reads.get(area)!, prefixes).path : complete
 
     return area && areaOf(path, subdomains) !== area ? `/${area}${path === '/' ? '' : path}` : path
+  }
+
+  /** The plugins run around the routes, and also around the page of an error. */
+  const answerInside = (request: Request): Promise<Response> => {
+    const area = hostArea(request)
+    const inside = async () => withPage(request, await apps[area]!.fetch(request))
+
+    if (!layers.length) return inside()
+
+    const find = (address: string) => findPlace(address, reads.get(area)!, prefixes)
+
+    const ctx = {
+      request,
+      url: urlOf(request),
+      find,
+      ...(sessions && { cookies: cookiesOf(request), session: () => sessions.open(request) as Promise<{ get: (name: string) => unknown }> }),
+    }
+
+    keepPlace(request, find(getPath(request)).path)
+
+    const run = layers.reduceRight<() => Promise<Response>>((next, { module, options }) => async () => {
+      return module.around({ ...ctx, options }, view => {
+        if (view) keepView(request, view)
+
+        return next()
+      })
+    }, inside)
+
+    return run().then(response => (ctx.cookies ? ctx.cookies.save(response) : response), async error => withoutBody(request, await fail(error, request)))
   }
 
   const socketFor = (request: Request) => {
@@ -482,7 +518,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       // Only a server knows the caller.
       setCaller(request, callerOf(request))
 
-      const response = await withPage(request, await apps[hostArea(request)]!.fetch(request))
+      const response = await answerInside(request)
 
       sockets.decide(request, response)
 
@@ -526,5 +562,19 @@ function moved(to: string, status: number, request: Request): Response {
 
 /** In Hono, a parameter for the rest of the address has a pattern. */
 const patternOf = (path: string) => path.replace(/\*(\w+)$/, ':$1{.+}')
+
+/** Compares a complete address with a route and its formats. */
+function fitterOf(path: string, formats?: Formats): (address: string) => boolean {
+  const matches = matcherOf(path)
+  const parts = path.split('/')
+
+  return address => {
+    if (!matches(address)) return false
+
+    const values = address.split('/')
+
+    return fits(formats, Object.fromEntries(parts.flatMap((part, i) => (/^[:*]/.test(part) ? [[part.slice(1), safeDecode(part[0] === '*' ? values.slice(i).join('/') : values[i]!) ?? '']] : []))))
+  }
+}
 
 const fits = (formats: Formats = {}, params: Record<string, string>) => Object.entries(formats).every(([name, [source, flags]]) => new RegExp(`^(?:${source})$`, flags).test(params[name]!))

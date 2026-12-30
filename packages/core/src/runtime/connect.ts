@@ -8,19 +8,20 @@ import type { ContentPage } from '@tsugo/core/content/types'
 import { METHODS } from '@tsugo/core/config/routes'
 import { TsugoError } from '@tsugo/core/errors'
 import type { ActionEntry, Manifest, SpecialEntry, ViewEntry } from '@tsugo/core/manifest/scan'
-import type { Plugin, PluginServer, PluginTasks } from '@tsugo/core/plugin'
+import type { Plugin, PluginLayer, PluginServer, PluginTasks } from '@tsugo/core/plugin'
 import * as defaultOffline from '@tsugo/core/pwa/offline_page'
 import type { Dep } from '@tsugo/core/runtime/deps'
 import { defaultLayout } from '@tsugo/core/runtime/document'
 import { HOOK_KEYS, HOOKS, hooksFor, type HookSet, isGuarded, joinHooks } from '@tsugo/core/runtime/hooks'
 import type { Schema } from '@tsugo/core/runtime/input'
+import { prefixesOf } from '@tsugo/core/runtime/layer'
 import * as defaultNotFound from '@tsugo/core/runtime/not_found'
 import { SEO_NAMES, unknownSeo } from '@tsugo/core/runtime/seo'
 import type { ActionRoute, LayoutModule, Load, PluginRoute, Routes, ViewModule } from '@tsugo/core/runtime/types'
 
 export type Modules = Record<string, object>
 
-type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<Pick<Plugin, 'name' | 'server' | 'tasks'>>
+type PluginParts = Pick<Plugin, 'layouts' | 'components' | 'jsxType'> & Partial<Pick<Plugin, 'name' | 'server' | 'tasks' | 'layer'>>
 
 /** The actions of the Go program, and the function that calls it. */
 export type Go = { routes: GoRoute[]; send: GoSend; receive: (plugin: string, get: (message: unknown) => void) => void }
@@ -100,8 +101,14 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     return files.length ? [{ folder: own.folder, tasks: files, plugin: modules[own.file] as PluginTasks, config: loaderOf(own.config ?? '') }] : []
   })
 
+  const layers = plugins.flatMap(({ layer }) => (layer ? { module: modules[layer.file] as PluginLayer, options: layer.options ?? {} } : []))
+
+  for (const { module } of layers) module.loaded?.()
+
   return {
     views,
+    layers,
+    prefixes: prefixesOf(plugins),
     actions,
     ofPlugins,
     plugins: plugins.flatMap(({ server }) => (server ? { folder: server.folder, server: modules[server.file] as PluginServer, config: loaderOf(server.config ?? '') } : [])),

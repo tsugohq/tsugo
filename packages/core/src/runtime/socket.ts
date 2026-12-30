@@ -1,3 +1,5 @@
+import { keepPerson } from '@tsugo/core/runtime/person'
+
 /** What arrives on a WebSocket: text, or bytes. */
 export type Message = string | Uint8Array<ArrayBuffer>
 
@@ -81,6 +83,9 @@ export function createSockets() {
     const { promise: ready, resolve } = Promise.withResolvers<Handlers>()
     const { promise: ended, resolve: end } = Promise.withResolvers<void>()
 
+    // The port calls these functions later, but they still belong to the request that opened the connection.
+    const inRequest = keepPerson()
+
     let own: Connection
     let handlers: Handlers
 
@@ -102,20 +107,22 @@ export function createSockets() {
         working.add(ended)
 
         try {
-          handlers = await open(connection, fail)
+          handlers = await inRequest(() => open(connection, fail))
         } finally {
           resolve(handlers)
         }
       },
 
       // A message can arrive while "open" waits, for example for the database.
-      message: data => (handlers ? handlers.message?.(data) : ready.then(late => late?.message?.(data))),
+      message: data => inRequest(() => (handlers ? handlers.message?.(data) : ready.then(late => late?.message?.(data)))),
 
       async close() {
         connections.delete(own)
 
         try {
-          await (await ready)?.close?.()
+          const late = await ready
+
+          await inRequest(() => late?.close?.())
         } finally {
           end()
           working.delete(ended)

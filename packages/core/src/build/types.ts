@@ -3,7 +3,7 @@ import type { LoadedConfig } from '@tsugo/core/config/load'
 import { type ActionEntry, hooksOf, type Manifest, placeOf } from '@tsugo/core/manifest/scan'
 
 /** The types of the deps, settings, areas and actions of the app, for the editor. */
-export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[] = []): string {
+export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[] = [], ofPlugins: string[] = []): string {
   const deps = manifest.deps.map(({ name, file }) => `${name}: Started<${typeOf(file)}['default']>`)
   const settings = Object.entries(config.settings).map(([name, value]) => `${JSON.stringify(name)}: string${typeof value === 'object' && value.optional ? ' | undefined' : ''}`)
   const areas = manifest.hooks.map(({ area }) => `${JSON.stringify(area)}: Provided<${listOf(hooksOf(area, manifest.hooks))}>`)
@@ -31,7 +31,7 @@ ${block('Areas', areas)}
 
 ${block('Actions', calls)}
 
-${block('ActionFiles', files)}
+${[block('ActionFiles', files), ...ofPlugins.filter(Boolean).map(text => text.trimEnd().replace(/^(?=.)/gm, '    '))].join('\n\n')}
   }
 }
 

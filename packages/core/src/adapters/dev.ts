@@ -15,6 +15,7 @@ import { type App, createApp, FAILED, outagePath, REFUSED } from '@tsugo/core/ru
 import { addPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { addHeaders, headersFor } from '@tsugo/core/runtime/headers'
+import { withPrefixes } from '@tsugo/core/runtime/layer'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
@@ -311,7 +312,8 @@ export async function isListed({ manifest, routes }: Project, pathname: string):
   const name = safeDecode(pathname)
 
   for (const [i, entry] of manifest.views.entries()) {
-    const paths = await pathsOf(entry, routes.views[i]!, routes.content)
+    const own = await pathsOf(entry, routes.views[i]!, routes.content)
+    const paths = own.flatMap(path => withPrefixes(path, Boolean(entry.content), manifest.views.map(view => view.path), routes.prefixes.all))
 
     if (paths.some(path => decodeURIComponent(path) === name)) return true
   }

@@ -330,7 +330,7 @@ const entryIn = (work: string) => join(work, 'server.ts')
 
 const filesOf = ({ file, layouts, isFolder }: { file: string; layouts: string[]; isFolder?: true }) => (isFolder ? layouts : [...layouts, file])
 
-const filesOfPlugin = ({ layouts = [], components = [], server, tasks }: Plugin) => [...layouts, ...[server, tasks].filter(part => part !== undefined)].map(({ file }) => file).concat(components)
+const filesOfPlugin = ({ layouts = [], components = [], server, tasks, layer }: Plugin) => [...layouts, ...[server, tasks, layer].filter(part => part !== undefined)].map(({ file }) => file).concat(components)
 
 const bundlerOf = ({ bundler = [] }: Plugin) => bundler
 

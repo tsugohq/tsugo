@@ -3,7 +3,7 @@
 export { type Config, type CspConfig, defineConfig, env, type HeadersConfig, type PwaConfig } from '@tsugo/core/config/define'
 export { routes } from '@tsugo/core/config/routes'
 export type { ContentPage, Section } from '@tsugo/core/content/types'
-export type { ActionShape, AppShape, JsonSchema, MadePage, Plugin, PluginServer, Site } from '@tsugo/core/plugin'
+export type { ActionShape, AppShape, JsonSchema, LayerContext, LayerPlace, LayerView, MadePage, Plugin, PluginLayer, PluginServer, Site } from '@tsugo/core/plugin'
 export type { CookieOptions, Cookies } from '@tsugo/core/runtime/cookies'
 export type { Call, Part, Provided } from '@tsugo/core/runtime/check'
 export { dep, type Started } from '@tsugo/core/runtime/deps'
