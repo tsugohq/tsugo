@@ -86,7 +86,8 @@ async function buildServer(root: string, work: string, manifest: Manifest, plugi
   const files = [
     ...new Set([
       ...manifest.views.flatMap(filesOf),
-      ...[manifest.notFound, manifest.failed, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
+      ...[manifest.notFound, manifest.failed, manifest.refused, manifest.offline].flatMap(page => (page ? filesOf(page) : [])),
+      ...manifest.outages.map(({ file }) => file),
       ...[...manifest.actions, ...manifest.ofPlugins, ...manifest.tasks, ...manifest.hooks, ...manifest.deps].map(({ file }) => file).filter(file => !file.endsWith('.go')),
       ...plugins.flatMap(filesOfPlugin),
     ]),

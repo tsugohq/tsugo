@@ -73,6 +73,8 @@ export type DepEntry = { name: string; file: string }
 export type GoInitializerEntry = { file: string; go: string }
 
 /** A page without an address of its own. */
+export type OutageEntry = { status: number; file: string }
+
 export type SpecialEntry = Pick<ViewEntry, 'file' | 'layouts'>
 
 /** The only description of the app. All other parts read it, and do not read the folders. */
@@ -100,6 +102,12 @@ export type Manifest = {
 
   /** The page for an error 500. */
   failed: SpecialEntry | null
+
+  /** The page for a request that the app refuses with 406. */
+  refused: SpecialEntry | null
+
+  /** The pages that a proxy shows when the server does not answer. They have no layout. */
+  outages: OutageEntry[]
   offline: SpecialEntry | null
 }
 
@@ -115,7 +123,11 @@ const ERRORS = 'config/errors.ts'
 const RESERVED = new Set(['request', 'ip', 'requestId', 'route', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input', 'response'])
 
 /** They can only be in the first folder. */
-const PAGES = ['_404.tsx', '_500.tsx', '_offline.tsx']
+const PAGES = ['_404.tsx', '_406.tsx', '_500.tsx', '_502.tsx', '_504.tsx', '_offline.tsx']
+
+const NEED_SERVER = ['_406.tsx', '_500.tsx', '_502.tsx', '_504.tsx']
+
+const OUTAGES = [502, 504]
 
 export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }, hasDrafts = false, made: MadePages = new Map()): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
@@ -153,7 +165,9 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
   refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions, ...ofPlugins])
 
-  if (output === 'static' && known.has('_500.tsx')) throw new TsugoError(`${VIEWS}/${known.get('_500.tsx')} needs a server, but the output is "static"`)
+  const useless = output === 'static' && NEED_SERVER.find(name => known.has(name))
+
+  if (useless) throw new TsugoError(`${VIEWS}/${known.get(useless)} needs a server, but the output is "static"`)
 
   const hasErrors = existsSync(join(root, ERRORS))
 
@@ -165,7 +179,9 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
 
   const special = (file: string) => (known.has(file) ? { file: `${VIEWS}/${known.get(file)}`, layouts: layoutsOf(file, known) } : null)
 
-  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers, goInitializers, ...(hasErrors && { errors: ERRORS }), notFound: special('_404.tsx'), failed: special('_500.tsx'), offline: special('_offline.tsx') }
+  const outages = OUTAGES.flatMap(status => (known.has(`_${status}.tsx`) ? { status, file: `${VIEWS}/${known.get(`_${status}.tsx`)}` } : []))
+
+  return { views, actions, ofPlugins, tasks, redirects, subdomains, hooks, deps: depsIn(root), initializers, goInitializers, ...(hasErrors && { errors: ERRORS }), notFound: special('_404.tsx'), failed: special('_500.tsx'), refused: special('_406.tsx'), outages, offline: special('_offline.tsx') }
 }
 
 /** The lines of config/routes.ts, and then a GET for each file that no line names. */
@@ -495,7 +511,7 @@ function refuseUnknownSpecials(files: string[]) {
     }
 
     if (name.startsWith('_') && name !== '_layout.tsx' && !PAGES.includes(name)) {
-      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx, _404.tsx, _500.tsx and _offline.tsx can start with "_". Put other files outside ${VIEWS}.`)
+      throw new TsugoError(`${VIEWS}/${file}: only _layout.tsx, ${PAGES.slice(0, -1).join(', ')} and _offline.tsx can start with "_". Put other files outside ${VIEWS}.`)
     }
   }
 }

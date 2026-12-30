@@ -6,7 +6,8 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
-- **More in a new app**: `app/views/_404.tsx` and `app/views/_500.tsx`, which are yours to change, `.env.example`, and `compose.yml` next to the `Dockerfile`. The icon is the shiba. `AGENTS.md` says which page of the documentation has each subject.
+- **A page for 406, 502 and 504**: `app/views/_406.tsx` is the page when a hook or an action refuses a person with the status 406. A program still gets the first answer. `_502.tsx` and `_504.tsx` are for the proxy, when the server does not answer: `tsugo build` writes them to `out/errors/502.html` and `504.html`, with the styles inside. They render `<html>` themselves, and have no layout, no `load` and no island. In dev, `/_tsugo/502` shows one.
+- **More in a new app**: a first page with the shiba, which says what Go answers, the pages for 404, 406, 500, 502 and 504, which are yours to change, `.env.example`, and `compose.yml` next to the `Dockerfile`. `AGENTS.md` says which page of the documentation has each subject.
 - **`/up` in a new app**: `tsugo new` writes the route in `config/routes.ts`, and the action in `app/actions/up.ts`. Change it, for example to look at the database. An app without this route has the same answer as before.
 
 ### Changed

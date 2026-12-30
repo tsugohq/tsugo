@@ -155,6 +155,8 @@ export type PluginRoute = Pick<PluginEntry, 'path' | 'file' | 'folder'> & {
   answer: PluginServer['answer']
 }
 
+export type Outage = { status: number; file: string; Page: ComponentType }
+
 export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
   views: ViewRoute[]
   actions: ActionRoute[]
@@ -173,6 +175,12 @@ export type Routes = Pick<Manifest, 'redirects' | 'subdomains'> & {
 
   /** The page of the app for an error 500, if it has one. */
   failed?: Pick<ViewRoute, 'view' | 'layouts'>
+
+  /** The page of the app for a request that it refuses with 406, if it has one. */
+  refused?: Pick<ViewRoute, 'view' | 'layouts'>
+
+  /** The pages that a proxy shows when the server does not answer. */
+  outages: Outage[]
 
   /** The page that a PWA shows without a connection. */
   offline: Pick<ViewRoute, 'view' | 'layouts'>

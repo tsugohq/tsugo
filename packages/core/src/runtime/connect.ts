@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react'
+
 import { goAction } from '@tsugo/core/bridge/action'
 import type { GoRoute, GoSend } from '@tsugo/core/bridge/types'
 import type { ContentModule } from '@tsugo/core/content/compile'
@@ -113,6 +115,8 @@ export function connect(modules: Modules, manifest: Manifest, plugins: PluginPar
     content: [...pages.values()].sort(compareContent),
     notFound: special(manifest.notFound, defaultNotFound),
     failed: manifest.failed ? special(manifest.failed, defaultNotFound) : undefined,
+    refused: manifest.refused ? special(manifest.refused, defaultNotFound) : undefined,
+    outages: manifest.outages.map(({ status, file }) => ({ status, file, Page: outageOf(modules, file) })),
     offline: special(manifest.offline, defaultOffline),
   }
 }
@@ -151,6 +155,15 @@ function viewOf(modules: Modules, file: string): ViewModule {
   checkSeo(module.seo, file)
 
   return module as ViewModule
+}
+
+/** The build writes this page one time, so it has no data. */
+function outageOf(modules: Modules, file: string): ComponentType {
+  const module = read(modules, file, ['default'])
+
+  requireDefault(module, file)
+
+  return module.default as ComponentType
 }
 
 function layoutOf(modules: Modules, file: string): LayoutModule {

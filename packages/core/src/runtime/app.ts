@@ -21,6 +21,7 @@ import { isForm } from '@tsugo/core/runtime/input'
 import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
+import { outagePage } from '@tsugo/core/runtime/outage'
 import { withPerson } from '@tsugo/core/runtime/person'
 import { render } from '@tsugo/core/runtime/render'
 import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
@@ -79,6 +80,10 @@ export const HEALTH = '/up'
 /** In dev, an error shows its code. This address shows the page that the person will see. */
 export const FAILED = '/_tsugo/500'
 
+/** The same for the other pages of an error. */
+export const REFUSED = '/_tsugo/406'
+export const outagePath = (status: number) => `/_tsugo/${status}`
+
 /** The browser left before the answer. nginx uses this number too, and nobody receives it. */
 const LEFT = 499
 
@@ -87,7 +92,7 @@ const MAX_BODY = 10 * 1024 * 1024
 
 /** Connects the routes to a function that changes a Request into a Response. */
 export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_BODY, sessions, onError, onHint }: AppParts): App {
-  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, offline, content, jsxType } = routes
+  const { initializers, views, actions, ofPlugins, plugins, redirects, subdomains, notFound, failed, refused, outages, offline, content, jsxType } = routes
   const base = url && new URL(url)
   const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
@@ -165,6 +170,30 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   }
 
   const failedPage = (request: Request) => answer(request, '', {}, ctx => page({ ...failed!, hooks: NO_HOOKS }, ctx, 500))
+
+  const refusedPage = (request: Request) => answer(request, '', {}, ctx => page({ ...refused!, hooks: NO_HOOKS }, ctx, 406))
+
+  /** A hook or an action refused a person with 406. A program, and an answer that is already a page, stay as they are. */
+  const withPage = async (request: Request, response: Response) => {
+    const wantsPage = refused && response.status === 406 && request.headers.get('accept')?.includes('text/html') && !response.headers.get('content-type')?.startsWith('text/html')
+
+    if (!wantsPage) return response
+
+    const shown = await refusedPage(request).catch(async cause => {
+      await onError(cause, request)
+
+      return undefined
+    })
+
+    if (!shown) return response
+
+    // The last cookie with a name wins, and the first answer knows more.
+    for (const cookie of response.headers.getSetCookie()) shown.headers.append('set-cookie', cookie)
+
+    drop(response)
+
+    return withoutBody(request, shown)
+  }
 
   const page = async (route: Omit<ViewRoute, 'path'>, ctx: Parameters<Handler>[0], status = 200) => {
     const errors = ctx.session.takeErrors()
@@ -292,7 +321,17 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     // The worker of the browser asks for it one time, and keeps it.
     if (assets.pwa) app.get(OFFLINE, c => answer(c.req.raw, OFFLINE, {}, ctx => page({ ...offline, hooks: NO_HOOKS }, ctx)))
 
-    if (onHint && failed) app.get(FAILED, c => failedPage(c.req.raw))
+    if (onHint) {
+      if (failed) app.get(FAILED, c => failedPage(c.req.raw))
+
+      if (refused) app.get(REFUSED, c => refusedPage(c.req.raw))
+
+      for (const outage of outages) {
+        const head = assets.css.map(href => `<link rel="stylesheet" href="${href}">`).join('')
+
+        app.get(outagePath(outage.status), async () => new Response(await outagePage(outage, head), { status: outage.status, headers: { 'content-type': 'text/html; charset=utf-8' } }))
+      }
+    }
 
     const own = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
     const all = (area ? own.flatMap(item => (item.area ? item : inArea(item, area))) : own).sort((a, b) => comparePaths(a.path, b.path))
@@ -408,7 +447,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       // Only a server knows the caller.
       setCaller(request, callerOf(request))
 
-      const response = await apps[hostArea(request)]!.fetch(request)
+      const response = await withPage(request, await apps[hostArea(request)]!.fetch(request))
 
       sockets.decide(request, response)
 

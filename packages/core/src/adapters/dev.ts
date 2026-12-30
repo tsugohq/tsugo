@@ -11,7 +11,7 @@ import { loadConfig, readSettings } from '@tsugo/core/config/load'
 import { TsugoError } from '@tsugo/core/errors'
 import { OFFLINE, WORKER } from '@tsugo/core/pwa/head'
 import { devWorker } from '@tsugo/core/pwa/worker'
-import { type App, createApp, FAILED } from '@tsugo/core/runtime/app'
+import { type App, createApp, FAILED, outagePath, REFUSED } from '@tsugo/core/runtime/app'
 import { addPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { addHeaders, headersFor } from '@tsugo/core/runtime/headers'
@@ -257,7 +257,9 @@ async function answer(state: Exclude<State, { error: unknown }>, request: Reques
 }
 
 async function answerOf({ project, app, policy }: Exclude<State, { error: unknown }>, request: Request, pathname: string) {
-  if (pathname.startsWith(PUBLIC_PATH) && pathname !== FAILED) {
+  const errors = [FAILED, REFUSED, ...project.manifest.outages.map(({ status }) => outagePath(status))]
+
+  if (pathname.startsWith(PUBLIC_PATH) && !errors.includes(pathname)) {
     const file = project.files.find(({ name }) => PUBLIC_PATH + name === pathname)
 
     return file ? new Response(file.content) : new Response(null, { status: 404 })

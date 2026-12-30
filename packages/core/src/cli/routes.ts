@@ -9,7 +9,11 @@ export async function runRoutes(root: string) {
 
   if (manifest.notFound) rows.push(['GET', '404', manifest.notFound.file, ''])
 
+  if (manifest.refused) rows.push(['GET', '406', manifest.refused.file, ''])
+
   if (manifest.failed) rows.push(['GET', '500', manifest.failed.file, ''])
+
+  for (const { status, file } of manifest.outages) rows.push(['GET', `${status}`, file, 'for the proxy: out/errors'])
 
   if (manifest.offline) rows.push(['GET', 'offline', manifest.offline.file, ''])
 

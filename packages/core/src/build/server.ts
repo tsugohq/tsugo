@@ -12,6 +12,15 @@ import { AT_START } from '@tsugo/core/config/address'
 import { TsugoError } from '@tsugo/core/errors'
 import { areaOf } from '@tsugo/core/manifest/path'
 import { isGuarded } from '@tsugo/core/runtime/hooks'
+import { outagePage } from '@tsugo/core/runtime/outage'
+
+/** All the CSS in the page, because the server does not answer when a person sees it. */
+async function stylesOf({ assets, files }: Project) {
+  const css = files.filter(({ name }) => assets.css.includes(PUBLIC_PATH + name))
+  const texts = await Promise.all(css.map(({ content }) => new Response(content).text()))
+
+  return `<style>${texts.join('\n').replaceAll('</', '<\\/')}</style>`
+}
 
 /** Makes out/server, one executable, and out/public with the files for the browser. */
 export async function writeServer(project: Project, target?: string) {
@@ -45,6 +54,9 @@ export async function writeServer(project: Project, target?: string) {
   }
 
   compressFiles(folder)
+
+  // They are not in public/, because the server does not send them. A proxy takes them from here.
+  for (const outage of routes.outages) await Bun.write(join(temporary, 'errors', `${outage.status}.html`), await outagePage(outage, await stylesOf(project)))
 
   const main = join(root, '.tsugo/bundle/main.ts')
   const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes, texts })

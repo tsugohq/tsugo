@@ -67,6 +67,7 @@ test.each([
   expect(code).toBe(0)
 
   expect(existsSync(join(root, result))).toBe(true)
+  expect(existsSync(join(root, 'out/errors/502.html'))).toBe(!flags.includes('--static'))
 })
 
 test('it installs the packages, and says the next steps', async () => {
@@ -167,7 +168,7 @@ test('AGENTS.md says to an AI only what this app has', async () => {
   expect(site).not.toContain('docs/server/actions.md')
 })
 
-test('a server has what a person needs to run it, and only it has the page 500', async () => {
+test('a server has what a person needs to run it, and only it has the pages for an error of a server', async () => {
   const server = await make({ server: true })
   const site = await make({})
 
@@ -178,10 +179,11 @@ test('a server has what a person needs to run it, and only it has the page 500',
   expect(server['compose.yml']).toContain('env_file: .env')
   expect(server['README.md']).toContain('docker compose up --build')
 
-  expect(Object.keys(server)).toContain('app/views/_500.tsx')
+  for (const status of [404, 406, 500, 502, 504]) expect(Object.keys(server)).toContain(`app/views/_${status}.tsx`)
+
   expect(Object.keys(site)).toContain('app/views/_404.tsx')
 
-  for (const path of ['.env.example', 'compose.yml', 'Dockerfile', 'app/views/_500.tsx', 'go.mod']) expect(site[path]).toBeUndefined()
+  for (const path of ['.env.example', 'compose.yml', 'Dockerfile', 'app/views/_406.tsx', 'app/views/_500.tsx', 'app/views/_502.tsx', 'go.mod']) expect(site[path]).toBeUndefined()
 })
 
 test('an empty folder has .keep, and a folder with a file has none', async () => {
