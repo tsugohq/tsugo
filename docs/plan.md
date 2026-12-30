@@ -1021,3 +1021,99 @@ The name of a worker needs a prefix in the bridge, because an action is found by
 | The type of `c` | `tsugo.Ctx` has cookies, flash and an answer, which a worker does not use. A smaller type is more correct, but it is one more name |
 | `@tsugo/anway` | It has the same folder. A TypeScript worker there also exports `options`, and Go needs a form for them |
 | Limit of messages at the same time | The library has it today. Heavy computing in Go can need one of its own |
+
+## 13. Workers that call actions, and apps in a monorepo
+
+Status: a plan of 2026-12-30, from the first use of tsugo 0.27.0 in a monorepo, with an Anway worker that needs a Go library.
+Nothing here is built. The user decides the API of 13.1 and 13.2 before any code.
+
+Section 12 waited for a worker that needs a Go library. This is that case, and 13.1 is a smaller answer to it: the worker stays
+in TypeScript, and calls a Go action that exists.
+
+### 13.1 A worker calls an action
+
+Tested in a compiled app. `./server workers` starts the Go program, because `createServer` always opens the bridge, but the
+worker has no way to call it. A `fetch` to the address of the app gives `ECONNREFUSED`, because this command opens no port. It
+works only with `./server all`.
+
+**A. `http` in the worker (recommended).** The same `http` as in the context of an action, without the network. It works for Go
+and TypeScript, it has its types, and there is no new name.
+
+```ts
+export default async function perform({ job, http, signal }: Worker<typeof seal>) {
+  const sealed = await http.post('/seal', { body: { id: job.args[0] }, signal })
+
+  if (!sealed.ok) throw new Error(`seal: ${sealed.status}`)
+}
+```
+
+To decide: this call has no person and no session, and the hooks of the address run. A hook such as `signedIn` refuses the worker.
+
+**B. `go`, with the names of the actions.** It is shorter, but only for Go, and it needs a rule for the hooks.
+
+```ts
+const { bytes } = await go.seal({ id: job.args[0] })
+```
+
+**C. An import of the Go file.** It looks like a normal function, but the build and the editor both need a false module.
+
+```ts
+import seal from '@/actions/seal'
+```
+
+### 13.2 An action that only the app calls
+
+Read in the code, not tested. An action without a line in `config/routes.ts` is GET at the address of its folder
+(`manifest/scan.ts`). It refuses a browser on another site, but it accepts `curl` and other servers (`runtime/origin.ts`). So an
+action for a worker is open to all by mistake, and today the app must write a hook with a secret.
+
+**A. `origin: 'app'` (recommended).** `origin` accepts only `'any'` today, and this is its opposite. From outside, the answer is
+404. It goes well with 13.1 A.
+
+```ts
+post('/seal', 'seal', { origin: 'app' })
+```
+
+**B. A block.** Better for many actions.
+
+```ts
+internal(({ post }) => {
+  post('/seal', 'seal')
+})
+```
+
+**C. A folder.** `app/actions/_internal/seal.go` never has an address. No line is necessary, but it is one more rule to remember,
+and 13.1 A then has no address to call.
+
+### 13.3 `tsugo new` in a workspace
+
+The Dockerfile of a new app copies its own folder and runs `pnpm install --frozen-lockfile`. In a pnpm workspace the lockfile is at
+the root, so that build cannot work.
+
+- **Proposed:** with a `pnpm-workspace.yaml` in a folder above, write a Dockerfile with the root as its context and
+  `pnpm --filter`, and put the command of the build in the README.
+- **The minimum:** write no Dockerfile in that case, and show the address of the documentation.
+
+The Git repository is not a problem: `tsugo new` makes none when the folder is already in one.
+
+### 13.4 Vite 8 in a new app
+
+Seen in a workspace. `vitest()` uses `resolve.tsconfigPaths`, which needs Vite 8, and the `package.json` of a new app does not have
+`vite`. Another app of the workspace had Vite 7, Vitest used that one, and each import with `@/` failed with "Cannot find
+package". The message does not show the cause.
+
+- Add `'vite': '^8.0.0'` to `VERSIONS` and `TEST_PACKAGES` in `packages/cli/src`.
+- `vitest()` looks at the version and stops with a clear message: "tsugo needs Vite 8, and this app uses 7.3.8".
+
+### Tests
+
+- A worker calls a Go action and a TypeScript action in `tsugo dev`, with `./server all` and with `./server workers`.
+- An error of the action arrives in the worker, and the job is not confirmed.
+- A stop waits for an action that a worker called, before the bridge closes.
+- From outside, an internal action is a 404 for a browser, `curl`, and a request with a false `Origin`.
+- A new app in a workspace builds its image from the root.
+- `tsugo new` next to an app with Vite 7: the tests pass.
+
+### Order
+
+13.4 first, because it needs no decision. Then 13.1 and 13.2 together, and then 13.3.
