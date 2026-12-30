@@ -9,6 +9,7 @@ import { partsOf } from '@tsugo/core/manifest/parts'
 import { goPath, manyInGo, readGo, readGoInitializer } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 import { COMPONENT, hasUseClient, LIVE, withoutServer, withoutSuffix } from '@tsugo/core/manifest/suffix'
+import type { Limit } from '@tsugo/core/runtime/rate_limit'
 import { closest, didYouMean } from '@tsugo/core/suggest'
 
 export type ViewEntry = {
@@ -49,6 +50,7 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
 
   /** The largest body in bytes, if the route has its own. */
   maxBody?: number
+  rateLimit?: Limit
 
   /** The export of the file, if it has many functions. Without it, the default one is the action. */
   part?: string
@@ -120,7 +122,7 @@ const INITIALIZERS = 'config/initializers'
 const ERRORS = 'config/errors.ts'
 
 /** Names that the context already has. */
-const RESERVED = new Set(['request', 'ip', 'requestId', 'route', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input', 'response'])
+const RESERVED = new Set(['request', 'ip', 'requestId', 'route', 'params', 'query', 'settings', 'session', 'flash', 'cookies', 'url', 'fullUrl', 'http', 'content', 'page', 'errors', 'input', 'response', 'rate_limit'])
 
 /** They can only be in the first folder. */
 const PAGES = ['_404.tsx', '_406.tsx', '_500.tsx', '_502.tsx', '_504.tsx', '_offline.tsx']
@@ -194,8 +196,8 @@ function actionsIn(root: string, hooks: HookEntry[], drawn: Pick<Drawn, 'actions
 
   const named = new Set(lines.map(({ action }) => action))
 
-  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, formats, maxBody }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
-    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats, ...(maxBody && { maxBody }) }
+  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, formats, maxBody, rateLimit }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
+    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats, ...(maxBody && { maxBody }), ...(rateLimit && { rateLimit }) }
 
     return file.endsWith('.go') ? { ...entry, go: readGo(file, readFileSync(join(root, file), 'utf8'), go) } : entry
   }

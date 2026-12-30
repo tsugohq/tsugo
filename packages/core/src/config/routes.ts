@@ -1,6 +1,7 @@
 import { requireSize, type Size } from '@tsugo/core/config/size'
 import { TsugoError } from '@tsugo/core/errors'
 import { paramsOf } from '@tsugo/core/manifest/path'
+import { type Limit, type RateLimitOptions, requireLimit } from '@tsugo/core/runtime/rate_limit'
 
 /** In a namespace the name is shorter: admin/users/block is also users/block. The build checks the complete name. */
 type Ends<Name> = Name | (Name extends `${string}/${infer End}` ? Ends<End> : never)
@@ -19,6 +20,9 @@ export type RouteOptions = {
 
   /** The largest body that this action accepts, in place of the one in tsugo.config.ts: '200mb'. */
   maxBody?: Size
+
+  /** How many times one person can call this action: { to: 10, within: '3m' }. The next request gets the status 429. A "before" hook can change it with rate_limit.set(). */
+  rate_limit?: RateLimitOptions
 }
 
 export type RedirectOptions = {
@@ -71,6 +75,7 @@ export type RouteLine = {
 
   /** Bytes. */
   maxBody?: number
+  rateLimit?: Limit
 
   /** resources() made it without "only", so a file with many functions can be without this one. */
   isUsual?: true
@@ -155,12 +160,21 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
     return Object.fromEntries(Object.entries({ ...before.formats, ...formatsOf(own) }).filter(([name]) => names.includes(name)))
   }
 
-  const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints, maxBody } = {}) => {
+  const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints, maxBody, rate_limit } = {}) => {
     const address = addressOf(path)
 
     if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
 
-    list.push({ method, path: address, action: before.action + action, anyOrigin: origin === 'any', formats: formatsFor(address, constraints), ...(maxBody !== undefined && { maxBody: requireSize(maxBody, `${ROUTES}: "maxBody" of ${path}`) }), ...(isUsual && { isUsual }) })
+    list.push({
+      method,
+      path: address,
+      action: before.action + action,
+      anyOrigin: origin === 'any',
+      formats: formatsFor(address, constraints),
+      ...(maxBody !== undefined && { maxBody: requireSize(maxBody, `${ROUTES}: "maxBody" of ${path}`) }),
+      ...(rate_limit !== undefined && { rateLimit: requireLimit(rate_limit, `${ROUTES}: "rate_limit" of ${path}`) }),
+      ...(isUsual && { isUsual }),
+    })
   }
 
   const verb = (method: string) => verbIn(actions, method)

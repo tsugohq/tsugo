@@ -2,6 +2,20 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Unreleased
+
+### Added
+
+- **A limit of requests for each action**: `post('/orders', 'orders/create', { rate_limit: { to: 10, within: '3m' } })`, in TypeScript and Go. The next request gets the status 429 and `retry-after`. A `before` hook changes it with `rate_limit.set({ to, within, by })`, for example for each user. The count is in the memory of one server.
+
+### Changed
+
+- `rate_limit` is a name of the context, so a dep or a hook cannot use it.
+
+### Fixed
+
+- A request of the app to its own action had the limit of `maxBody` when the same address also had a `PUT`, `PATCH` or `DELETE`.
+
 ## 0.24.0 (2026-12-29)
 
 ### Added

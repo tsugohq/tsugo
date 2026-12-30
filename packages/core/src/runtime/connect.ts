@@ -197,8 +197,8 @@ function depOf(modules: Modules, file: string): Dep {
 }
 
 function actionOf(modules: Modules, entry: ActionEntry, hooksOf: (files: string[], own?: object) => HookSet, go?: Go): ActionRoute {
-  const { name, method, path, file, part, isDefault, isOpen, formats, maxBody } = entry
-  const route = { name, method, path, file, isDefault, isOpen, formats, maxBody }
+  const { name, method, path, file, part, isDefault, isOpen, formats, maxBody, rateLimit } = entry
+  const route = { name, method, path, file, isDefault, isOpen, formats, maxBody, rateLimit }
 
   if (entry.go) return { ...route, run: goAction(go!.routes.find(({ name }) => name === `${method} ${path}`)!, go!.send), hooks: hooksOf(entry.hooks) }
 

@@ -13,6 +13,7 @@ import type { Http } from '@tsugo/core/runtime/http'
 import type { InitializerFile } from '@tsugo/core/runtime/initializers'
 import type { TaskGroup } from '@tsugo/core/runtime/tasks'
 import type { Errors, Input, Schema } from '@tsugo/core/runtime/input'
+import type { RateLimit } from '@tsugo/core/runtime/rate_limit'
 import type { Reply } from '@tsugo/core/runtime/reply'
 import type { SeoExport } from '@tsugo/core/runtime/seo'
 import type { Session } from '@tsugo/core/runtime/session'
@@ -51,6 +52,9 @@ export type Context = {
 
   /** Sends a request to an action of the app as the same user: await http.get('/orders'). Its hooks run too. */
   http: Http
+
+  /** In a "before" hook, it changes the limit of the action for this request: rate_limit.set({ to: user.limit, by: user.id }). */
+  rate_limit: RateLimit
 } & Tsugo.Deps
 
 /**
@@ -143,7 +147,7 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats' | 'maxBody'> & {
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats' | 'maxBody' | 'rateLimit'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet

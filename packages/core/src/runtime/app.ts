@@ -23,6 +23,7 @@ import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
 import { outagePage } from '@tsugo/core/runtime/outage'
 import { withPerson } from '@tsugo/core/runtime/person'
+import { createCounter, limitFor, NO_RATE_LIMIT, refuseMany } from '@tsugo/core/runtime/rate_limit'
 import { render } from '@tsugo/core/runtime/render'
 import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
@@ -115,8 +116,17 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     return area ? `${base.protocol}//${area}.${base.host.replace(/^www\./, '')}` : base.origin
   }
 
-  /** The requests of the app to its own actions. They have no limit, because the app made the body. */
+  const count = createCounter()
+
+  /** The requests of the app to its own actions. They have no limit, because the app made them. */
   const own = new WeakSet<Request>()
+
+  /** A copy of a request belongs to the app too. */
+  const asOwn = <T extends Request | null>(copy: T, first: Request): T => {
+    if (copy && own.has(first)) own.add(copy)
+
+    return copy
+  }
 
   /** The action receives the cookie and the token of the user, and nothing more of the first request. */
   const toAppAs = (request: Request) => async (path: string, init: RequestInit) => {
@@ -144,7 +154,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     const url = urlOf(request)
     const { ip, id: requestId } = callerOf(request)
     const toApp = toAppAs(request)
-    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, route, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), [TO_APP]: toApp })).then(withTextType)
+    const response = await withPerson(request, () => handler({ ...deps, request, ip, requestId, route, params, query: searchParams, settings, session, cookies, response: { headers: new Headers() }, flash: flashOf(session), url, fullUrl: url + pathname + search, http: createHttp(toApp), rate_limit: NO_RATE_LIMIT, [TO_APP]: toApp })).then(withTextType)
 
     return sessions ? sessions.save(session, cookies.save(response)) : response
   }
@@ -249,7 +259,17 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       // The name is there before the hooks run, so that no hook can use it.
       ctx.input = undefined
 
+      const { chosen, rateLimit } = limitFor(route.rateLimit)
+      let wait = own.has(raw) ? 0 : undefined
+
+      ctx.rate_limit = rateLimit
+
       const response = await runHooks(route.hooks, ctx, async () => {
+        // All the "before" hooks ran, so the limit is the last one. An "around" hook can come here two times, and it is one request.
+        wait ??= waitFor(route, chosen, ctx.ip as string)
+
+        if (wait) return refuseMany(wait)
+
         const result = await runAction(route, ctx, { assets, jsxType, onHint })
 
         sockets.remember(result, raw)
@@ -275,6 +295,19 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
         throw error
       },
     )
+  }
+
+  /** Milliseconds, or 0 for a request that can continue. */
+  const waitFor = ({ method, path }: ActionRoute, { to, within, by }: ReturnType<typeof limitFor>['chosen'], ip: string): number => {
+    if (to === undefined || to === Infinity) return 0
+
+    if (within === undefined) {
+      onHint?.(`A hook gave a limit to ${method} ${path}, but no time, so the action has no limit. Put "rate_limit" in its line of config/routes.ts, for example { to: 10, within: '3m' }, or give "within" in the hook.`)
+
+      return 0
+    }
+
+    return count(`${method} ${path} ${by === undefined ? `ip ${ip}` : `by ${by}`}`, { to, within })
   }
 
   const limitOf = (route: ActionRoute) => route.maxBody ?? maxBody
@@ -333,20 +366,22 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
       }
     }
 
-    const own = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
-    const all = (area ? own.flatMap(item => (item.area ? item : inArea(item, area))) : own).sort((a, b) => comparePaths(a.path, b.path))
+    const ofArea = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
+    const all = (area ? ofArea.flatMap(item => (item.area ? item : inArea(item, area))) : ofArea).sort((a, b) => comparePaths(a.path, b.path))
 
     // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
     for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
       app.post(patternOf(path), async (c, next) => {
-        const { request: raw, isTooLarge } = limitBody(c.req.raw, Math.max(...all.filter(item => item.path === path && item.action).map(({ action }) => limitOf(action!))))
+        const first = c.req.raw
+        const largest = Math.max(...all.filter(item => item.path === path && item.action).map(({ action }) => limitOf(action!)))
+        const { request: raw, isTooLarge } = limitBody(first, own.has(first) ? Infinity : largest)
 
         if (isTooLarge()) return tooLarge()
 
         // Another route can still read it.
-        c.req.raw = raw
+        c.req.raw = asOwn(raw, first)
 
-        const request = await hiddenRequest(raw)
+        const request = asOwn(await hiddenRequest(raw), first)
 
         if (isTooLarge()) return tooLarge()
 
