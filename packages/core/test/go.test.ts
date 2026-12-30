@@ -418,6 +418,21 @@ test.each([
   expect(await exists(root, 'out/actions')).toBe(true)
 }, 180000)
 
+test('in a workspace, dev finds the Go module in the packages of the root', async () => {
+  const root = await goApp({})
+  const app = join(root, 'apps/shop')
+
+  await writeFiles(app, { ...base, ...inGo })
+
+  const dev = await createDev(app, () => {})
+  const { status } = await dev.fetch(new Request('http://localhost/'))
+
+  await dev.close()
+
+  expect(status).toBe(200)
+  expect(await read(app, 'go.mod')).toContain('=> ../../node_modules/@tsugo/core/go')
+}, 180000)
+
 test('the build stops when Go is not installed', async () => {
   const which = spyOn(Bun, 'which').mockReturnValue(null)
 

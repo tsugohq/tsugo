@@ -2,7 +2,6 @@ import { join, resolve } from 'node:path'
 
 import type { Plugin } from 'vitest/config'
 
-import { TsugoError } from '@tsugo/core/errors'
 import { useTestValues } from '@tsugo/core/testing/vitest/environment'
 
 /** The parts of an app that a test uses without an import, so Vitest cannot see that it needs them. */
@@ -48,12 +47,12 @@ export function vitest(): Plugin {
   }
 }
 
-/** Vitest also accepts an older Vite, and then each import with "@/" fails, with a message that does not say why. */
+/** Vitest also accepts an older Vite, and then an import with "@/" fails, with a message that does not say why. An app without these imports works, so this is only a warning. */
 function checkVite(version?: string) {
   if (Number.parseInt(version ?? '') >= VITE) return
 
   // Vite 6 does not say its version.
-  throw new TsugoError(`tsugo needs Vite ${VITE}, and this app uses ${version ?? 'an older one'}. In a workspace, it can be the one of another app. Add it to the devDependencies of this app: "vite": "^${VITE}.0.0"`)
+  console.warn(`! An import with "@/" needs Vite ${VITE} in the tests, and this app uses ${version ?? 'an older one'}. In a workspace, it can be the one of another app. Add it to the devDependencies of this app: "vite": "^${VITE}.0.0"`)
 }
 
 /** A folder can have a name such as "site (new)". */

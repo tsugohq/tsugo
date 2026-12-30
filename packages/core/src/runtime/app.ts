@@ -59,6 +59,8 @@ export type AppParts = {
   onHint?: (text: string) => void
 }
 
+type ToApp = (path: string, init: RequestInit) => Promise<Response>
+
 export type App = {
   fetch: (request: Request) => Promise<Response>
 
@@ -70,6 +72,9 @@ export type App = {
 
   /** Calls the actions of the app when there is no person, for example in a worker. */
   http: Http
+
+  /** The simple function below "http". */
+  toApp: ToApp
 
   /** Stops the initializers, and then the WebSockets and the connections of the plugins. The other requests can finish. */
   close: () => Promise<void>
@@ -152,7 +157,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   }
 
   /** No person made this request, so it has no cookie and no "ip". Its name in the log is new. */
-  const toAppAlone = (path: string, init: RequestInit) => toAppAs(setCaller(new Request(url ?? 'http://localhost'), { ip: '', id: crypto.randomUUID() }))(path, init)
+  const toAppAlone: ToApp = (path, init) => toAppAs(setCaller(new Request(url ?? 'http://localhost'), { ip: '', id: crypto.randomUUID() }))(path, init)
 
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, route: string, params: Record<string, string>, handler: Handler) => {
@@ -549,6 +554,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     pathOf,
     socketFor,
     http: createHttp(toAppAlone),
+    toApp: toAppAlone,
     close,
     ready: start(),
   }

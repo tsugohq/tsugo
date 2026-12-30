@@ -46,6 +46,16 @@ test('shows the orders', async () => {
 })
 ```
 
+`app.http` is a person outside the app, so an action with `origin: 'app'` answers 404. `app.internal` is the `http` that a worker receives. It calls that action too, also from the worker:
+
+```ts
+test('the worker seals the order', async () => {
+  expect(await app.internal.post('/seal', { body: { id: '1' } })).toMatchObject({ ok: true })
+
+  await perform({ job: seal('1'), http: app.internal } as Worker<typeof seal>)
+})
+```
+
 A WebSocket works in the same way. `next` waits for a message, in the order of the app:
 
 ```ts

@@ -36,7 +36,8 @@ function runnerOf(functions: Map<string, Perform>, { context, onError }: Pick<Ta
 
       if (!perform) throw new TsugoError(`No file in app/workers gets "${name}". There are: ${[...functions.keys()].join(', ')}`)
 
-      const taken = Object.keys(values).find(key => Object.hasOwn(context, key))
+      // "http" came later than the names of the apps, so the value of the app wins.
+      const taken = Object.keys(values).find(key => key !== 'http' && Object.hasOwn(context, key))
 
       if (taken !== undefined) throw new TsugoError(`${CONFIG} gives "${taken}" to run(), and the app already has a dep or a value with this name`)
 

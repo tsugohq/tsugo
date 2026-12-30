@@ -4,9 +4,21 @@ import type { Message } from '@tsugo/core/testing/app/process'
 import { openSocket, type TestSocket } from '@tsugo/core/testing/app/socket'
 import type { Running } from '@tsugo/core/testing/app/starter'
 
+/** The header with the key of the app. This file runs in Vitest, so it does not load the server. */
+export const AS_APP = 'x-tsugo-test-app'
+
 export type Visitor = {
   /** Sends a request to an action, in TypeScript or in Go: await app.http.post('/orders', { body: { size: 1 } }). */
   http: Http
+
+  /**
+   * The `http` that a worker receives. The app itself makes the request, without a person, so it also calls an action with the
+   * origin "app".
+   *
+   * @example
+   * await perform({ job, http: app.internal } as Worker<typeof seal>)
+   */
+  internal: Http
 
   /** Opens a page: await app.get('/orders?month=2026-12'). It does not follow a redirect, so a test can see it. */
   get: (address: string, options?: { headers?: HeadersInit }) => Promise<Response>
@@ -33,7 +45,7 @@ export async function findApp(starter: string): Promise<Running> {
 }
 
 /** One person with one browser: it keeps its cookies, so it stays signed in. */
-export function createVisitor({ address, site }: Running): Visitor {
+export function createVisitor({ address, site, key }: Running): Visitor {
   const jars = new Map<string, Map<string, string>>()
 
   const open = (to: string, own?: HeadersInit) => {
@@ -62,6 +74,15 @@ export function createVisitor({ address, site }: Running): Visitor {
 
   return {
     http: createHttp(send),
+
+    internal: createHttp((to, init) => {
+      const headers = new Headers(init.headers)
+
+      headers.set(AS_APP, key)
+
+      return fetch(address + to, { redirect: 'manual', ...init, headers })
+    }),
+
     get: (to, { headers } = {}) => send(to, { headers: { accept: 'text/html', ...Object.fromEntries(new Headers(headers)) } }),
 
     socket(to) {

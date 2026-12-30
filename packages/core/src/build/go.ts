@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative } from 'node:path'
 
 import { Glob } from 'bun'
 
@@ -118,6 +118,15 @@ async function readMod(root: string): Promise<string> {
   return (await file.exists()) ? file.text() : ''
 }
 
+/** The path of the Go module of tsugo. In a workspace, npm and Yarn 1 put the packages in the root: "../../node_modules/…". */
+function moduleFolder(root: string): string {
+  for (let folder = root; folder !== dirname(folder); folder = dirname(folder)) {
+    if (existsSync(join(folder, FOLDER))) return folder === root ? `./${FOLDER}` : relative(root, join(folder, FOLDER)).replaceAll('\\', '/')
+  }
+
+  return `./${FOLDER}`
+}
+
 /** Makes go.mod, or adds the Go module of tsugo to the one that the app has. The app keeps it in Git. */
 async function addModule(root: string) {
   needGo()
@@ -127,7 +136,7 @@ async function addModule(root: string) {
   const steps = [
     // Without the second step, Go writes its exact version, and an image with an earlier one refuses the app.
     ...(isNew ? [['mod', 'init', `example.com/${basename(root).replaceAll(/[^\w.-]/g, '-')}`], ['mod', 'edit', '-go=1.27']] : []),
-    ['mod', 'edit', `-require=${MODULE}@v0.0.0`, `-replace=${MODULE}=./${FOLDER}`],
+    ['mod', 'edit', `-require=${MODULE}@v0.0.0`, `-replace=${MODULE}=${moduleFolder(root)}`],
     ['mod', 'tidy'],
   ]
 
@@ -179,7 +188,8 @@ ${routes.join('\n')}
 /** Go is slow to start when nothing changed, so tsugo looks at the files itself. */
 async function hashOf(root: string): Promise<string> {
   const own = [...new Glob('**/*.go').scanSync(root)].filter(file => !OUTSIDE.test(file) && !file.endsWith('_test.go'))
-  const library = [...new Glob('**/*.{go,mod}').scanSync(join(root, FOLDER))].map(file => `${FOLDER}/${file}`)
+  const module = moduleFolder(root)
+  const library = [...new Glob('**/*.{go,mod}').scanSync(join(root, module))].map(file => `${module}/${file}`)
   const files = [...own, ...library, 'go.mod', 'go.sum', MAIN].sort()
   const hash = new Bun.CryptoHasher('sha256').update(`CGO_ENABLED=${process.env.CGO_ENABLED ?? ''}\n`)
 

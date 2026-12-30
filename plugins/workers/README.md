@@ -68,7 +68,7 @@ export default ({ rabbit }: Initializer): Workers => ({
 `run` has two values:
 
 1. **The name.** `email.welcome` runs `app/workers/email/welcome.ts`.
-2. **What the function receives**, by name, as with a dep or a hook. The names are yours: `data`, `job`, `signal`. A name that the app already has, such as a dep or `http`, is an error.
+2. **What the function receives**, by name, as with a dep or a hook. The names are yours: `data`, `job`, `signal`. A name that the app already has, such as a dep, is an error. Only a value with the name `http` replaces the one of tsugo.
 
 The function says in `Worker` what it needs:
 
@@ -135,4 +135,4 @@ At a stop, tsugo calls the `stop` of each worker, and closes the deps after that
 await perform({ data: { userId: 'ana' }, mailer } as Worker<{ data: Welcome }>)
 ```
 
-`await tsugo()` from `@tsugo/core/testing` does not run the workers.
+`await tsugo()` from `@tsugo/core/testing` does not run the workers. For a worker that calls an action, its `app.internal` is the `http` to give: `perform({ …, http: app.internal })`.

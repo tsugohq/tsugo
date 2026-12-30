@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { Message } from '@tsugo/core/testing/app/process'
 
-export type Running = { address: string; site: string }
+export type Running = { address: string; site: string; key: string }
 
 const SCRIPT = join(import.meta.dir, 'process.ts')
 

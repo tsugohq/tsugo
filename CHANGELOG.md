@@ -8,14 +8,16 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 - **A worker calls an action of the app**, in TypeScript or in Go: `http.post('/seal', { body, signal })`, with the `http` that a function in `app/workers` now receives. It needs no port, so it also works with `./server workers`. The call has no person and no session, and the hooks of the address run. As in an action, `http` does not throw: look at `ok`, or the job ends as if the work were done.
 - **`origin: 'app'`** in `config/routes.ts` is for an action that only the app calls, with `http` in an action, a page or a worker: `post('/seal', 'seal', { origin: 'app' })`. From outside, the address does not exist: 404 for a browser, `curl` and an island. An island that calls it stops the build, `openapi()` does not show it, and `tsugo routes` says "only the app".
+- **`app.internal`** in a test, from `await tsugo()`, is the `http` that a worker receives, so it also calls an action with `origin: 'app'`.
 
 ### Changed
 
-- **The tests of an app need Vite 8**, and `tsugo new` and `tsugo test setup` now add `vite` to the `package.json`. Vitest also accepts Vite 7, and in a workspace it can find the one of another app. `vitest()` now stops and says which version it found. Before, each import with `@/` failed with "Cannot find package".
-- `http` is a name of the context of a worker, so `config/workers.ts` cannot give a value with this name to `run`.
+- `tsugo new` and `tsugo test setup` add Vite 8 to the `package.json`. An import with `@/` in a test needs it, but Vitest also accepts Vite 7, and in a workspace it can find the one of another app. Then `vitest()` now shows a warning with the version. Before, there was only "Cannot find package".
+- **`tsugo new` in a workspace** of pnpm, npm, Yarn 1 or Bun writes a `Dockerfile` that starts from the root of the repository, where the lockfile is, and `compose.yml` uses it. Its `Dockerfile.dockerignore` keeps the `.env` files of all the packages out of the image. An app that you already have does not change.
 
 ### Fixed
 
+- `tsugo new` and the first Go file of an app failed in a workspace of npm or Yarn 1, because `go.mod` did not find `@tsugo/core` in the root.
 - In dev, an error in an action that the app called with `http` was lost: the caller got the reason `network`, and the terminal showed nothing. Now the terminal shows the error, and the caller gets the status 500, as in production.
 
 ## 0.27.0 (2026-12-30)

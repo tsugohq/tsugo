@@ -26,6 +26,7 @@ export default routes(({ get, post }) => {
   get('/broken', 'broken')
   get('/chat', 'chat')
   get('/echo', 'echo')
+  post('/seal', 'seal', { origin: 'app' })
 })
 `,
   'app/types.d.ts': 'declare namespace Tsugo {\n  interface Session { id: string }\n}\n',
@@ -33,6 +34,7 @@ export default routes(({ get, post }) => {
   'app/actions/in.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ session }: Action) => { session.set('id', 'ana') }\n`,
   'app/actions/out.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ session }: Action) => { session.clear() }\n`,
   'app/actions/me.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ session }: Action) => ({ id: session.get('id') ?? null })\n`,
+  'app/actions/seal.ts': `import type { Action } from '@tsugo/core'\n\nexport default ({ input, session, url }: Action) => ({ input, user: session.get('id') ?? null, url })\n`,
   'app/actions/broken.ts': `export default () => { throw new Error('the reason') }\n`,
   'app/hooks/chat.ts': `import type { Context } from '@tsugo/core'
 

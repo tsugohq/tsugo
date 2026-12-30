@@ -40,6 +40,18 @@ describe('the app of a server', () => {
     expect(await http.post('/total' as never, { body: { items: [1, 2, 3] } } as never)).toMatchObject({ ok: true, data: { total: 6 } })
   })
 
+  test('an internal action answers only the app itself', async () => {
+    const { http, internal } = createVisitor(app)
+    const options = { body: { id: 'a' } } as never
+
+    await http.post('/in' as never)
+
+    expect(await http.post('/seal' as never, options)).toMatchObject({ ok: false, status: 404 })
+    expect(await internal.post('/seal' as never, options)).toMatchObject({ ok: true, data: { user: null, url: 'https://shop.example.com' } })
+    expect(await internal.post('/total' as never, { body: { items: [1, 2] } } as never)).toMatchObject({ ok: true, data: { total: 3 } })
+    expect(await internal.get('/broken' as never)).toMatchObject({ ok: false, status: 500 })
+  })
+
   test('each visitor has its own session, and the sign-out removes it', async () => {
     const ana = createVisitor(app)
     const other = createVisitor(app)

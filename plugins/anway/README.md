@@ -190,4 +190,4 @@ export default ({ anway }: Initializer) => ({
 await perform({ job: welcome('ana'), mailer, signal: new AbortController().signal } as Worker<typeof welcome>)
 ```
 
-`await tsugo()` from `@tsugo/core/testing` does not run the workers.
+`await tsugo()` from `@tsugo/core/testing` does not run the workers. For a worker that calls an action, its `app.internal` is the `http` to give: `perform({ …, http: app.internal })`.

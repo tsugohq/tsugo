@@ -11,6 +11,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import { createApp } from '@tsugo/core/runtime/app'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { createSessions } from '@tsugo/core/runtime/session'
+import { AS_APP } from '@tsugo/core/testing/app/visitor'
 
 export type Served = {
   /** Where the server listens. */
@@ -18,6 +19,9 @@ export type Served = {
 
   /** The public address of the app, from the config. */
   site: string
+
+  /** A request with this value in the header AS_APP comes from the app itself, as one of a worker. */
+  key: string
   close: () => Promise<void>
 }
 
@@ -49,8 +53,19 @@ export async function serve(root: string, env: Record<string, string | undefined
     throw error
   })
 
+  const key = crypto.randomUUID()
+
   async function fetch(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url)
+    const { pathname, search } = new URL(request.url)
+
+    if (request.headers.get(AS_APP) === key) {
+      const headers = new Headers(request.headers)
+
+      for (const name of [AS_APP, 'host']) headers.delete(name)
+
+      return app.toApp(pathname + search, { method: request.method, headers, body: request.body, signal: request.signal })
+    }
+
     const made = files.find(({ name }) => PUBLIC_PATH + name === pathname)
 
     if (made) return new Response(made.content)
@@ -78,7 +93,7 @@ export async function serve(root: string, env: Record<string, string | undefined
     await closeApp()
   }
 
-  return { address: server.url.origin, site: url, close }
+  return { address: server.url.origin, site: url, key, close }
 }
 
 function settingsOf(...[config, env]: Parameters<typeof readSettings>) {

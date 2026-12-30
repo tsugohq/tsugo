@@ -1025,8 +1025,8 @@ The name of a worker needs a prefix in the bridge, because an action is found by
 ## 13. Workers that call actions, and apps in a monorepo
 
 Status: a plan of 2026-12-30, from the first use of tsugo 0.27.0 in a monorepo, with an Anway worker that needs a Go library.
-Decided by the user on the same day: `http` in the worker, and `origin: 'app'`. 13.1, 13.2 and 13.4 are built, after 0.27.0.
-13.3 is not built.
+Decided by the user on the same day: `http` in the worker, and `origin: 'app'`. All of it is built, after 0.27.0, and an app of
+0.27.0 works without a change.
 
 Section 12 waited for a worker that needs a Go library. This is that case, and 13.1 is a smaller answer to it: the worker stays
 in TypeScript, and calls a Go action that exists.
@@ -1050,6 +1050,7 @@ export default async function perform({ job, http, signal }: Worker<typeof seal>
 - `http` does not throw. A worker that does not look at `ok` confirms the job, and the work is lost. The READMEs say it first.
 - The call has no person and no session, and the hooks of the address run, as when an action calls another one. A hook such as
   `signedIn` refuses the worker, so the action needs an address without it.
+- A value with the name `http` that `config/workers.ts` already gives to `run` replaces this one, so no app breaks.
 - `createApp` gives this `http`, and `startTasks` puts it in the context, so each plugin with `tasks` has it.
 - In dev, an error of an action that the app called was lost, with the reason `network`. Now the terminal shows it, and the caller
   gets 500, as in production.
@@ -1071,37 +1072,33 @@ post('/seal', 'seal', { origin: 'app' })
 - `Tsugo.InternalActions` has their addresses, and the `http` of an island does not accept them. `openapi()` does not show them.
 - `maxBody` and `rate_limit` stop the build here, because a request of the app has no limit.
 - **What stays open:** without the line, the action is still public. `tsugo routes` shows "only the app" next to the others.
-- **What is missing:** in a test, `app.http` is a person outside, so it gets 404 too. A test of the action calls its function, and
-  a test of a worker gives it a false `http`.
+- In a test, `app.http` is a person outside, so it gets 404 too. `app.internal` is the `http` of a worker.
 
 Not chosen: a block `internal(...)`, which can come later for many actions, and a folder `app/actions/_internal`. The folder needs
 no line, but then 13.1 has no address to call.
 
-### 13.3 `tsugo new` in a workspace
+### 13.3 `tsugo new` in a workspace (built)
 
-The Dockerfile of a new app copies its own folder and runs `pnpm install --frozen-lockfile`. In a pnpm workspace the lockfile is at
-the root, so that build cannot work. The workspaces of npm, Yarn 1 and Bun can have the same problem. For Yarn 2 and later, the new
-app has its own empty `yarn.lock`, so it is not a part of the workspace.
+The Dockerfile of a new app copied its own folder and ran `pnpm install --frozen-lockfile`. In a workspace the lockfile is at the
+root, so that build could not work.
 
-- **Proposed:** in a workspace, write a Dockerfile with the root as its context and `pnpm --filter`, and put the command of the
-  build in the README.
-- Docker then reads the `.dockerignore` of the root, and not the one of the app, so `.env` files could go in the build. A file
-  `Dockerfile.dockerignore` next to the Dockerfile wins over the one of the root, with BuildKit.
-- `compose.yml` has `build: .`, so it needs the new context and the path of the Dockerfile.
-- **The minimum:** write no Dockerfile and no `compose.yml` in that case, and show the address of the documentation.
+- `tsugo new` looks for the workspace above the app, and if one of its patterns names the folder. If not, the app has its own
+  lockfile, and nothing changes. For Yarn 2 and later, the new app has an empty `yarn.lock`, so it is never a part of one.
+- The Dockerfile has the root as its context. With pnpm, `--filter shop...` installs and builds the app and the packages that it
+  uses. With npm, Yarn 1 and Bun, it installs all, and builds only the app.
+- `Dockerfile.dockerignore` is in place of `.dockerignore`: Docker reads the file of the root, but one with the name of the
+  Dockerfile wins. It keeps the `.env` files of all the packages out. It needs BuildKit, the default since Docker 23.
+- Found in the trial: with npm and Yarn 1, `tsugo new` itself stopped, because `@tsugo/core` is in the root and `go.mod` did not
+  find it. Yarn 1 also ignores a package without a version.
 
-The Git repository is not a problem: `tsugo new` makes none when the folder is already in one.
+Tested by hand on 2026-12-30, with the packages of this repository: a new app in a workspace of pnpm, npm, Yarn 1 and Bun builds
+its image, and the Go action answers.
 
 ### 13.4 Vite 8 in a new app (built)
 
 `vitest()` uses `resolve.tsconfigPaths`, which needs Vite 8, and Vitest 5 also accepts Vite 6 and 7. Another app of the workspace
 had Vite 7, Vitest used that one, and each import with `@/` failed with "Cannot find package".
 
-- `vite` is in `VERSIONS` and `TEST_PACKAGES`, so `tsugo new` and `tsugo test setup` add it. It is also an optional peer of
-  `@tsugo/core`, so the package manager can warn.
-- `vitest()` reads the version and stops: "tsugo needs Vite 8, and this app uses 7.3.8".
-
-### Tests for 13.3
-
-- A new app in a workspace builds its image from the root, and no `.env` file is in the build.
-- `tsugo new` next to an app with Vite 7: the tests pass.
+- `vite` is in `VERSIONS` and `TEST_PACKAGES`, so `tsugo new` and `tsugo test setup` add it.
+- `vitest()` reads the version and shows a warning. It does not stop, and `vite` is not a peer of `@tsugo/core`, because an app
+  without `@/` in its tests works with Vite 7 today.

@@ -72,6 +72,19 @@ test('a name without a file, and a value with the name of a dep, are errors', as
   expect(sent).toHaveLength(2)
 })
 
+test('the function gets the http of the app, and a value of the app with this name wins', async () => {
+  const { runs, worker } = fake()
+  const seen: unknown[] = []
+  const http = { post: () => 'tsugo' }
+
+  await start({ tasks: [task('pay', ({ http }) => seen.push(http))], context: { ...context, http } as never, config: async () => ({ main: worker('main') }) })
+
+  await runs.main!('pay')
+  await runs.main!('pay', { http: 'mine' })
+
+  expect(seen).toEqual([http, 'mine'])
+})
+
 test('the command can ask for one worker', async () => {
   const { runs, worker } = fake()
   const workers = { fast: worker('fast'), heavy: worker('heavy') }

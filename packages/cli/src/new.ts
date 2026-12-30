@@ -3,9 +3,14 @@ import { basename, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { filesOf, type Options } from '@tsugo/cli/files'
+import { findUp } from '@tsugo/cli/find_up'
 import { install } from '@tsugo/cli/install'
 import { type Env, find, managerOf } from '@tsugo/cli/manager'
 import { Mistake } from '@tsugo/cli/mistake'
+import { workspaceOf } from '@tsugo/cli/workspace'
+
+/** The Go module of tsugo is in its npm package. */
+const CORE = 'node_modules/@tsugo/core/go'
 
 const HELP = `Usage: tsugo new <name> [options]
 
@@ -43,7 +48,7 @@ export async function runNew(args: string[], cwd: string, env: Env = process.env
   const manager = managerOf(env)
   const { tailwind = false, docs = false } = values
   const server = !values.static
-  const options: Options = { server, tailwind, docs, manager }
+  const options: Options = { server, tailwind, docs, manager, workspace: workspaceOf(root, manager) }
 
   checkName(name)
   checkFolder(root, target)
@@ -64,7 +69,10 @@ export async function runNew(args: string[], cwd: string, env: Env = process.env
     await install(manager.install, root, env)
 
     // The Go module is in the npm package, so this is after the install.
-    if (server) await install('go mod tidy', root, env)
+    if (server) {
+      await pointToCore(root)
+      await install('go mod tidy', root, env)
+    }
   }
 
   await makeRepository(root, env)
@@ -94,6 +102,17 @@ function checkFolder(root: string, target: string) {
   const files = readdirSync(root).filter(name => !['.git', '.DS_Store'].includes(name))
 
   if (files.length) throw new Mistake(`${target} is not empty: it has ${files.slice(0, 3).join(', ')}${files.length > 3 ? ' and more' : ''}. Choose another name.`)
+}
+
+/** In a workspace, npm and Yarn 1 put the packages in the root, and go.mod has the path of the Go module. */
+async function pointToCore(root: string) {
+  const folder = findUp(root, CORE)
+
+  if (!folder || folder === root) return
+
+  const file = Bun.file(join(root, 'go.mod'))
+
+  await file.write((await file.text()).replace(`./${CORE}`, relative(root, join(folder, CORE)).replaceAll('\\', '/')))
 }
 
 /** Git is not necessary, so its absence is not an error. */

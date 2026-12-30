@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test'
 import { dirname, join } from 'node:path'
 
 import { createVisitor, findApp } from '@tsugo/core/testing/app/visitor'
@@ -101,11 +101,17 @@ test('the plugin keeps the folders of the user, and escapes the folder of the ap
   expect(config({ root: place }).test.forceRerunTriggers).toContain(`${root}/shop \\(new\\)/app/**`)
 })
 
-test('an older Vite stops with a message that says what to install', () => {
-  expect(() => configWith('7.3.8')({})).toThrow('tsugo needs Vite 8, and this app uses 7.3.8.')
-  expect(() => configWith()({})).toThrow('tsugo needs Vite 8, and this app uses an older one.')
-  expect(() => configWith('7.3.8')({})).toThrow('"vite": "^8.0.0"')
-  expect(() => configWith('10.0.0')({})).not.toThrow()
+test('an older Vite gets a warning that says what to install, and the tests still run', () => {
+  const warn = spyOn(console, 'warn').mockImplementation(() => {})
+
+  for (const version of ['7.3.8', undefined, '8.0.0', '10.0.0']) expect(configWith<object>(version)({}).test).toBeDefined()
+
+  const lines = warn.mock.calls.map(String)
+
+  warn.mockRestore()
+
+  expect(lines).toEqual([expect.stringContaining('this app uses 7.3.8.'), expect.stringContaining('this app uses an older one.')])
+  expect(lines[0]).toContain('"vite": "^8.0.0"')
 })
 
 test('a slow computer has time to start the app, and the limits of the user win', () => {
