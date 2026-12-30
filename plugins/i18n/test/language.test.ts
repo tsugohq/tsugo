@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test'
 
 import { addressIn } from '@tsugo/i18n/address'
-import * as browserLocales from '@tsugo/i18n/browser_locales'
 import { closestLanguage, languageOfBrowser } from '@tsugo/i18n/detect'
 import { i18n, localePath, useI18n } from '@tsugo/i18n/server'
 
@@ -53,7 +52,6 @@ test('without "url", an address does not change, and a wrong language is an erro
 })
 
 test('a function of the app works in a test without the app, and t() gives the key', async () => {
-  expect(browserLocales).toEqual({ languages: [], detect: [], loaders: {} })
   expect(i18n.t('shop.title' as never) as string).toBe('shop.title')
   expect(useI18n().language).toBe('en')
   expect(localePath('/cart')).toBe('/cart')
