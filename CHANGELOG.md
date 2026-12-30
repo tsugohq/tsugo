@@ -2,6 +2,16 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Unreleased
+
+### Added
+
+- **`/up` in a new app**: `tsugo new` with `--server` or `--go` writes the route in `config/routes.ts`, and the action in `app/actions/up.ts`. Change it, for example to look at the database. An app without this route has the same answer as before.
+
+### Fixed
+
+- `/up` answers also when the name of the server is not valid in an address. A container with a name such as `web.5185` got the status 400 from the check of Caddy, so the proxy sent nobody to it. Other addresses still get 400.
+
 ## 0.23.0 (2026-12-29)
 
 ### Added

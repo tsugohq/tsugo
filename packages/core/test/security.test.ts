@@ -164,3 +164,27 @@ test('no page of Bun with code goes to the browser', async () => {
     await close()
   }
 })
+
+test('/up answers with a host that is not valid, and the other addresses do not', async () => {
+  const asked: string[] = []
+
+  const server = openPort({ port: 0, hostname: '127.0.0.1', idleTimeout: 0, socketFor: () => undefined, fetch: request => {
+    asked.push(`${request.method} ${new URL(request.url).pathname}`)
+
+    return new Response('ok')
+  } })
+
+  const statusOf = async (path: string, host: string, method = 'GET') => (await fetch(`http://127.0.0.1:${server.port}${path}`, { method, headers: { host } })).status
+
+  for (const host of ['web.5185:3000', 'a b']) {
+    expect(await statusOf('/up', host)).toBe(200)
+    expect(await statusOf('/up?a=1', host, 'HEAD')).toBe(200)
+    expect(await statusOf('/up', host, 'POST')).toBe(400)
+    expect(await statusOf('/upper', host)).toBe(400)
+    expect(await statusOf('/', host)).toBe(400)
+  }
+
+  expect(asked).toEqual(['GET /up', 'HEAD /up', 'GET /up', 'HEAD /up'])
+
+  await server.stop(true)
+})

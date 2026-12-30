@@ -1,4 +1,5 @@
 import type { Socket, SocketEvents } from '@tsugo/core/plugin'
+import { HEALTH } from '@tsugo/core/runtime/app'
 import { callerOf, ID_HEADER, readCaller, setCaller } from '@tsugo/core/runtime/caller'
 import { drop } from '@tsugo/core/runtime/drop'
 import { type Connection, type Events, eventsOf, isUpgrade, type Message } from '@tsugo/core/runtime/socket'
@@ -72,11 +73,13 @@ export function openPort({ fetch, socketFor, onError = error => console.error(er
       return new Response('Something went wrong', { status: 500 })
     },
 
-    async fetch(request, server) {
-      // The header "host" is missing or not valid.
-      if (!URL.canParse(request.url)) return new Response(null, { status: 400 })
+    async fetch(received, server) {
+      const request = URL.canParse(received.url) ? received : healthOf(received)
 
-      setCaller(request, readCaller(request, server.requestIP(request)?.address, ipHeader))
+      // The header "host" is missing or not valid.
+      if (!request) return new Response(null, { status: 400 })
+
+      setCaller(request, readCaller(request, server.requestIP(received)?.address, ipHeader))
 
       const ofPlugin = isUpgrade(request) ? await socketFor(request) : undefined
 
@@ -119,6 +122,22 @@ export function openPort({ fetch, socketFor, onError = error => console.error(er
       close: connection => run(connection, events => events.close()),
     },
   })
+}
+
+/**
+ * A proxy can ask with the name of the container, and "web.5185" is not valid: a last part with only numbers must be an
+ * IPv4 address. The answer of /up does not depend on the host, so a server that works must not look broken.
+ */
+function healthOf({ url, method, headers: sent }: Request) {
+  const path = url.replace(/^\w+:\/\/[^/?]*/, '').split('?')[0]
+
+  if (path !== HEALTH || !['GET', 'HEAD'].includes(method)) return undefined
+
+  const headers = new Headers(sent)
+
+  headers.set('host', 'localhost')
+
+  return new Request(`http://localhost${HEALTH}`, { method, headers })
 }
 
 function connectionOf(connection: Bun.ServerWebSocket<Data>): Connection {
