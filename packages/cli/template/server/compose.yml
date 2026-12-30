@@ -1,0 +1,7 @@
+# The production image on your computer or on one server: docker compose up --build
+services:
+  web:
+    build: .
+    env_file: .env
+    ports: ['3000:3000']
+    restart: unless-stopped

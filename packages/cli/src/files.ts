@@ -6,7 +6,7 @@ import { agentsOf } from '@tsugo/cli/agents'
 import type { Manager } from '@tsugo/cli/manager'
 import { pick } from '@tsugo/cli/versions'
 
-export type Options = { server: boolean; go: boolean; tailwind: boolean; docs: boolean; manager: Manager }
+export type Options = { server: boolean; tailwind: boolean; docs: boolean; manager: Manager }
 
 /** Testing Library for React needs the one for the DOM, and does not bring it. */
 export const TEST_PACKAGES = ['@testing-library/dom', '@testing-library/react', 'happy-dom', 'vitest'] as const
@@ -18,15 +18,14 @@ const TEMPLATE = join(import.meta.dir, '../template')
 const PLACEHOLDER = 'my-app'
 
 /** npm does not put a .gitignore in a package, so these files have no dot in the template. */
-const HIDDEN = ['gitignore', 'dockerignore']
+const HIDDEN = ['gitignore', 'env.example']
 
 /** All the files of a new app: name and text. */
 export async function filesOf(name: string, options: Options): Promise<Record<string, string>> {
-  const { server, go, tailwind, docs, manager } = options
-  const example = server ? ['any_server', go ? 'go' : 'server'] : []
+  const { server, tailwind, docs, manager } = options
 
   // A later folder replaces the files of an earlier one.
-  const files = Object.assign({}, ...(await Promise.all(['base', ...example, ...(docs ? ['docs'] : [])].map(readFolder)))) as Record<string, string>
+  const files = Object.assign({}, ...(await Promise.all(['base', ...(server ? ['server'] : []), ...(docs ? ['docs'] : [])].map(readFolder)))) as Record<string, string>
 
   // Git keeps a folder only if it has a file, so an empty one has .keep.
   for (const path of Object.keys(files)) {
@@ -67,7 +66,7 @@ async function readFolder(folder: string) {
 }
 
 /** All the packages of tsugo have the same version. */
-async function packageOf(name: string, { server, go, tailwind, docs, manager }: Options) {
+async function packageOf(name: string, { server, tailwind, docs, manager }: Options) {
   const { version } = await Bun.file(join(import.meta.dir, '../package.json')).json()
 
   return {
@@ -84,7 +83,7 @@ async function packageOf(name: string, { server, go, tailwind, docs, manager }: 
       '@tsugo/core': version,
       ...(docs ? { '@tsugo/docs': version } : {}),
       ...(server ? { '@tsugo/turbo': version } : {}),
-      ...pick('react', 'react-dom', ...(server && !go ? (['zod'] as const) : [])),
+      ...pick('react', 'react-dom', ...(server ? (['zod'] as const) : [])),
     },
 
     devDependencies: {
@@ -119,7 +118,7 @@ function configOf(name: string, { server, tailwind, docs }: Options): string {
     .join('\n')
 }
 
-function dockerfile({ go, manager }: Options): string {
+function dockerfile({ manager }: Options): string {
   const install = {
     pnpm: `RUN npm install --global pnpm@${manager.version}\n\nWORKDIR /app\nCOPY . .\nRUN pnpm install --frozen-lockfile`,
     npm: 'WORKDIR /app\nCOPY . .\nRUN npm ci',
@@ -128,17 +127,16 @@ function dockerfile({ go, manager }: Options): string {
   }
 
   const blocks = [
-    go && 'FROM golang:1.27 AS go',
+    'FROM golang:1.27 AS go',
     `FROM oven/bun:${Bun.version}-slim AS bun`,
     'FROM node:24-slim AS build',
     'COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun',
-    go &&
-      [
-        '# Go downloads its modules over HTTPS, and this image has no certificates.',
-        'COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/',
-        'COPY --from=go /usr/local/go /usr/local/go',
-        'ENV PATH=$PATH:/usr/local/go/bin',
-      ].join('\n'),
+    [
+      '# Go downloads its modules over HTTPS, and this image has no certificates.',
+      'COPY --from=go /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/',
+      'COPY --from=go /usr/local/go /usr/local/go',
+      'ENV PATH=$PATH:/usr/local/go/bin',
+    ].join('\n'),
     install[manager.name],
     `RUN ${manager.run('build')}`,
     'FROM gcr.io/distroless/cc-debian12:nonroot',
@@ -146,5 +144,5 @@ function dockerfile({ go, manager }: Options): string {
     '# It needs SESSION_SECRET, with 32 characters or more, and APP_URL, the public address: https://example.com\nEXPOSE 3000\nCMD ["./server"]',
   ]
 
-  return `${blocks.filter(Boolean).join('\n\n')}\n`
+  return `${blocks.join('\n\n')}\n`
 }

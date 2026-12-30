@@ -37,21 +37,20 @@ const read = (...path: string[]) => Bun.file(join(...path)).text()
 const printed = () => log.mock.calls.join('\n')
 
 const make = (options: Partial<Options>, manager = 'pnpm/12.8.1') =>
-  filesOf('shop', { server: false, go: false, tailwind: false, docs: false, manager: managerOf(agent(manager)), ...options })
+  filesOf('shop', { server: false, tailwind: false, docs: false, manager: managerOf(agent(manager)), ...options })
 
 test.each([
-  ['a static site', [], 'out/index.html'],
-  ['a server', ['--server'], 'out/server'],
-  ['a server with Go', ['--go'], 'out/actions'],
-  ['a site with all the plugins', ['--tailwind', '--docs'], 'out/docs.html'],
-  ['a server with all the plugins', ['--server', '--tailwind', '--docs'], 'out/server'],
+  ['a server', [], 'out/actions'],
+  ['a server with all the plugins', ['--tailwind', '--docs'], 'out/server'],
+  ['a static site', ['--static'], 'out/index.html'],
+  ['a static site with all the plugins', ['--static', '--tailwind', '--docs'], 'out/docs.html'],
 ])('%s builds, its types are correct, and its tests pass', async (_, flags, result) => {
   const cwd = place()
   const root = join(cwd, 'shop')
 
   await runNew(['shop', '--skip-install', ...flags], cwd, agent('pnpm/12.8.1'))
 
-  if (flags.includes('--go')) {
+  if (!flags.includes('--static')) {
     mkdirSync(join(root, 'node_modules/@tsugo'), { recursive: true })
     symlinkSync(join(packages, 'core'), join(root, 'node_modules/@tsugo/core'))
 
@@ -78,7 +77,7 @@ test('it installs the packages, and says the next steps', async () => {
 
   chmodSync(join(cwd, 'bin/pnpm'), 0o755)
 
-  await runNew(['shop'], cwd, agent('pnpm/12.8.1', `${join(cwd, 'bin')}:${PATH}`))
+  await runNew(['shop', '--static'], cwd, agent('pnpm/12.8.1', `${join(cwd, 'bin')}:${PATH}`))
 
   expect(await read(cwd, 'shop/installed')).toBe('install\n')
   expect(printed()).toEndWith('✓ shop is ready:\n\n  cd shop\n  pnpm dev\n')
@@ -91,7 +90,7 @@ test('an install that fails keeps the files, and says how to continue', async ()
 
   chmodSync(join(cwd, 'bin/pnpm'), 0o755)
 
-  await expect(runNew(['shop'], cwd, agent('pnpm/12.8.1', `${join(cwd, 'bin')}:${PATH}`))).rejects.toThrow('"pnpm install" failed. The files of the app are complete')
+  await expect(runNew(['shop', '--static'], cwd, agent('pnpm/12.8.1', `${join(cwd, 'bin')}:${PATH}`))).rejects.toThrow('"pnpm install" failed. The files of the app are complete')
   expect(existsSync(join(cwd, 'shop/package.json'))).toBe(true)
 })
 
@@ -100,7 +99,7 @@ test('a point uses this folder, also when it has a repository', async () => {
 
   mkdirSync(join(root, '.git'), { recursive: true })
 
-  await runNew(['.', '--skip-install'], root, agent('npm/12.0.0'))
+  await runNew(['.', '--static', '--skip-install'], root, agent('npm/12.0.0'))
 
   expect(JSON.parse(await read(root, 'package.json')).name).toBe('shop')
   expect(printed()).toEndWith('✓ shop is ready:\n\n  npm install\n  npm run dev\n')
@@ -124,11 +123,15 @@ test.each([
   await expect(runNew(args, place())).rejects.toThrow(message)
 })
 
-test('--go without Go stops before the first file', async () => {
+test('a server without Go stops before the first file, and a static site does not need it', async () => {
   const cwd = place()
 
-  await expect(runNew(['shop', '--go'], cwd, agent('pnpm/12.8.1', cwd))).rejects.toThrow('--go needs Go')
+  await expect(runNew(['shop'], cwd, agent('pnpm/12.8.1', cwd))).rejects.toThrow('needs Go')
   expect(existsSync(join(cwd, 'shop'))).toBe(false)
+
+  await runNew(['shop', '--static', '--skip-install'], cwd, agent('pnpm/12.8.1', cwd))
+
+  expect(existsSync(join(cwd, 'shop/app/views/index.tsx'))).toBe(true)
 })
 
 test('a hidden file, the config and the name', async () => {
@@ -147,7 +150,6 @@ test('a hidden file, the config and the name', async () => {
 test('AGENTS.md says to an AI only what this app has', async () => {
   const site = (await make({}))['AGENTS.md']!
   const server = (await make({ server: true, tailwind: true, docs: true }, 'npm/12.0.0'))['AGENTS.md']!
-  const go = (await make({ server: true, go: true }))['AGENTS.md']!
 
   expect(site).toStartWith('# shop\n')
   expect(site).toContain('https://tsugo.dev/llms.txt')
@@ -159,9 +161,27 @@ test('AGENTS.md says to an AI only what this app has', async () => {
   expect(server).toContain('exports `schema`')
   expect(server).toContain('Tailwind is on')
   expect(server).toContain('| `content` |')
+  expect(server).toContain('In Go, the input is a struct')
+  expect(server).toContain('https://tsugo.dev/docs/server/languages/go.md')
+  expect(site).toContain('https://tsugo.dev/docs/guides/pages.md')
+  expect(site).not.toContain('docs/server/actions.md')
+})
 
-  expect(go).toContain(', in Go.')
-  expect(go).not.toContain('exports `schema`')
+test('a server has what a person needs to run it, and only it has the page 500', async () => {
+  const server = await make({ server: true })
+  const site = await make({})
+
+  expect(server['.env.example']).toContain('APP_URL=http://localhost:3000')
+
+  // A value here would be the secret of a careless person in production.
+  expect(server['.env.example']).toEndWith('SESSION_SECRET=\n')
+  expect(server['compose.yml']).toContain('env_file: .env')
+  expect(server['README.md']).toContain('docker compose up --build')
+
+  expect(Object.keys(server)).toContain('app/views/_500.tsx')
+  expect(Object.keys(site)).toContain('app/views/_404.tsx')
+
+  for (const path of ['.env.example', 'compose.yml', 'Dockerfile', 'app/views/_500.tsx', 'go.mod']) expect(site[path]).toBeUndefined()
 })
 
 test('an empty folder has .keep, and a folder with a file has none', async () => {
@@ -169,7 +189,6 @@ test('an empty folder has .keep, and a folder with a file has none', async () =>
 
   expect(await kept({})).toEqual(['app/deps/.keep', 'config/initializers/.keep'])
   expect(await kept({ server: true })).toEqual(['app/deps/.keep', 'app/hooks/.keep'])
-  expect(await kept({ server: true, go: true })).toEqual(['app/deps/.keep', 'app/hooks/.keep', 'config/initializers/.keep'])
 })
 
 test('a server has Turbo and its config, and a static site has none', async () => {
@@ -197,7 +216,7 @@ test.each([
   expect(Dockerfile).toContain(first)
   expect(Dockerfile).toContain(`RUN ${install}`)
   expect(Dockerfile).toContain(`RUN ${build}`)
-  expect(Dockerfile).not.toContain('golang')
+  expect(Dockerfile).toContain('FROM golang')
 })
 
 test('Yarn 4 gets the files that it needs, and Yarn 1 does not', async () => {

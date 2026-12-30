@@ -16,4 +16,5 @@ test('an address that does not exist is a 404', async () => {
   const page = await app.get('/nothing')
 
   expect(page.status).toBe(404)
+  expect(await page.text()).toContain('This page does not exist')
 })

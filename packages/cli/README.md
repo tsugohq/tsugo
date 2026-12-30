@@ -7,7 +7,7 @@ npm i -g @tsugo/cli
 tsugo new my-app
 ```
 
-Without a global command, use `npx @tsugo/cli new my-app`. The options are `--server`, `--go`, `--tailwind`, `--docs` and `--skip-install`.
+Without a global command, use `npx @tsugo/cli new my-app`. The app has a server, with TypeScript and Go. For a site with no server, use `--static`. The other options are `--tailwind`, `--docs` and `--skip-install`.
 
 | Command | What it does |
 |---|---|

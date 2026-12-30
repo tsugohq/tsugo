@@ -1,29 +1,19 @@
-import type { Load, Page } from '@tsugo/core'
+import HelloForm from '@/components/hello_form.client'
 
-export function load({ session, errors }: Load) {
-  return { name: session.get('name'), errors }
-}
-
-export default function HomePage({ name, errors }: Page<typeof load>) {
+export default function HomePage() {
   return (
-    <main className="hello">
+    <main className="center">
       <title>my-app</title>
 
       <img src="/icon.svg" alt="" width="72" height="72" />
 
-      <h1>{name ? `Hello, ${name}` : 'my-app'}</h1>
+      <h1>my-app</h1>
 
       <p>
-        This page is <code>app/views/index.tsx</code>. The form goes to <code>app/actions/hello.ts</code>.
+        This page is <code>app/views/index.tsx</code>. The form goes to <code>app/actions/hello.go</code>.
       </p>
 
-      <form method="post" action="/hello">
-        <input name="name" aria-label="Your name" placeholder="Your name" autoComplete="given-name" required />
-
-        <button>Say hello</button>
-      </form>
-
-      {errors.name && <p role="alert">{errors.name[0]}</p>}
+      <HelloForm />
 
       <a href="https://tsugo.dev/docs">Read the docs</a>
     </main>

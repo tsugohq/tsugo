@@ -6,7 +6,12 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ### Added
 
-- **`/up` in a new app**: `tsugo new` with `--server` or `--go` writes the route in `config/routes.ts`, and the action in `app/actions/up.ts`. Change it, for example to look at the database. An app without this route has the same answer as before.
+- **More in a new app**: `app/views/_404.tsx` and `app/views/_500.tsx`, which are yours to change, `.env.example`, and `compose.yml` next to the `Dockerfile`. The icon is the shiba. `AGENTS.md` says which page of the documentation has each subject.
+- **`/up` in a new app**: `tsugo new` writes the route in `config/routes.ts`, and the action in `app/actions/up.ts`. Change it, for example to look at the database. An app without this route has the same answer as before.
+
+### Changed
+
+- **`tsugo new my-app` makes an app with a server**, with an action in Go and a live page in TypeScript. It needs Go. For a site with no server, such as a landing page or a blog, use `--static`. The options `--server` and `--go` do not exist now: remove them from your command.
 
 ### Fixed
 

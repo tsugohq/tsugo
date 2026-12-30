@@ -10,9 +10,9 @@ import { Mistake } from '@tsugo/cli/mistake'
 const HELP = `Usage: tsugo new <name> [options]
 
 Makes the folder <name> with an app, and installs its packages. "tsugo new ." uses this folder.
+The app has a server, with actions in TypeScript and Go.
 
-  --server          An app with a server and Turbo. Without it, the app is a static site
-  --go              A server with an action in Go
+  --static          Only pages, with no server: a landing page, a blog, documentation
   --tailwind        Tailwind CSS
   --docs            Documentation pages, in content/docs
   --skip-install    Only write the files
@@ -21,8 +21,7 @@ The program that starts it installs the packages: pnpm dlx, npx, yarn dlx or bun
 `
 
 const OPTIONS = {
-  'server': { type: 'boolean' },
-  'go': { type: 'boolean' },
+  'static': { type: 'boolean' },
   'tailwind': { type: 'boolean' },
   'docs': { type: 'boolean' },
   'skip-install': { type: 'boolean' },
@@ -42,13 +41,14 @@ export async function runNew(args: string[], cwd: string, env: Env = process.env
   const root = resolve(cwd, target)
   const name = basename(root)
   const manager = managerOf(env)
-  const { server = false, go = false, tailwind = false, docs = false } = values
-  const options: Options = { server: server || go, go, tailwind, docs, manager }
+  const { tailwind = false, docs = false } = values
+  const server = !values.static
+  const options: Options = { server, tailwind, docs, manager }
 
   checkName(name)
   checkFolder(root, target)
 
-  if (go && !find('go', env)) throw new Mistake('--go needs Go. Install it from https://go.dev/dl, and run the command again.')
+  if (server && !find('go', env)) throw new Mistake('An app with a server needs Go. Install it from https://go.dev/dl, and run the command again. For a site with no server, use --static.')
 
   const files = await filesOf(name, options)
 
@@ -59,12 +59,12 @@ export async function runNew(args: string[], cwd: string, env: Env = process.env
   const steps = target === '.' ? [] : [`cd ${relative(cwd, root)}`]
 
   if (values['skip-install']) {
-    steps.push(manager.install, ...(go ? ['go mod tidy'] : []))
+    steps.push(manager.install, ...(server ? ['go mod tidy'] : []))
   } else {
     await install(manager.install, root, env)
 
     // The Go module is in the npm package, so this is after the install.
-    if (go) await install('go mod tidy', root, env)
+    if (server) await install('go mod tidy', root, env)
   }
 
   await makeRepository(root, env)

@@ -1,6 +1,6 @@
 export default function HomePage() {
   return (
-    <main className="hello">
+    <main className="center">
       <title>my-app</title>
 
       <img src="/icon.svg" alt="" width="72" height="72" />
