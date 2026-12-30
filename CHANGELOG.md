@@ -2,6 +2,18 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.27.0 (2026-12-30)
+
+### Added
+
+- **`useNavigate()`**, from `@tsugo/core/location`, gives an island a function that opens a page: `navigate('/orders')`, `navigate('/orders', { replace: true })`, or `navigate(-1)` for "back". With the plugin of Turbo the page changes without a reload, and without it the browser does a normal load.
+- **`useNavigation()`** gives the `state` of the page: `'idle'`, `'loading'` or `'submitting'`. It needs the plugin of Turbo. A frame and a live refresh do not change it.
+- **`useMatch('/orders/:id')`** gives the `params` if the address is like the pattern, or `null`. `/docs/*` accepts `/docs` and all that is below it.
+
+### Changed
+
+- The build stops if a file of the server uses `useNavigate` or `useNavigation`, as it does for `useState`.
+
 ## 0.26.0 (2026-12-30)
 
 ### Changed

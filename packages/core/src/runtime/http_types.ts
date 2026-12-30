@@ -17,7 +17,8 @@ type OutputOf<A> = A extends { output: infer O } ? O : never
 
 type NameOf<Part> = Part extends `:${infer Name}` | `*${infer Name}` ? Name : never
 
-type Names<Path> = Path extends `${infer Part}/${infer Rest}` ? NameOf<Part> | Names<Rest> : NameOf<Path>
+/** The names of the parameters in an address: /orders/:id has "id". */
+export type Names<Path> = Path extends `${infer Part}/${infer Rest}` ? NameOf<Part> | Names<Rest> : NameOf<Path>
 
 /** How to read the answer. "sse" gives its events, and "streaming" gives its bytes while they arrive. */
 export type As = 'json' | 'text' | 'blob' | 'response' | 'streaming' | 'sse'

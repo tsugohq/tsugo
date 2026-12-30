@@ -886,3 +886,111 @@ inBrowser('a wrong id in a frame shows the mistake', async () => {
 
   ana.view.close()
 })
+
+const MOVES: Files = {
+  'app/moves.client.tsx': `
+    import { useMatch, useNavigate, useNavigation } from '@tsugo/core/location'
+    const all = globalThis as unknown as { states?: string[]; last?: string; go?: ReturnType<typeof useNavigate> }
+    export default function Moves() {
+      const { state } = useNavigation()
+      all.go = useNavigate()
+      if (all.last !== state) (all.states ??= []).push(state)
+      all.last = state
+      return <p id="moves">{state} {useMatch('/orders/*') ? 'orders' : 'other'} {useMatch('/notes/:id/edit')?.params.id}</p>
+    }`,
+  'app/menu.client.tsx': `${FILES['app/menu.client.tsx']!.replace('<><button id="tab"', '<><Moves /><button id="tab"')}`.replace('import { useState }', "import Moves from '@/moves.client'\n    import { useState }"),
+}
+
+inBrowser('useNavigate opens a page without a load, and useNavigation says what the page waits for', async () => {
+  using app = await start(MOVES)
+  const { view, read, until, click } = await open(app.server.url.href)
+  const states = async () => read<string[]>('states.splice(0)')
+  const shows = (value: string) => until(`${text('#moves')} === '${value}'`)
+
+  await shows('idle other ')
+  await states()
+
+  await read("go('/orders?q=pen')")
+  await shows('idle orders ')
+
+  expect(await states()).toEqual(['loading', 'idle'])
+  expect(await read<object>('({ isSame, search: location.search, names: document.querySelectorAll("#names li").length })')).toEqual({ isSame: true, search: '?q=pen', names: 2 })
+
+  // A frame changes only its part.
+  await read(`(() => { const field = document.querySelector('#q'); field.value = 'paper'; field.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await until('location.search === "?q=paper" && document.querySelectorAll("#names li").length === 1')
+  await Bun.sleep(100)
+
+  expect(await states()).toEqual([])
+
+  // "replace" leaves no step for "back".
+  await read("go('/notes', { replace: true })")
+  await until('document.title === "Notes"')
+  await read('go(-1)')
+  await until('document.title === "Home"')
+  await shows('idle other ')
+  await states()
+
+  await read('document.querySelector("#add").requestSubmit()')
+  await until(`${text('#notice')} === 'Saved'`)
+  await shows('idle other ')
+
+  expect(await states()).toEqual(['submitting', 'loading', 'idle'])
+
+  // This action gives streams, and not a page.
+  await read("go('/notes')")
+  await until('document.title === "Notes"')
+  await shows('idle other ')
+  await states()
+  await read(`(() => { document.querySelector('#new input').value = 'slow'; document.querySelector('#new').requestSubmit() })()`)
+  await until('document.querySelector("#note_0")')
+  await shows('idle other ')
+
+  expect(await states()).toEqual(['submitting', 'idle'])
+
+  // An address with a wrong value is an error of the page, and a file or a part of the page is not a visit.
+  await read("go('/nothing')")
+  await until('document.title !== "Notes"')
+
+  expect(await read<object>('({ isSame, errors })')).toEqual({ isSame: true, errors: [] })
+
+  await view.navigate(app.server.url.href)
+  await until('window.go && window.Turbo')
+  await read('window.isSame = true')
+  await read("go('#list')")
+  await until('location.hash === "#list"')
+  await shows('idle other ')
+
+  expect(await read<boolean>('isSame')).toBe(true)
+
+  await click('#to-outside')
+  await until('document.body.textContent === "outside"')
+
+  expect(app.visits).toContain('/from-link')
+
+  view.close()
+}, 30_000)
+
+inBrowser('without the plugin, useNavigate does a normal load', async () => {
+  using app = await start({
+    ...MOVES,
+    'tsugo.config.ts': "import { defineConfig } from '@tsugo/core'\nexport default defineConfig({ name: 'Shop', url: 'http://localhost', output: 'server', csp: true })",
+  })
+
+  const view = new Bun.WebView({ width: 800, height: 600 })
+  const read = <T>(code: string) => view.evaluate(code) as Promise<T>
+
+  const until = async (code: string) => {
+    for (let i = 0; i < 150 && !(await read(`Boolean(${code})`).catch(() => false)); i++) await Bun.sleep(20)
+  }
+
+  await view.navigate(app.server.url.href)
+  await until('window.go')
+  await read('window.isOld = true')
+  await read("go('/orders')")
+  await until('!window.isOld && window.go && document.title === "Orders"')
+
+  expect(await read<object>(`({ path: location.pathname, isOld: Boolean(window.isOld), moves: ${text('#moves')} })`)).toEqual({ path: '/orders', isOld: false, moves: 'idle orders ' })
+
+  view.close()
+})

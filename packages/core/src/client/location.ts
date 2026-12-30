@@ -1,7 +1,13 @@
 import { useContext, useMemo, useSyncExternalStore } from 'react'
 
-import { LOCATION } from '@tsugo/core/client/events'
+import { LOCATION, NAVIGATE, NAVIGATION } from '@tsugo/core/client/events'
+import { type Match, matchPath } from '@tsugo/core/client/match'
+import { type Move, navigationNow, type NavigationState } from '@tsugo/core/client/navigation'
 import { PlaceContext } from '@tsugo/core/runtime/place'
+import { isCode } from '@tsugo/core/runtime/visit'
+
+export type { Match } from '@tsugo/core/client/match'
+export type { NavigationState } from '@tsugo/core/client/navigation'
 
 export type Location = { pathname: string; search: string; hash: string }
 
@@ -9,6 +15,9 @@ type Value = string | number | null | undefined
 
 /** The names that change. The other names of the address stay, and null removes a name. */
 export type SearchChange = Record<string, Value | Value[]>
+
+/** An address, as in a link, or a number of steps in the history: -1 is "back". */
+export type Navigate = (to: string | number, options?: { replace?: boolean }) => void
 
 const EVENTS = ['popstate', 'hashchange', LOCATION]
 
@@ -62,7 +71,45 @@ export function setSearchParams(change: SearchChange, { replace = false } = {}):
   dispatchEvent(new Event(LOCATION))
 }
 
+/** The parameters of the address if it is like /orders/:id, or null. With /docs/*, also all that is below /docs. */
+export function useMatch<Path extends `/${string}`>(pattern: Path): Match<Path> | null {
+  const { pathname } = useLocation()
+
+  return useMemo(() => matchPath(pattern, pathname), [pattern, pathname])
+}
+
+/** A function that opens a page, as a click on a link does: navigate('/orders'), or navigate(-1) for "back". */
+export const useNavigate = (): Navigate => navigate
+
+/** What the page waits for. It changes only with the plugin of Turbo, because without it the browser takes this page away. */
+export function useNavigation(): { state: NavigationState } {
+  return { state: useSyncExternalStore(subscribeToNavigation, navigationNow, () => 'idle') }
+}
+
+function navigate(to: string | number, { replace = false }: { replace?: boolean } = {}): void {
+  if (typeof to === 'number') return history.go(to)
+
+  const target = new URL(to, document.baseURI)
+
+  if (isCode(target)) throw new Error('navigate() cannot open an address that starts with "javascript:"')
+
+  const isOnPage = target.hash && withoutHash(target) === withoutHash(new URL(location.href))
+
+  // The browser alone goes to a part of the same page.
+  if (!isOnPage && !dispatchEvent(new CustomEvent<Move>(NAVIGATE, { detail: { href: target.href, replace }, cancelable: true }))) return
+
+  location[replace ? 'replace' : 'assign'](target.href)
+}
+
+const withoutHash = ({ origin, pathname, search }: URL) => origin + pathname + search
+
 const addressNow = () => location.pathname + location.search + location.hash
+
+function subscribeToNavigation(onChange: () => void) {
+  addEventListener(NAVIGATION, onChange)
+
+  return () => removeEventListener(NAVIGATION, onChange)
+}
 
 function subscribe(onChange: () => void) {
   for (const name of EVENTS) addEventListener(name, onChange)

@@ -1,3 +1,4 @@
+import { setNavigation } from '@tsugo/core/client/navigation'
 import { FROM, GO, isCode, VISIT, type Visit } from '@tsugo/core/runtime/visit'
 import { bar } from '@tsugo/plugins/turbo/client/progress_bar'
 
@@ -26,6 +27,8 @@ export function followRequests() {
 
     // The address can be a file, and then this page stays.
     bar.hide()
+
+    setNavigation('idle')
 
     location.assign(address)
   })

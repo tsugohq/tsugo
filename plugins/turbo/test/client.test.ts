@@ -807,3 +807,91 @@ describe('channels without a WebSocket', () => {
     expect(visits.mock.calls[1]![1].refresh).toEqual({ method: 'morph', scroll: 'reset' })
   })
 })
+
+describe('what the page waits for', () => {
+  type Navigator = { currentVisit?: object; formSubmission?: object }
+
+  let navigator: Navigator
+  let now: () => string
+
+  beforeAll(async () => {
+    const { session } = await import('@hotwired/turbo')
+    const { navigationNow } = await import('@tsugo/core/client/navigation')
+
+    navigator = (session as unknown as { navigator: Navigator }).navigator
+    now = navigationNow
+  })
+
+  afterEach(() => {
+    send('turbo:load')
+
+    delete navigator.currentVisit
+    delete navigator.formSubmission
+  })
+
+  const answer = (redirected: boolean, contentType: string) => ({ redirected, contentType, response: new Response() })
+
+  const forms: Array<[title: string, isSafe: boolean, end: object, first: string, then: string]> = [
+    ['a form that goes to a page', false, { success: true, fetchResponse: answer(true, 'text/html; charset=utf-8') }, 'submitting', 'loading'],
+    ['a form that asks for a page', true, { success: true, fetchResponse: answer(false, 'text/html') }, 'loading', 'loading'],
+    ['a form that gets streams', false, { success: true, fetchResponse: answer(false, 'text/vnd.turbo-stream.html') }, 'submitting', 'idle'],
+    ['a form with an error of the server', false, { success: false, fetchResponse: answer(false, 'text/html') }, 'submitting', 'idle'],
+    ['a form without a network', false, { success: false }, 'submitting', 'idle'],
+  ]
+
+  test.each(forms)('%s', (_, isSafe, end, first, then) => {
+    const formSubmission = { isSafe, formElement: document.createElement('form') }
+
+    navigator.formSubmission = formSubmission
+
+    send('turbo:submit-start', { formSubmission })
+
+    expect(now()).toBe(first)
+
+    send('turbo:submit-end', { formSubmission, ...end })
+
+    expect(now()).toBe(then)
+  })
+
+  test('a form of a frame, a live refresh and a frame that changes the address do not count', () => {
+    navigator.formSubmission = {}
+
+    send('turbo:submit-start', { formSubmission: { isSafe: false } })
+
+    expect(now()).toBe('idle')
+
+    for (const visit of [{ refresh: { method: 'morph' } }, { refresh: {}, willRender: false }]) {
+      navigator.currentVisit = visit
+
+      send('turbo:visit')
+
+      expect(now()).toBe('idle')
+    }
+  })
+
+  test('a visit that the app stops, and a page that the browser gives back, do not wait', () => {
+    const stop = (event: Event) => event.preventDefault()
+    const wait = () => send('turbo:visit')
+
+    navigator.currentVisit = { refresh: {}, willRender: true }
+
+    wait()
+
+    expect(now()).toBe('loading')
+
+    document.addEventListener('turbo:before-visit', stop)
+    send('turbo:before-visit')
+    document.removeEventListener('turbo:before-visit', stop)
+
+    expect(now()).toBe('idle')
+
+    wait()
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }))
+
+    expect(now()).toBe('loading')
+
+    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+
+    expect(now()).toBe('idle')
+  })
+})

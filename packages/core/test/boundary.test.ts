@@ -42,6 +42,10 @@ test('only a static page cannot read the query', () => {
   expect(browserCode(source, true)).toEqual(['useSearchParams'])
 })
 
+test('a file of the server cannot navigate, but it can compare the address', () => {
+  expect(browserCode('import { useMatch, useNavigate, useNavigation } from "@tsugo/core/location"\nexport default () => { useNavigate(); return useNavigation().state + useMatch("/a") }')).toEqual(['useNavigate', 'useNavigation'])
+})
+
 const state = 'import { useState } from "react"\nexport default function Part() { const [a] = useState("part"); return <i>{a}</i> }'
 
 const refused: Array<[title: string, files: Files, message: string]> = [

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from 'bun:test'
 
 import { createElement } from 'react'
 
@@ -85,4 +85,126 @@ test('the same value makes no new step for the button "back"', async () => {
   setSearchParams({ month: 1 })
 
   expect(history.length).toBe(length)
+})
+
+const matches: Array<[pattern: `/${string}`, address: string, params: Record<string, string> | undefined]> = [
+  ['/', '/', {}],
+  ['/', '/orders', undefined],
+  ['/orders', '/orders', {}],
+  ['/orders', '/orders/', {}],
+  ['/orders', '/orders/42', undefined],
+  ['/orders/:id', '/orders/42', { id: '42' }],
+  ['/orders/:id', '/orders', undefined],
+  ['/orders/:id', '/orders/a%2Fb%20c', { id: 'a/b c' }],
+  ['/orders/:id', '/orders/100%', { id: '100%' }],
+  ['/orders/:id/edit', '/orders/42/edit', { id: '42' }],
+  ['/caf\u00e9', '/caf%C3%A9', {}],
+  ['/files/*path', '/files/a/b.txt', { path: 'a/b.txt' }],
+  ['/files/*path', '/files', undefined],
+  ['/docs/*', '/docs', {}],
+  ['/docs/*', '/docs/guides/pages', {}],
+  ['/docs/*', '/docsearch', undefined],
+]
+
+test.each(matches)('%s and the address %s', async (pattern, address, params) => {
+  const { matchPath } = await import('@tsugo/core/client/match')
+
+  expect(matchPath(pattern, address)?.params).toEqual(params as never)
+})
+
+/** An island with one component, and the values that it showed. */
+async function run<T>(name: string, use: () => T) {
+  const { hydrate } = await import('@tsugo/core/client/hydrate')
+  const seen: T[] = []
+
+  const Part = () => {
+    seen.push(use())
+
+    return null
+  }
+
+  const element = document.createElement('tsugo-island')
+
+  Object.assign(element.dataset, { name, id: name, props: '{}', params: '{}' })
+  document.body.append(element)
+
+  Object.defineProperty(document, 'readyState', { value: 'complete', configurable: true })
+
+  hydrate(name, Part as never)
+
+  await Bun.sleep(20)
+
+  return seen
+}
+
+test('useMatch follows the address', async () => {
+  const { useMatch } = await import('@tsugo/core/location')
+  const seen = await run('match', () => useMatch('/orders/:id')?.params.id)
+
+  history.pushState(null, '', '/cart')
+  dispatchEvent(new Event('popstate'))
+
+  await Bun.sleep(20)
+
+  expect([seen[0], seen.at(-1)]).toEqual(['42', undefined])
+})
+
+test('useNavigation tells what the page waits for, also to an island that starts late', async () => {
+  const { setNavigation } = await import('@tsugo/core/client/navigation')
+  const { useNavigation } = await import('@tsugo/core/location')
+  const seen = await run('waits', () => useNavigation().state)
+
+  setNavigation('submitting')
+
+  await Bun.sleep(20)
+
+  const late = await run('late', () => useNavigation().state)
+
+  setNavigation('idle')
+
+  await Bun.sleep(20)
+
+  expect(seen).toEqual(['idle', 'submitting', 'idle'])
+  expect(late.slice(-2)).toEqual(['submitting', 'idle'])
+})
+
+test('useNavigate asks first, and then the browser opens the page', async () => {
+  const { NAVIGATE } = await import('@tsugo/core/client/events')
+  const { useNavigate } = await import('@tsugo/core/location')
+  const [navigate] = await run('moves', useNavigate)
+  const asked: unknown[] = []
+  const opened: string[] = []
+  const mocks = [spyOn(location, 'assign'), spyOn(location, 'replace')].map((mock, i) => mock.mockImplementation(address => void opened.push(`${['assign', 'replace'][i]} ${address}`)))
+  const back = spyOn(history, 'go').mockImplementation(steps => void opened.push(`go ${steps}`))
+  let isTaken = false
+
+  const answer = (event: Event) => {
+    asked.push((event as CustomEvent).detail)
+
+    if (isTaken) event.preventDefault()
+  }
+
+  addEventListener(NAVIGATE, answer)
+
+  navigate!('?month=2')
+  navigate!('/cart', { replace: true })
+  navigate!('#list')
+  navigate!(-1)
+
+  isTaken = true
+
+  navigate!('/orders')
+
+  expect(() => navigate!('javascript:alert(1)')).toThrow('navigate() cannot open')
+
+  removeEventListener(NAVIGATE, answer)
+  ;[...mocks, back].forEach(mock => mock.mockRestore())
+
+  expect(opened).toEqual(['assign https://example.com/orders/42?month=2', 'replace https://example.com/cart', 'assign https://example.com/orders/42?month=1&x=y#list', 'go -1'])
+
+  expect(asked).toEqual([
+    { href: 'https://example.com/orders/42?month=2', replace: false },
+    { href: 'https://example.com/cart', replace: true },
+    { href: 'https://example.com/orders', replace: false },
+  ])
 })

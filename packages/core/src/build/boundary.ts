@@ -28,6 +28,9 @@ type Parts = {
 /** On the server, these do nothing: a value never changes, and an effect never runs. */
 const HOOKS = ['useState', 'useReducer', 'useEffect', 'useLayoutEffect', 'useInsertionEffect', 'useTransition', 'useOptimistic', 'useActionState']
 
+/** The hooks of the address that need a person. The others also give a value on the server. */
+const MOVES = ['useNavigate', 'useNavigation']
+
 /** A page or a layout has a fixed name, so only a part of it can move to another file. */
 const FIXED = /^app\/views\//
 
@@ -109,7 +112,9 @@ export function browserCode(source: string, isStatic = false): string[] {
   const text = code.replaceAll(/"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g, '""')
   const hooks = HOOKS.filter(name => names.has(name) || (react && text.includes(`${react}.${name}(`)))
 
-  if (isStatic && /^import \{[^}]*\buseSearchParams\b[^}]*\} from "@tsugo\/core\/location";$/m.test(code)) hooks.push('useSearchParams')
+  const [, moves = ''] = /^import \{([^}]*)\} from "@tsugo\/core\/location";$/m.exec(code) ?? []
+
+  hooks.push(...[...MOVES, ...(isStatic ? ['useSearchParams'] : [])].filter(name => new RegExp(`\\b${name}\\b`).test(moves)))
 
   return [...hooks, ...eventsOf(code)]
 }
