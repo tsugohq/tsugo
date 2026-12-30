@@ -86,7 +86,7 @@ test('an action with JSX needs a plugin, and the message says it', async () => {
   const { status, text } = await send('/part', new URLSearchParams({ a: '1' }))
 
   expect(status).toBe(500)
-  expect(text).toContain('turbo() from @tsugo/turbo')
+  expect(text).toContain('turbo() from @tsugo/plugins/turbo')
 
   await dev.close()
 })

@@ -1,4 +1,4 @@
-import { type Served, serve } from '@tsugo/testing/app/serve'
+import { type Served, serve } from '@tsugo/core/testing/app/serve'
 
 /** What this process tells the one that started it. */
 export type Message = Pick<Served, 'address' | 'site'> | { error: string }

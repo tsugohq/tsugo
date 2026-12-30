@@ -1,6 +1,6 @@
 import type { ContentPage } from '@tsugo/core'
 
-import { isBelow } from '@tsugo/docs/paths'
+import { isBelow } from '@tsugo/plugins/docs/paths'
 
 /** The event of the window that opens the search. */
 export const OPEN_SEARCH = 'docs:search'

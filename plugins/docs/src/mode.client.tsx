@@ -1,4 +1,4 @@
-import { Glyph } from '@tsugo/docs/glyph'
+import { Glyph } from '@tsugo/plugins/docs/glyph'
 
 /** Changes between light and dark. The choice stays in this browser. */
 export default function Mode({ label }: { label: string }) {

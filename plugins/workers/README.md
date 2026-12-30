@@ -1,8 +1,8 @@
-# @tsugo/workers
+# @tsugo/plugins/workers
 
-Workers in a [tsugo](https://www.npmjs.com/package/@tsugo/core) app with a server, for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages. This package runs the files of `app/workers`, and knows no server. The library is in your app, in the version that you like.
+Workers in a [tsugo](https://www.npmjs.com/package/@tsugo/core) app with a server, for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages. This plugin runs the files of `app/workers`, and knows no server. The library is in your app, in the version that you like.
 
-For [Anway](https://anway.clowk.in), use [`@tsugo/anway`](https://www.npmjs.com/package/@tsugo/anway), which also has topics and cron. An app has one of the two, because both use `app/workers`.
+For [Anway](https://anway.clowk.in), use [`@tsugo/plugins/anway`](https://github.com/tsugohq/tsugo/tree/main/plugins/anway), which also has topics and cron. An app has one of the two, because both use `app/workers`.
 
 | File | Use |
 |---|---|
@@ -12,13 +12,13 @@ For [Anway](https://anway.clowk.in), use [`@tsugo/anway`](https://www.npmjs.com/
 ## Start
 
 ```sh
-pnpm add @tsugo/workers
+pnpm add @tsugo/plugins
 ```
 
 ```ts
 // tsugo.config.ts
 import { defineConfig, env } from '@tsugo/core'
-import { workers } from '@tsugo/workers'
+import { workers } from '@tsugo/plugins/workers'
 
 export default defineConfig({
   name: 'Shop',
@@ -49,7 +49,7 @@ Each function of `config/workers.ts` is one worker. It starts to receive, calls 
 ```ts
 // config/workers.ts
 import type { Initializer } from '@tsugo/core'
-import type { Workers } from '@tsugo/workers'
+import type { Workers } from '@tsugo/plugins/workers'
 
 export default ({ rabbit }: Initializer): Workers => ({
   mailers(run) {
@@ -74,7 +74,7 @@ The function says in `Worker` what it needs:
 
 ```ts
 // app/workers/email/welcome.ts
-import type { Worker } from '@tsugo/workers'
+import type { Worker } from '@tsugo/plugins/workers'
 
 type Welcome = { userId: string }
 
@@ -115,4 +115,4 @@ At a stop, tsugo calls the `stop` of each worker, and closes the deps after that
 await perform({ data: { userId: 'ana' }, mailer } as Worker<{ data: Welcome }>)
 ```
 
-`await tsugo()` from `@tsugo/testing` does not run the workers.
+`await tsugo()` from `@tsugo/core/testing` does not run the workers.

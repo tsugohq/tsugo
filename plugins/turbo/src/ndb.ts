@@ -1,4 +1,4 @@
-import type { Messenger } from '@tsugo/turbo/messenger'
+import type { Messenger } from '@tsugo/plugins/turbo/messenger'
 
 /** What tsugo uses of the client from @thadeu/ndb. The app makes the client, so it also chooses the version. */
 type Client = { stream: (name: string) => Stream }

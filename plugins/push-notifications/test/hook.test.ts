@@ -14,10 +14,10 @@ setGlobal('document', window.document)
 // Testing Library looks for the browser when it loads.
 const { act, cleanup, renderHook, waitFor } = await import('@testing-library/react')
 
-await mock.module('@tsugo/push-notifications/key', () => ({ publicKey: KEY }))
+await mock.module('@tsugo/plugins/push-notifications/key', () => ({ publicKey: KEY }))
 
-const { usePushNotification } = await import('@tsugo/push-notifications/react')
-const { subscribe, unsubscribe } = await import('@tsugo/push-notifications/browser')
+const { usePushNotification } = await import('@tsugo/plugins/push-notifications/react')
+const { subscribe, unsubscribe } = await import('@tsugo/plugins/push-notifications/browser')
 
 const device = { endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }
 

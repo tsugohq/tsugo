@@ -15,7 +15,7 @@ export const FILES: Files = {
 
   'tsugo.config.ts': `
     import { defineConfig } from '@tsugo/core'
-    import { anway } from '@tsugo/anway'
+    import { anway } from '@tsugo/plugins/anway'
 
     export default defineConfig({ name: 'Shop', url: 'http://localhost', output: 'server', plugins: [anway()] })`,
 
@@ -55,7 +55,7 @@ export const FILES: Files = {
     export const report = (month: number): Anway.Job<[number]> => new Anway.Job('report', [month], { queue: 'reports' })`,
 
   'app/workers/email/welcome.ts': `
-    import type { Worker } from '@tsugo/anway'
+    import type { Worker } from '@tsugo/plugins/anway'
 
     import type { welcome } from '@/jobs/welcome'
 
@@ -68,7 +68,7 @@ export const FILES: Files = {
     }`,
 
   'app/workers/report.ts': `
-    import type { Worker } from '@tsugo/anway'
+    import type { Worker } from '@tsugo/plugins/anway'
 
     import type { report } from '@/jobs/welcome'
 
@@ -77,7 +77,7 @@ export const FILES: Files = {
     }`,
 
   'app/workers/stock/reserve.ts': `
-    import type { Options, Worker } from '@tsugo/anway'
+    import type { Options, Worker } from '@tsugo/plugins/anway'
 
     export const options: Options = { queue: 'stock', topics: ['order.paid'], retry: 10 }
 
@@ -86,7 +86,7 @@ export const FILES: Files = {
     }`,
 
   'app/workers/billing/sweep.ts': `
-    import type { Options, Worker } from '@tsugo/anway'
+    import type { Options, Worker } from '@tsugo/plugins/anway'
 
     export const options: Options = { queue: 'billing', cron: '15 3 * * *' }
 

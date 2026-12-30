@@ -1,7 +1,7 @@
 import type { ContentPage, Site } from '@tsugo/core'
 
-import { type Group, isGroup, listOf, makeMenu, trailOf } from '@tsugo/docs/menu'
-import { isBelow } from '@tsugo/docs/paths'
+import { type Group, isGroup, listOf, makeMenu, trailOf } from '@tsugo/plugins/docs/menu'
+import { isBelow } from '@tsugo/plugins/docs/paths'
 
 /** The address of the text of a page: /docs/install.md. */
 export const markdownOf = (path: string) => (path === '/' ? '/index.md' : `${path}.md`)

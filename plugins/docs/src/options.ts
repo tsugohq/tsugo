@@ -1,4 +1,4 @@
-import type { Assistant } from '@tsugo/docs/assistants'
+import type { Assistant } from '@tsugo/plugins/docs/assistants'
 
 export type Link = { title: string; href: string }
 
@@ -128,7 +128,7 @@ export type DocsOptions = {
   note?: string
   labels?: Partial<Labels>
 
-  /** A file of the app that replaces the template, for example 'app/docs/layout.tsx'. Build it with '@tsugo/docs/parts'. */
+  /** A file of the app that replaces the template, for example 'app/docs/layout.tsx'. Build it with '@tsugo/plugins/docs/parts'. */
   layout?: string
 
   /** A file of the app with components for .mdx. A component with the same name replaces ours. */

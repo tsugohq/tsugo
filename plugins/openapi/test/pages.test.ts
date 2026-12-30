@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 
-import { openapi } from '@tsugo/openapi'
+import { openapi } from '@tsugo/plugins/openapi'
 
 import { appWith, makeApp, oneOperation, pagesFor, removeApps, SHOP } from '@test/app'
 

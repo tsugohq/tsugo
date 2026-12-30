@@ -1,8 +1,8 @@
 import type { PluginTasks, TasksStart } from '@tsugo/core/plugin'
 
-import { CONFIG, pick, readConfig } from '@tsugo/anway/config'
-import { declare } from '@tsugo/anway/declare'
-import { type EventFile, eventsOf } from '@tsugo/anway/files'
+import { CONFIG, pick, readConfig } from '@tsugo/plugins/anway/config'
+import { declare } from '@tsugo/plugins/anway/declare'
+import { type EventFile, eventsOf } from '@tsugo/plugins/anway/files'
 import { TsugoError } from '@tsugo/core/errors'
 
 export const start: PluginTasks['start'] = async ({ tasks, context, config, onError, only }) => {

@@ -1,7 +1,7 @@
 import type { TestProject } from 'vitest/node'
 
-import type {} from '@tsugo/testing/vitest'
-import { createStarter } from '@tsugo/testing/app/starter'
+import type {} from '@tsugo/core/testing'
+import { createStarter } from '@tsugo/core/testing/app/starter'
 
 export default function setup(project: TestProject) {
   const { address, stop, close } = createStarter(project.config.root)

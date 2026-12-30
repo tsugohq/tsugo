@@ -1,5 +1,5 @@
-import { SOCKET } from '@tsugo/turbo/channel_address'
-import type { Part } from '@tsugo/turbo/client/connection'
+import { SOCKET } from '@tsugo/plugins/turbo/channel_address'
+import type { Part } from '@tsugo/plugins/turbo/client/connection'
 
 /** The WebSocket of the tab. All its channels use it, and it stays open when Turbo opens another page. */
 export type Line = {

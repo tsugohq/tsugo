@@ -29,13 +29,12 @@
     "typecheck": "tsc -p ."
   },
   "devDependencies": {
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.3",
     "@tsugo/core": "workspace:*",
-    "@tsugo/docs": "workspace:*",
-    "@tsugo/tailwind": "workspace:*",
-    "@tsugo/testing": "workspace:*",
-    "@tsugo/turbo": "workspace:*",
+    "@tsugo/plugins": "workspace:*",
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

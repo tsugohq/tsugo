@@ -1,3 +1,3 @@
-import { server } from '@tsugo/turbo/hub'
+import { server } from '@tsugo/plugins/turbo/hub'
 
 export const { answer, receive, socket, start, stop } = server

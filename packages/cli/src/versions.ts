@@ -4,6 +4,8 @@ export const VERSIONS = {
   'react-dom': '^19.3.1',
   'zod': '^4.6.7',
   'tailwindcss': '^4.3.5',
+  '@tailwindcss/node': '^4.3.5',
+  '@tailwindcss/oxide': '^4.3.5',
   'typescript': '^7.1.2',
   'vitest': '^5.1.2',
   'happy-dom': '^21.0.4',

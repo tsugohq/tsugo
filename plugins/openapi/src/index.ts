@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import type { AppShape, Plugin } from '@tsugo/core'
 import { TsugoError } from '@tsugo/core/errors'
 
-import { specOf } from '@tsugo/openapi/generate'
-import { joinSpecs } from '@tsugo/openapi/join'
-import { type Language, LANGUAGES } from '@tsugo/openapi/languages'
-import { pagesOf } from '@tsugo/openapi/pages'
-import { type Api, apiOf, readApi, readFile } from '@tsugo/openapi/read'
+import { specOf } from '@tsugo/plugins/openapi/generate'
+import { joinSpecs } from '@tsugo/plugins/openapi/join'
+import { type Language, LANGUAGES } from '@tsugo/plugins/openapi/languages'
+import { pagesOf } from '@tsugo/plugins/openapi/pages'
+import { type Api, apiOf, readApi, readFile } from '@tsugo/plugins/openapi/read'
 
 export type { Language }
 

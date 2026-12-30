@@ -22,8 +22,8 @@ beforeAll(async () => {
     'content/docs/dev/index.md': '---\ntitle: Our own page\n---\n\nWe wrote this.',
 
     'tsugo.config.ts': `
-      import { docs } from '@tsugo/docs'
-      import { openapi } from '@tsugo/openapi'
+      import { docs } from '@tsugo/plugins/docs'
+      import { openapi } from '@tsugo/plugins/openapi'
 
       export default {
         name: 'Shop',

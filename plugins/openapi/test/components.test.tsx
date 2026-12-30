@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { ApiExample, ApiIndex, ApiNoExample, ApiOperation } from '@tsugo/openapi/components'
+import { ApiExample, ApiIndex, ApiNoExample, ApiOperation } from '@tsugo/plugins/openapi/components'
 
 test('an operation shows only the parts that it has', () => {
   const small = renderToStaticMarkup(<ApiOperation method="GET" path="/a" server="https://example.com">The examples</ApiOperation>)

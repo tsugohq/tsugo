@@ -1,4 +1,4 @@
-import { tsugo } from '@tsugo/testing/vitest'
+import { tsugo } from '@tsugo/core/testing'
 import { expect, test } from 'vitest'
 
 const app = await tsugo()

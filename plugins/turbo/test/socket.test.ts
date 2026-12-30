@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 
 import { openPort } from '@tsugo/core/adapters/port'
 import { createSealer } from '@tsugo/core/runtime/seal'
-import { listenersOf, TIMES } from '@tsugo/turbo/listeners'
-import { answer, receive, socket as events, start, stop } from '@tsugo/turbo/server'
-import { PURPOSE } from '@tsugo/turbo/socket'
+import { listenersOf, TIMES } from '@tsugo/plugins/turbo/listeners'
+import { answer, receive, socket as events, start, stop } from '@tsugo/plugins/turbo/server'
+import { PURPOSE } from '@tsugo/plugins/turbo/socket'
 
 import { makeApp, removeApps, serve } from '@test/app'
 import { LIVE } from '@test/live'

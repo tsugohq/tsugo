@@ -41,19 +41,19 @@ Without a global command, use `npx @tsugo/cli new my-app`. You need [Bun](https:
 
 ## Plugins
 
-An app installs only the plugins that it uses, and imports them in `tsugo.config.ts`.
+All of them are in one package, `@tsugo/plugins`. An app has only the ones that it imports in `tsugo.config.ts`.
 
-| Package | Use |
+| Plugin | Use |
 |---|---|
-| `@tsugo/docs` | Documentation: two templates, four themes, search and components |
-| `@tsugo/openapi` | The reference of an API in the documentation, from an `openapi.yml` |
-| `@tsugo/tailwind` | Tailwind CSS 4 |
-| `@tsugo/postcss` | Your own PostCSS plugins |
-| `@tsugo/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
-| `@tsugo/i18n` | One page in many languages, with i18next and the language of each person |
-| `@tsugo/turbo` | Turbo 8: links and forms without a reload, and live pages |
-| `@tsugo/anway` | [Anway](https://anway.clowk.in) workers: jobs, topics and cron |
-| `@tsugo/workers` | Workers for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages |
+| `@tsugo/plugins/docs` | Documentation: two templates, four themes, search and components |
+| `@tsugo/plugins/openapi` | The reference of an API in the documentation, from an `openapi.yml` |
+| `@tsugo/plugins/tailwind` | Tailwind CSS 4 |
+| `@tsugo/plugins/postcss` | Your own PostCSS plugins |
+| `@tsugo/plugins/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
+| `@tsugo/plugins/i18n` | One page in many languages, with i18next and the language of each person |
+| `@tsugo/plugins/turbo` | Turbo 8: links and forms without a reload, and live pages |
+| `@tsugo/plugins/anway` | [Anway](https://anway.clowk.in) workers: jobs, topics and cron |
+| `@tsugo/plugins/workers` | Workers for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages |
 
 ## Memory
 
@@ -65,7 +65,7 @@ A complete app: pages, sessions, live pages with Redis, Postgres, documentation,
 | Under load, 100 connections | 116 to 160 MB | |
 | Without requests, after the load | 65 to 82 MB | 113 to 130 MB: 90 to 106 for the server, 23 for Go |
 
-Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean starts. Postgres and Redis are not in the numbers. An app without a `.go` file has no second process. The workers of `@tsugo/anway` are not in the numbers.
+Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean starts. Postgres and Redis are not in the numbers. An app without a `.go` file has no second process. The workers of `@tsugo/plugins/anway` are not in the numbers.
 
 ## Examples
 
@@ -74,7 +74,7 @@ Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean 
 
 ## Tests
 
-`@tsugo/testing` starts the real app for the tests in Vitest: [how to use it](packages/testing/README.md).
+`@tsugo/core/testing` starts the real app for the tests in Vitest: [how to use it](packages/core/src/testing/README.md).
 
 ## Work on this repository
 

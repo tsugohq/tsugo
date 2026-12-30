@@ -1,8 +1,8 @@
 import { createHttp } from '@tsugo/core/runtime/http'
 import type { Http } from '@tsugo/core/runtime/http_types'
-import type { Message } from '@tsugo/testing/app/process'
-import { openSocket, type TestSocket } from '@tsugo/testing/app/socket'
-import type { Running } from '@tsugo/testing/app/starter'
+import type { Message } from '@tsugo/core/testing/app/process'
+import { openSocket, type TestSocket } from '@tsugo/core/testing/app/socket'
+import type { Running } from '@tsugo/core/testing/app/starter'
 
 export type Visitor = {
   /** Sends a request to an action, in TypeScript or in Go: await app.http.post('/orders', { body: { size: 1 } }). */

@@ -1,9 +1,9 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { addressIn, requireLanguage } from '@tsugo/i18n/address'
-import { detect, languages, loaders } from '@tsugo/i18n/browser_locales'
-import { COOKIE, LIFE } from '@tsugo/i18n/cookie'
-import type { Translation } from '@tsugo/i18n/types'
+import { addressIn, requireLanguage } from '@tsugo/plugins/i18n/address'
+import { detect, languages, loaders } from '@tsugo/plugins/i18n/browser_locales'
+import { COOKIE, LIFE } from '@tsugo/plugins/i18n/cookie'
+import type { Translation } from '@tsugo/plugins/i18n/types'
 import { createInstance, type i18n as I18n } from 'i18next'
 
 export type { Translation }

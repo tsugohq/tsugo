@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 
 import { PAGE } from '@tsugo/core/client/events'
 
-import { Glyph } from '@tsugo/docs/glyph'
-import type { Labels } from '@tsugo/docs/options'
-import { plain, wordsOf } from '@tsugo/docs/search'
+import { Glyph } from '@tsugo/plugins/docs/glyph'
+import type { Labels } from '@tsugo/plugins/docs/options'
+import { plain, wordsOf } from '@tsugo/plugins/docs/search'
 
 type Props = { labels: Pick<Labels, 'filter' | 'noResults'> }
 

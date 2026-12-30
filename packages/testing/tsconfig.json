@@ -1,9 +1,0 @@
-{
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["bun", "@tsugo/core/types"],
-    "paths": { "@test/*": ["./test/*"] }
-  },
-  "include": ["src", "test"],
-  "exclude": ["test/.tmp"]
-}

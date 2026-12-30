@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { readState, type State, subscribe, unsubscribe } from '@tsugo/push-notifications/browser'
-import { publicKey } from '@tsugo/push-notifications/key'
-import type { Device } from '@tsugo/push-notifications/types'
+import { readState, type State, subscribe, unsubscribe } from '@tsugo/plugins/push-notifications/browser'
+import { publicKey } from '@tsugo/plugins/push-notifications/key'
+import type { Device } from '@tsugo/plugins/push-notifications/types'
 
-export type { Status } from '@tsugo/push-notifications/browser'
-export type { Device } from '@tsugo/push-notifications/types'
+export type { Status } from '@tsugo/plugins/push-notifications/browser'
+export type { Device } from '@tsugo/plugins/push-notifications/types'
 
 /** The push messages of this device. */
 export function usePushNotification() {

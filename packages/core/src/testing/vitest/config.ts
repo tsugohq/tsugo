@@ -2,9 +2,7 @@ import { join, resolve } from 'node:path'
 
 import type { Plugin } from 'vitest/config'
 
-import { useTestValues } from '@tsugo/testing/vitest/environment'
-
-const FOLDER = join(import.meta.dir, '..')
+import { useTestValues } from '@tsugo/core/testing/vitest/environment'
 
 /** The parts of an app that a test uses without an import, so Vitest cannot see that it needs them. */
 const PARTS = ['app/**', 'config/**', 'content/**', 'public/**', 'tsugo.config.ts', 'go.mod', '**/*.go', 'package.json', 'vitest.config.*']
@@ -13,7 +11,10 @@ const PARTS = ['app/**', 'config/**', 'content/**', 'public/**', 'tsugo.config.t
 const LIMIT = 60_000
 
 /** Prepares Vitest for a tsugo app: the paths of tsconfig.json, the folder test/, the values of .env.test, and the app for `await tsugo()`. */
-export function tsugo(): Plugin {
+export function vitest(): Plugin {
+  // Without this plugin, Vitest reads this file itself, and then import.meta.dir has no value.
+  const folder = join(import.meta.dir, '..')
+
   return {
     name: 'tsugo',
 
@@ -33,8 +34,8 @@ export function tsugo(): Plugin {
           globalSetup: [join(import.meta.dir, 'global_setup.ts')],
           forceRerunTriggers: PARTS.map(part => `${escapeGlob(resolve(root))}/${part}`),
 
-          // Bun reads this package itself, also when it is a link to another folder.
-          server: { deps: { external: [new RegExp(`^${RegExp.escape(FOLDER)}/`)] } },
+          // Bun reads this folder itself, also when it is a link to another folder.
+          server: { deps: { external: [new RegExp(`^${RegExp.escape(folder)}/`)] } },
         },
       }
     },

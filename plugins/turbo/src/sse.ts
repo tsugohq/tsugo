@@ -1,4 +1,4 @@
-import { listen, TIMES } from '@tsugo/turbo/listeners'
+import { listen, TIMES } from '@tsugo/plugins/turbo/listeners'
 
 /** Messages that wait for one slow browser. After that it must connect again. */
 const MOST_WAITING = 200

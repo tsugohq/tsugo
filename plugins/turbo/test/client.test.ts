@@ -3,8 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, type Mock
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
 import { HOT, ISLANDS, KEEP, LOCATION, PAGE } from '@tsugo/core/client/events'
-import { blockLine } from '@tsugo/turbo/client/line'
-import { PROGRESS_BAR } from '@tsugo/turbo/progress_bar'
+import { blockLine } from '@tsugo/plugins/turbo/client/line'
+import { PROGRESS_BAR } from '@tsugo/plugins/turbo/progress_bar'
 
 /** Sends an event as Turbo does, and tells if the plugin stopped it. */
 function send(name: string, detail: object = {}, target: EventTarget = document) {
@@ -40,7 +40,7 @@ beforeAll(async () => {
   GlobalRegistrator.register({ url: 'http://localhost/first' })
   Object.assign(globalThis, { setTimeout, clearTimeout, queueMicrotask })
 
-  await import('@tsugo/turbo/client/main')
+  await import('@tsugo/plugins/turbo/client/main')
 })
 
 afterAll(() => GlobalRegistrator.unregister())

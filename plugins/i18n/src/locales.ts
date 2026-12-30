@@ -1,4 +1,4 @@
-import type { Source, Texts } from '@tsugo/i18n/types'
+import type { Source, Texts } from '@tsugo/plugins/i18n/types'
 
 /**
  * The languages of the app, for the server. The build replaces this file. In a test that imports a function without the

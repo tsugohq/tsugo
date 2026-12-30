@@ -5,5 +5,5 @@
     "paths": { "@test/*": ["./test/*"] }
   },
   "include": ["src", "test"],
-  "exclude": ["test/.tmp"]
+  "exclude": ["test/.tmp", "test/testing/.tmp"]
 }

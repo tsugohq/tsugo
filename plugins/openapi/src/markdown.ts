@@ -1,5 +1,5 @@
-import type { Auth, Content, Examples, Operation } from '@tsugo/openapi/operation'
-import type { Field } from '@tsugo/openapi/schema'
+import type { Auth, Content, Examples, Operation } from '@tsugo/plugins/openapi/operation'
+import type { Field } from '@tsugo/plugins/openapi/schema'
 
 /** The page of an operation only as Markdown, for the search, for its .md file and for an assistant. */
 export function markdownOf({ method, path, server, isDeprecated, text, auth, groups = [], body, responses = [] }: Operation, examples: Examples): string {

@@ -1,8 +1,8 @@
-import type { Language } from '@tsugo/openapi/languages'
-import type { Api } from '@tsugo/openapi/read'
-import { type Code, codesOf, isJson, type Request, withOwn } from '@tsugo/openapi/requests'
-import { clean, type Direction, exampleOf, type Field, fieldOf, start } from '@tsugo/openapi/schema'
-import type { Media, Method, OperationObject, Parameter, PathItem, Ref, ResponseObject, Security, Server } from '@tsugo/openapi/types'
+import type { Language } from '@tsugo/plugins/openapi/languages'
+import type { Api } from '@tsugo/plugins/openapi/read'
+import { type Code, codesOf, isJson, type Request, withOwn } from '@tsugo/plugins/openapi/requests'
+import { clean, type Direction, exampleOf, type Field, fieldOf, start } from '@tsugo/plugins/openapi/schema'
+import type { Media, Method, OperationObject, Parameter, PathItem, Ref, ResponseObject, Security, Server } from '@tsugo/plugins/openapi/types'
 
 /** All that a page shows. It is plain data, because the page has it in its text. */
 export type Operation = {

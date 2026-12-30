@@ -23,6 +23,7 @@
     "./types": "./types.d.ts",
     "./http": "./src/client/http.ts",
     "./location": "./src/client/location.ts",
+    "./testing": "./src/testing/index.ts",
     "./content/page": "./src/content/page.tsx",
     "./pwa/offline_page": "./src/pwa/offline_page.tsx",
     "./pwa/tags": "./src/pwa/tags.tsx",
@@ -53,16 +54,25 @@
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",
-    "@tsugo/docs": "workspace:*",
+    "@tsugo/plugins": "workspace:*",
     "@types/hast": "^3.0.5",
     "@types/mdast": "^4.0.4",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/react-refresh": "^0.14.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typescript": "7.1.2"
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vitest": "^5.1.2"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
   }
 }

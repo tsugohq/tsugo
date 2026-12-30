@@ -1,5 +1,5 @@
 import { TsugoError } from '@tsugo/core/errors'
-import type { Config } from '@tsugo/anway/types'
+import type { Config } from '@tsugo/plugins/anway/types'
 
 export const CONFIG = 'config/anway.ts'
 

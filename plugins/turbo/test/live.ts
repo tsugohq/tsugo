@@ -23,12 +23,12 @@ export const LIVE: Files = {
     export const before = [{ action: signedIn }]`,
 
   'app/channels/chat/index.ts': `
-    import type { Channel } from '@tsugo/turbo'
+    import type { Channel } from '@tsugo/plugins/turbo'
     export default ({ team }: Channel<'/chat'>) => 'team:' + team`,
 
   'app/channels/rooms/[id].ts': `
     import { notFound } from '@tsugo/core'
-    import type { Channel } from '@tsugo/turbo'
+    import type { Channel } from '@tsugo/plugins/turbo'
     export default ({ params }: Channel) => params.id === '7' ? 'room:7' : notFound()`,
 
   'app/channels/empty.ts': 'export default () => undefined',
@@ -86,7 +86,7 @@ export const LIVE: Files = {
 
   'app/actions/chat/create.tsx': `
     import type { Action } from '@tsugo/core'
-    import { Turbo } from '@tsugo/turbo'
+    import { Turbo } from '@tsugo/plugins/turbo'
     import { z } from 'zod'
     import { Message } from '@/components/message'
     import { of } from '@/chat'
@@ -99,7 +99,7 @@ export const LIVE: Files = {
 
   'app/actions/chat/many.tsx': `
     import type { Action } from '@tsugo/core'
-    import { Turbo } from '@tsugo/turbo'
+    import { Turbo } from '@tsugo/plugins/turbo'
     import { of } from '@/chat'
     export default async function many({ team }: Action<undefined, '/chat'>) {
       for (let i = 0; i < 100; i++) {
@@ -111,7 +111,7 @@ export const LIVE: Files = {
 
   'app/actions/chat/again.tsx': `
     import type { Action } from '@tsugo/core'
-    import { Turbo } from '@tsugo/turbo'
+    import { Turbo } from '@tsugo/plugins/turbo'
     import { Slow } from '@/components/slow'
     const Broken = (): never => { throw new Error('broken component') }
     export default async function again({ http, team }: Action<undefined, '/chat'>) {

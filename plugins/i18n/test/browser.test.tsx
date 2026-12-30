@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, mock, test } from 'bun:test'
 
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import type * as Browser from '@tsugo/i18n/browser'
+import type * as Browser from '@tsugo/plugins/i18n/browser'
 
 const loaded: string[] = []
 
@@ -29,12 +29,12 @@ beforeAll(async () => {
   document.documentElement.lang = 'pt'
 
   // Without the build, there are no languages. A mock stays for all the test files, so only this one can look at the real module.
-  expect({ ...(await import('@tsugo/i18n/browser_locales')) }).toEqual({ languages: [], detect: [], loaders: {} })
+  expect({ ...(await import('@tsugo/plugins/i18n/browser_locales')) }).toEqual({ languages: [], detect: [], loaders: {} })
 
   // As the build makes it. Portuguese does not have all the texts, so it also needs the first language.
-  await mock.module('@tsugo/i18n/browser_locales', () => ({ languages: ['en', 'pt'], detect: ['url', 'cookie'], loaders: { en: load('en'), pt: load('en', 'pt') } }))
+  await mock.module('@tsugo/plugins/i18n/browser_locales', () => ({ languages: ['en', 'pt'], detect: ['url', 'cookie'], loaders: { en: load('en'), pt: load('en', 'pt') } }))
 
-  browser = await import('@tsugo/i18n/browser')
+  browser = await import('@tsugo/plugins/i18n/browser')
 })
 
 afterAll(() => GlobalRegistrator.unregister())

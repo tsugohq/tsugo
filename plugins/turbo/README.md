@@ -1,19 +1,19 @@
-# @tsugo/turbo
+# @tsugo/plugins/turbo
 
 [Turbo 8](https://turbo.hotwired.dev) for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app: links and forms change the page without a reload, and an open page changes when the data changes. Links also work on a static site.
 
-The [handbook of Turbo](https://turbo.hotwired.dev/handbook/introduction) is correct for tsugo too. This package connects Turbo to the islands, the sessions, `csp` and the hot reload.
+The [handbook of Turbo](https://turbo.hotwired.dev/handbook/introduction) is correct for tsugo too. This plugin connects Turbo to the islands, the sessions, `csp` and the hot reload.
 
 ## Start
 
 ```sh
-pnpm add @tsugo/turbo
+pnpm add @tsugo/plugins
 ```
 
 ```ts
 // tsugo.config.ts
 import { defineConfig } from '@tsugo/core'
-import { turbo } from '@tsugo/turbo'
+import { turbo } from '@tsugo/plugins/turbo'
 
 export default defineConfig({
   name: 'Shop',
@@ -251,7 +251,7 @@ This function says who can listen, and to what. The name of its file is the name
 
 ```ts
 // app/channels/messages.ts
-import type { Channel } from '@tsugo/turbo'
+import type { Channel } from '@tsugo/plugins/turbo'
 
 export default function messages({ session }: Channel) {
   return `team:${session.get('team')}`
@@ -294,7 +294,7 @@ The action sends the message to the team, and an empty form to the person:
 ```tsx
 // app/actions/messages/create.tsx
 import type { Action } from '@tsugo/core'
-import { Turbo } from '@tsugo/turbo'
+import { Turbo } from '@tsugo/plugins/turbo'
 import { z } from 'zod'
 
 import { Message } from '@/components/message'
@@ -396,7 +396,7 @@ Your app makes the client, and tsugo only uses it. So you choose the library and
 
 ```ts
 // config/turbo.ts
-import { redis } from '@tsugo/turbo/redis'
+import { redis } from '@tsugo/plugins/turbo/redis'
 import { RedisClient } from 'bun'
 
 export default redis(new RedisClient(), { name: 'shop' })
@@ -407,7 +407,7 @@ export default redis(new RedisClient(), { name: 'shop' })
 ```ts
 // config/turbo.ts
 import { connect } from '@thadeu/ndb'
-import { ndb } from '@tsugo/turbo/ndb'
+import { ndb } from '@tsugo/plugins/turbo/ndb'
 
 export default ndb(connect(), { name: 'shop' })
 ```
@@ -417,7 +417,7 @@ The same functions are in `Turbo`, if you like a name in front of them. `import 
 ```ts
 // config/turbo.ts
 import * as Ndb from '@thadeu/ndb'
-import Turbo from '@tsugo/turbo'
+import Turbo from '@tsugo/plugins/turbo'
 
 export default Turbo.ndb(Ndb.connect(), { name: 'shop' })
 ```
@@ -435,7 +435,7 @@ export default dep({ start: () => Ndb.connect() })
 ```ts
 // config/turbo.ts
 import type { Initializer } from '@tsugo/core'
-import Turbo from '@tsugo/turbo'
+import Turbo from '@tsugo/plugins/turbo'
 
 export default ({ ndb }: Initializer) => Turbo.ndb(ndb, { name: 'shop' })
 ```
@@ -444,7 +444,7 @@ export default ({ ndb }: Initializer) => Turbo.ndb(ndb, { name: 'shop' })
 
 ```ts
 // config/turbo.ts
-import type { Messenger } from '@tsugo/turbo'
+import type { Messenger } from '@tsugo/plugins/turbo'
 import { sql } from 'bun'
 
 export default {
@@ -554,7 +554,7 @@ After a sale, only the box of the sales loads again. The message has no data, so
 ```tsx
 // app/actions/sales/create.tsx
 import { type Action, redirect } from '@tsugo/core'
-import { Turbo } from '@tsugo/turbo'
+import { Turbo } from '@tsugo/plugins/turbo'
 import { z } from 'zod'
 
 import { createSale } from '@/models/sale'

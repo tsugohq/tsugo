@@ -201,9 +201,9 @@ test('a server has Turbo and its config, and a static site has none', async () =
   expect(server['config/turbo.ts']!.split('\n').filter(line => line && !/^\/[/*]/.test(line))).toEqual(['export default undefined'])
   expect(server['config/turbo.ts']).toContain("// export default Turbo.redis(new RedisClient(), { name: 'shop' })")
   expect(server['config/turbo.ts']).toContain("// export default Turbo.ndb(Ndb.connect(), { name: 'shop' })")
-  expect(JSON.parse(server['package.json']!).dependencies['@tsugo/turbo']).toBe('0.0.0')
+  expect(JSON.parse(server['package.json']!).dependencies['@tsugo/plugins']).toBe('0.0.0')
   expect(site['config/turbo.ts']).toBeUndefined()
-  expect(site['package.json']).not.toContain('turbo')
+  expect(site['package.json']).not.toContain('plugins')
 })
 
 test.each([
@@ -237,7 +237,7 @@ test('without a program that started it, pnpm comes first, and then Bun', () => 
 })
 
 test('a new app has the versions that tsugo uses', async () => {
-  const names = ['../examples/app', 'core', 'cli', '../plugins/tailwind']
+  const names = ['../examples/app', 'core', 'cli', '../plugins']
   const all = await Promise.all(names.map(async name => JSON.parse(await read(packages, name, 'package.json'))))
   const used = Object.assign({}, ...all.flatMap(({ dependencies, devDependencies, peerDependencies }) => [dependencies, devDependencies, peerDependencies]))
 

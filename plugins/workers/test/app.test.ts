@@ -23,13 +23,13 @@ test('the examples of the README compile, and a value that the worker does not h
   await prepare(root)
   await checkTypes(root)
 
-  await writeFiles(root, { 'app/workers/email/welcome.ts': "import type { Worker } from '@tsugo/workers'\n\nexport default ({ job }: Worker<{ data: string }>) => job" })
+  await writeFiles(root, { 'app/workers/email/welcome.ts': "import type { Worker } from '@tsugo/plugins/workers'\n\nexport default ({ job }: Worker<{ data: string }>) => job" })
   await expect(checkTypes(root)).rejects.toThrow('app/workers/email/welcome.ts')
 })
 
 const CONFIG = `
   import { defineConfig } from '@tsugo/core'
-  import { workers } from '@tsugo/workers'
+  import { workers } from '@tsugo/plugins/workers'
 
   export default defineConfig({ name: 'Shop', url: 'http://localhost', output: 'server', plugins: [workers()] })`
 
@@ -41,7 +41,7 @@ test('dev shows a mistake in the config, and runs the workers after the correcti
   const root = await makeApp({
     'tsugo.config.ts': CONFIG,
     'config/workers.ts': 'export default {}',
-    'app/workers/email/welcome.ts': "import type { Worker } from '@tsugo/workers'\n\nexport default ({ data }: Worker<{ data: string }>) => void (globalThis as unknown as { seen: string[] }).seen.push(data)",
+    'app/workers/email/welcome.ts': "import type { Worker } from '@tsugo/plugins/workers'\n\nexport default ({ data }: Worker<{ data: string }>) => void (globalThis as unknown as { seen: string[] }).seen.push(data)",
   })
 
   const dev = await createDev(root, () => {})
@@ -50,7 +50,7 @@ test('dev shows a mistake in the config, and runs the workers after the correcti
   expect(await get()).toContain('app/workers did not start: config/workers.ts must give at least one worker')
 
   await writeFiles(root, { 'config/workers.ts': `
-    import type { Workers } from '@tsugo/workers'
+    import type { Workers } from '@tsugo/plugins/workers'
 
     export default { main: async run => {
       await run('email.welcome', { data: 'ana' })

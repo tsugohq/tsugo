@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 
 import type { ActionShape } from '@tsugo/core'
 import { build } from '@tsugo/core/build/build'
-import { openapi, type OpenApiOptions } from '@tsugo/openapi'
+import { openapi, type OpenApiOptions } from '@tsugo/plugins/openapi'
 
 import { appWith, makeApp, removeApps } from '@test/app'
 
@@ -152,7 +152,7 @@ beforeAll(async () => {
     'app/actions/private.ts': 'throw new Error("this is not in the pages, so nobody reads it now")',
     'config/routes.ts': "import { routes } from '@tsugo/core'\n\nexport default routes(({ get, post }) => {\n  get('/api/orders', 'api/orders/list')\n  post('/api/orders', 'api/orders/create')\n})",
     'openapi.yml': 'paths:\n  /api/orders:\n    get:\n      summary: All the orders\n',
-    'tsugo.config.ts': "import { docs } from '@tsugo/docs'\nimport { openapi } from '@tsugo/openapi'\n\nexport default { name: 'Shop', url: 'https://example.com', output: 'server', plugins: [docs(), openapi({ routes: '/api/*' })] }",
+    'tsugo.config.ts': "import { docs } from '@tsugo/plugins/docs'\nimport { openapi } from '@tsugo/plugins/openapi'\n\nexport default { name: 'Shop', url: 'https://example.com', output: 'server', plugins: [docs(), openapi({ routes: '/api/*' })] }",
   })
 })
 

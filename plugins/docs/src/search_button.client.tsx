@@ -1,5 +1,5 @@
-import { Glyph } from '@tsugo/docs/glyph'
-import { OPEN_SEARCH } from '@tsugo/docs/search'
+import { Glyph } from '@tsugo/plugins/docs/glyph'
+import { OPEN_SEARCH } from '@tsugo/plugins/docs/search'
 
 /** A second field for the search in a different place. The window is the one of <Search>. */
 export default function SearchButton({ label }: { label: string }) {

@@ -1,7 +1,7 @@
 /** Makes the npm packages with a version: bun scripts/pack.ts 0.3.0 /tmp/packages */
 import { join, resolve } from 'node:path'
 
-import { $, Glob } from 'bun'
+import { $ } from 'bun'
 
 const [version = '', folder = ''] = process.argv.slice(2)
 
@@ -12,7 +12,7 @@ if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version) || !folder) {
 }
 
 const root = join(import.meta.dir, '..')
-const files = [...new Glob('{packages,plugins}/*/package.json').scanSync(root)].sort().map(name => Bun.file(join(root, name)))
+const files = ['packages/core', 'packages/cli', 'plugins'].map(folder => Bun.file(join(root, folder, 'package.json')))
 const before = await Promise.all(files.map(file => file.text()))
 
 try {

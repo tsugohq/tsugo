@@ -1,5 +1,5 @@
 // Package push sends push notifications from a Go action to the devices of the app.
-// The browser part is the npm package @tsugo/push-notifications.
+// The browser part is @tsugo/plugins/push-notifications, on npm.
 package push
 
 import (

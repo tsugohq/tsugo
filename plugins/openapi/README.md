@@ -1,20 +1,20 @@
-# @tsugo/openapi
+# @tsugo/plugins/openapi
 
-The reference of an API in the documentation of a [tsugo](https://www.npmjs.com/package/@tsugo/core) site, from an `openapi.yml`. The pages are a part of [`@tsugo/docs`](https://www.npmjs.com/package/@tsugo/docs): the same menu, search, theme and `.md` files.
+The reference of an API in the documentation of a [tsugo](https://www.npmjs.com/package/@tsugo/core) site, from an `openapi.yml`. The pages are a part of [`@tsugo/plugins/docs`](https://github.com/tsugohq/tsugo/tree/main/plugins/docs): the same menu, search, theme and `.md` files.
 
 It only shows the API. No page sends a request.
 
 ## Start
 
 ```sh
-pnpm add @tsugo/docs @tsugo/openapi
+pnpm add @tsugo/plugins
 ```
 
 ```ts
 // tsugo.config.ts
 import { defineConfig } from '@tsugo/core'
-import { docs } from '@tsugo/docs'
-import { openapi } from '@tsugo/openapi'
+import { docs } from '@tsugo/plugins/docs'
+import { openapi } from '@tsugo/plugins/openapi'
 
 export default defineConfig({
   name: 'Shop',

@@ -18,7 +18,7 @@ const FILES: Files = {
   ...LIVE,
 
   'config/turbo.ts': `
-    import type { Messenger } from '@tsugo/turbo'
+    import type { Messenger } from '@tsugo/plugins/turbo'
     const { bus } = globalThis as unknown as { bus: { publish: (text: string) => void; all: Set<(text: string) => void> } }
     export default {
       publish: text => bus.publish(text),

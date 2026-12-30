@@ -6,7 +6,7 @@ export default undefined
 
 // Redis. The client comes with Bun, and reads REDIS_URL.
 //
-// import Turbo from '@tsugo/turbo'
+// import Turbo from '@tsugo/plugins/turbo'
 // import { RedisClient } from 'bun'
 //
 // export default Turbo.redis(new RedisClient(), { name: 'my-app' })
@@ -14,6 +14,6 @@ export default undefined
 // ndb. Install @thadeu/ndb. The client reads NDB_URL.
 //
 // import * as Ndb from '@thadeu/ndb'
-// import Turbo from '@tsugo/turbo'
+// import Turbo from '@tsugo/plugins/turbo'
 //
 // export default Turbo.ndb(Ndb.connect(), { name: 'my-app' })

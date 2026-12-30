@@ -1,4 +1,4 @@
-# @tsugo/push-notifications
+# @tsugo/plugins/push-notifications
 
 Push notifications for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app: the hook for the browser, the service worker, and `push.send` for the server, in TypeScript and Go.
 
@@ -7,7 +7,7 @@ You choose where to save the devices: a database, a file or another service.
 ## Start
 
 ```sh
-pnpm add @tsugo/push-notifications
+pnpm add @tsugo/plugins
 pnpm push-notifications keys
 ```
 
@@ -16,7 +16,7 @@ The command shows two keys. The public one goes in the config, and the private o
 ```ts
 // tsugo.config.ts
 import { defineConfig } from '@tsugo/core'
-import { pushNotifications } from '@tsugo/push-notifications'
+import { pushNotifications } from '@tsugo/plugins/push-notifications'
 
 export default defineConfig({
   name: 'Shop',
@@ -41,7 +41,7 @@ The app must have `public/icon.png`, which makes it a PWA.
 'use client'
 
 import { http } from '@tsugo/core/http'
-import { usePushNotification } from '@tsugo/push-notifications/react'
+import { usePushNotification } from '@tsugo/plugins/push-notifications/react'
 
 export default function Bell() {
   const { status, turnOn, turnOff } = usePushNotification()
@@ -83,7 +83,7 @@ The hook also gives `device`, the current one. Its address can change, so save i
 A device is JSON: `{ endpoint, keys: { p256dh, auth } }`. Save it with any other data, such as the user.
 
 ```ts
-import { push } from '@tsugo/push-notifications'
+import { push } from '@tsugo/plugins/push-notifications'
 
 const { sent, gone, failed } = await push.send(devices, {
   title: 'New order',
@@ -116,7 +116,7 @@ store.Remove(result.Gone)
 
 ## What a PWA needs, and what this package does
 
-| The browser asks for | This package |
+| The browser asks for | This plugin |
 |---|---|
 | On an iPhone, the app on the home screen (iOS 16.4 or later) | Gives the status `install` |
 | The question only after a touch | Asks in `turnOn()`, so call it in a click |

@@ -1,9 +1,9 @@
 import type { LayerContext, LayerPlace, PluginLayer } from '@tsugo/core'
 import { pageOf } from '@tsugo/core/runtime/visit'
-import { COOKIE, LIFE } from '@tsugo/i18n/cookie'
-import { closestLanguage, languageOfBrowser } from '@tsugo/i18n/detect'
-import { finishLoading, withLanguage } from '@tsugo/i18n/server'
-import type { Source } from '@tsugo/i18n/types'
+import { COOKIE, LIFE } from '@tsugo/plugins/i18n/cookie'
+import { closestLanguage, languageOfBrowser } from '@tsugo/plugins/i18n/detect'
+import { finishLoading, withLanguage } from '@tsugo/plugins/i18n/server'
+import type { Source } from '@tsugo/plugins/i18n/types'
 
 type Options = { languages: string[]; detect: Source[] }
 

@@ -1,6 +1,6 @@
 import type { Socket, SocketEvents } from '@tsugo/core/plugin'
 import type { Sealer } from '@tsugo/core/runtime/seal'
-import { listen, TIMES } from '@tsugo/turbo/listeners'
+import { listen, TIMES } from '@tsugo/plugins/turbo/listeners'
 
 /**
  * One WebSocket has all the channels of a tab. The page asks for each channel over HTTP, so the hooks run with the session of

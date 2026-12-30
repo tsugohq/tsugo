@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, type Mock, spyOn, test } from 'bun:test'
 
-import Turbo, * as All from '@tsugo/turbo'
-import { type Messenger, messengerOf, startMessenger, WAITS } from '@tsugo/turbo/messenger'
-import { ndb } from '@tsugo/turbo/ndb'
-import { redis } from '@tsugo/turbo/redis'
+import Turbo, * as All from '@tsugo/plugins/turbo'
+import { type Messenger, messengerOf, startMessenger, WAITS } from '@tsugo/plugins/turbo/messenger'
+import { ndb } from '@tsugo/plugins/turbo/ndb'
+import { redis } from '@tsugo/plugins/turbo/redis'
 
 const usual = { ...WAITS }
 

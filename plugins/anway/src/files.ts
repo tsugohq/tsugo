@@ -2,7 +2,7 @@ import type { Job } from '@anway/client'
 
 import { TsugoError } from '@tsugo/core/errors'
 import type { Task } from '@tsugo/core/plugin'
-import type { Options } from '@tsugo/anway/types'
+import type { Options } from '@tsugo/plugins/anway/types'
 
 /** One file of app/workers. */
 export type EventFile = {

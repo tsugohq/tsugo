@@ -1,6 +1,6 @@
 import { type MouseEvent, useState } from 'react'
 
-import { Glyph } from '@tsugo/docs/glyph'
+import { Glyph } from '@tsugo/plugins/docs/glyph'
 
 type Props = {
   /** Copies the text of this element. Without the other values, the button copies the code next to it. */

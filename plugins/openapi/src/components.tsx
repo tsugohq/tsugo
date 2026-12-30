@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
 
-import { Tabs } from '@tsugo/docs/components'
-import CopyButton from '@tsugo/docs/copy.client'
+import { Tabs } from '@tsugo/plugins/docs/components'
+import CopyButton from '@tsugo/plugins/docs/copy.client'
 
-import '@tsugo/openapi/openapi.css'
+import '@tsugo/plugins/openapi/openapi.css'
 
-import { insideOf } from '@tsugo/openapi/markdown'
-import type { Auth, Body, Content, Operation, Response } from '@tsugo/openapi/operation'
-import type { About, Folder, Line } from '@tsugo/openapi/pages'
-import type { Field } from '@tsugo/openapi/schema'
+import { insideOf } from '@tsugo/plugins/openapi/markdown'
+import type { Auth, Body, Content, Operation, Response } from '@tsugo/plugins/openapi/operation'
+import type { About, Folder, Line } from '@tsugo/plugins/openapi/pages'
+import type { Field } from '@tsugo/plugins/openapi/schema'
 
 /** The page of an operation: what it does and gets at the left, and the examples at the right. */
 export function ApiOperation({ children, ...operation }: Operation & { children: ReactNode }) {

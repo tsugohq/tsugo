@@ -2,12 +2,21 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
-## 0.25.1 (2026-12-30)
+## Unreleased
+
+### Changed
+
+- **There are three packages, and not twelve**: `@tsugo/core`, `@tsugo/cli` and `@tsugo/plugins`. The code of the plugins is the same, with a new address. The old packages stay at 0.25.1.
+  - `@tsugo/turbo` is `@tsugo/plugins/turbo`. It is the same for `anway`, `docs`, `i18n`, `openapi`, `postcss`, `push-notifications`, `tailwind` and `workers`, and for the paths in them: `@tsugo/plugins/turbo/redis`.
+  - `@tsugo/testing` is `@tsugo/core/testing`, for the tests and for `vitest.config.ts`. There, the plugin is now `vitest()`: `import { vitest } from '@tsugo/core/testing'`.
+  - `tailwind()` needs `@tailwindcss/node` and `@tailwindcss/oxide` in the app, next to `tailwindcss`, so an app without Tailwind does not install them.
 
 ### Added
 
 - **`env.development`, `env.test`, `env.staging` and `env.production`**, from `@tsugo/core`, say where the app runs, and `env.name` is the name. The server reads `TSUGO_ENV` when it starts, so one build is good for staging and production, and any other name works too. Without it, `tsugo dev` is `development`, a test is `test`, and a build is `production`. In Go, `os.Getenv("TSUGO_ENV")` has the same name. `env('APP_URL')` works as before.
 - **`import tsugo from '@tsugo/core'`** has all of the library in one name: `tsugo.dep()`, `tsugo.redirect()`, `tsugo.env.production`, and the types, such as `tsugo.Action`. `import { dep } from '@tsugo/core'` works as before.
+
+## 0.25.1 (2026-12-30)
 
 ### Fixed
 

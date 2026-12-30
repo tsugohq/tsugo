@@ -1,5 +1,5 @@
-import type { Api } from '@tsugo/openapi/read'
-import type { Media, Schema, SchemaObject } from '@tsugo/openapi/types'
+import type { Api } from '@tsugo/plugins/openapi/read'
+import type { Media, Schema, SchemaObject } from '@tsugo/plugins/openapi/types'
 
 /** One line in the list of fields, with the fields inside. */
 export type Field = {

@@ -1,5 +1,5 @@
-import { cronOf, type EventFile, queueOf } from '@tsugo/anway/files'
-import type { Config } from '@tsugo/anway/types'
+import { cronOf, type EventFile, queueOf } from '@tsugo/plugins/anway/files'
+import type { Config } from '@tsugo/plugins/anway/types'
 
 /** Milliseconds. A test changes them. */
 export const TIMES = { hint: 3000, again: 1000 }

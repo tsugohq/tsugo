@@ -1,6 +1,6 @@
 import type { ActionShape, AppShape, JsonSchema } from '@tsugo/core'
 
-import type { Method, OperationObject, Parameter, PathItem, ResponseObject, Schema, SchemaObject, Spec } from '@tsugo/openapi/types'
+import type { Method, OperationObject, Parameter, PathItem, ResponseObject, Schema, SchemaObject, Spec } from '@tsugo/plugins/openapi/types'
 
 /** The answer of tsugo for data that is not valid. */
 const INVALID: SchemaObject = {

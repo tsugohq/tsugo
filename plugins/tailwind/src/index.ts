@@ -1,8 +1,8 @@
 import { dirname, relative } from 'node:path'
 
-import { compile } from '@tailwindcss/node'
-import { Scanner } from '@tailwindcss/oxide'
 import type { Plugin } from '@tsugo/core'
+
+import { readLibrary } from '@tsugo/plugins/tailwind/library'
 
 /** Only a file with one of these needs Tailwind. The bundler does the others alone, and faster. */
 const USES_TAILWIND = /@(tailwind|theme|apply|utility|variant|custom-variant|source|reference|plugin|config)\b|@import\s+(url\()?['"]tailwindcss/
@@ -40,6 +40,7 @@ export function tailwind(): Plugin {
 }
 
 async function makeCss(source: string, path: string, root: string): Promise<string> {
+  const { compile, Scanner } = await readLibrary()
   const compiler = await compile(source, { from: path, base: dirname(path), shouldRewriteUrls: true, onDependency: () => {} })
 
   return compiler.build(new Scanner({ sources: [...sourcesOf(compiler.root, root), ...compiler.sources] }).scan())

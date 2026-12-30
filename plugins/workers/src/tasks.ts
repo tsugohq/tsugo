@@ -1,7 +1,7 @@
 import { TsugoError } from '@tsugo/core/errors'
 import type { PluginTasks, TasksStart } from '@tsugo/core/plugin'
-import { CONFIG, readConfig } from '@tsugo/workers/config'
-import type { Receive, Run, Running } from '@tsugo/workers/types'
+import { CONFIG, readConfig } from '@tsugo/plugins/workers/config'
+import type { Receive, Run, Running } from '@tsugo/plugins/workers/types'
 
 type Perform = (ctx: object) => unknown
 

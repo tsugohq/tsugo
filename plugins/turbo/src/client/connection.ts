@@ -1,6 +1,6 @@
 import { readSse } from '@tsugo/core/runtime/sse'
-import { addressOf } from '@tsugo/turbo/channel_address'
-import { blockLine, openLine } from '@tsugo/turbo/client/line'
+import { addressOf } from '@tsugo/plugins/turbo/channel_address'
+import { blockLine, openLine } from '@tsugo/plugins/turbo/client/line'
 
 /** One <turbo-channel>, for its connection. */
 export type Part = {

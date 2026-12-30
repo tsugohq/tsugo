@@ -1,9 +1,9 @@
 import { createContext, use } from 'react'
 import type { ContentPage } from '@tsugo/core'
 
-import { Card, Cards } from '@tsugo/docs/cards'
-import { iconOf } from '@tsugo/docs/icon'
-import { type Group, isGroup, listOf } from '@tsugo/docs/menu'
+import { Card, Cards } from '@tsugo/plugins/docs/cards'
+import { iconOf } from '@tsugo/plugins/docs/icon'
+import { type Group, isGroup, listOf } from '@tsugo/plugins/docs/menu'
 
 /** The place of the page in the menu, for the components of its text. Frame gives it. */
 export const PlaceContext = createContext<{ menu: Group[]; trail: Group[]; page: ContentPage } | null>(null)

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Icon } from '@tsugo/docs/icon'
+import { Icon } from '@tsugo/plugins/docs/icon'
 
 export function Cards({ children }: { children: ReactNode }) {
   return <div className="docs-cards">{children}</div>

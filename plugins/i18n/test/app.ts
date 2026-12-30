@@ -10,7 +10,7 @@ const folder = join(import.meta.dir, '.tmp', String(process.pid))
 export type Files = Record<string, string>
 
 export const configWith = (options = "languages: ['en', 'pt']", more = "output: 'server'") => `import { defineConfig } from '@tsugo/core'
-import { i18n } from '@tsugo/i18n/plugin'
+import { i18n } from '@tsugo/plugins/i18n/plugin'
 
 export default defineConfig({ name: 'Shop', url: 'https://shop.com', ${more}, plugins: [i18n({ ${options} })] })
 `
@@ -43,7 +43,7 @@ export default routes(({ post }) => {
 })
 `,
 
-  'app/models/order.ts': `import { i18n } from '@tsugo/i18n'
+  'app/models/order.ts': `import { i18n } from '@tsugo/plugins/i18n'
 
 const { t } = i18n
 
@@ -55,7 +55,7 @@ export async function summary(count: number) {
 `,
 
   'app/hooks/admin.ts': `import type { Context } from '@tsugo/core'
-import { i18n } from '@tsugo/i18n'
+import { i18n } from '@tsugo/plugins/i18n'
 
 const byUser = async ({ request }: Context) => {
   const language = request.headers.get('x-user-language')
@@ -76,7 +76,7 @@ export default async function orders({ request }: Action) {
 `,
 
   'app/actions/names.ts': `import type { Action } from '@tsugo/core'
-import { i18n } from '@tsugo/i18n'
+import { i18n } from '@tsugo/plugins/i18n'
 import { z } from 'zod'
 
 export const schema = z.object({ name: z.string().min(1, { error: () => i18n.t('errors.empty') }) })
@@ -93,7 +93,7 @@ export default async function inside({ http }: Action) {
 }
 `,
 
-  'app/components/cart.client.tsx': `import { localePath, useI18n } from '@tsugo/i18n'
+  'app/components/cart.client.tsx': `import { localePath, useI18n } from '@tsugo/plugins/i18n'
 
 export default function Cart({ count }: { count: number }) {
   const { t, language } = useI18n()
@@ -107,7 +107,7 @@ export default function Cart({ count }: { count: number }) {
 export default ({ children }: { children: ReactNode }) => <html lang="en" className="a"><head><meta charSet="utf-8" /></head><body>{children}</body></html>
 `,
 
-  'app/views/index.tsx': `import { i18n, localePath } from '@tsugo/i18n'
+  'app/views/index.tsx': `import { i18n, localePath } from '@tsugo/plugins/i18n'
 
 import Cart from '@/components/cart.client'
 import { summary } from '@/models/order'
@@ -119,10 +119,10 @@ export const seo = () => ({ title: i18n.t('shop.title') })
 export default ({ text }: { text: string }) => <main><h1>{i18n.t('shop.title')}</h1><p>{text}</p><a href={localePath('/', 'en')}>English</a><Cart count={2} /></main>
 `,
 
-  'app/views/cart.tsx': "import { i18n } from '@tsugo/i18n'\n\nexport default () => <h1>{i18n.t('shop.title')} cart</h1>\n",
-  'app/views/admin/index.tsx': "import { i18n } from '@tsugo/i18n'\n\nexport default () => <h1>{i18n.t('shop.title')} admin</h1>\n",
-  'app/views/products/[id].tsx': "import type { Load } from '@tsugo/core'\nimport { i18n } from '@tsugo/i18n'\n\nexport const load = ({ params, route }: Load) => ({ text: `${route} ${params.id}` })\n\nexport default ({ text }: { text: string }) => <h1>{i18n.t('shop.title')} {text}</h1>\n",
-  'app/views/_404.tsx': "import { i18n } from '@tsugo/i18n'\n\nexport default () => <h1>404 {i18n.t('shop.title')}</h1>\n",
+  'app/views/cart.tsx': "import { i18n } from '@tsugo/plugins/i18n'\n\nexport default () => <h1>{i18n.t('shop.title')} cart</h1>\n",
+  'app/views/admin/index.tsx': "import { i18n } from '@tsugo/plugins/i18n'\n\nexport default () => <h1>{i18n.t('shop.title')} admin</h1>\n",
+  'app/views/products/[id].tsx': "import type { Load } from '@tsugo/core'\nimport { i18n } from '@tsugo/plugins/i18n'\n\nexport const load = ({ params, route }: Load) => ({ text: `${route} ${params.id}` })\n\nexport default ({ text }: { text: string }) => <h1>{i18n.t('shop.title')} {text}</h1>\n",
+  'app/views/_404.tsx': "import { i18n } from '@tsugo/plugins/i18n'\n\nexport default () => <h1>404 {i18n.t('shop.title')}</h1>\n",
   'content/help.md': '# Help\n',
   'content/pt/about.md': '# Sobre\n',
 }
@@ -136,7 +136,7 @@ export async function makeApp(files: Files = {}, all = FILES): Promise<string> {
 
   // The app finds the library of this repository.
   mkdirSync(join(root, 'node_modules/@tsugo'), { recursive: true })
-  symlinkSync(join(import.meta.dir, '..'), join(root, 'node_modules/@tsugo/i18n'))
+  symlinkSync(join(import.meta.dir, '../..'), join(root, 'node_modules/@tsugo/plugins'))
 
   return root
 }

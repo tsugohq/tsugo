@@ -1,4 +1,4 @@
-# @tsugo/testing
+# Tests
 
 Starts a [tsugo](https://www.npmjs.com/package/@tsugo/core) app for its tests in [Vitest](https://vitest.dev).
 
@@ -12,10 +12,10 @@ This command adds the packages, the scripts, a first test and this file. It does
 
 ```ts
 // vitest.config.ts
-import { tsugo } from '@tsugo/testing/vitest/config'
+import { vitest } from '@tsugo/core/testing'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({ plugins: [tsugo()] })
+export default defineConfig({ plugins: [vitest()] })
 ```
 
 ```json
@@ -27,7 +27,7 @@ For a component, use [Testing Library](https://testing-library.com), with `// @v
 
 ```ts
 // test/orders.test.ts
-import { tsugo } from '@tsugo/testing/vitest'
+import { tsugo } from '@tsugo/core/testing'
 import { expect, test } from 'vitest'
 
 const app = await tsugo()

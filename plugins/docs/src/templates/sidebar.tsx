@@ -1,7 +1,7 @@
 import type { Layout } from '@tsugo/core'
 
-import '@tsugo/docs/docs.css'
-import '@tsugo/docs/templates/sidebar.css'
+import '@tsugo/plugins/docs/docs.css'
+import '@tsugo/plugins/docs/templates/sidebar.css'
 
 import {
   ActionLink,
@@ -22,9 +22,9 @@ import {
   SearchButton,
   SmallContents,
   Title,
-} from '@tsugo/docs/parts'
+} from '@tsugo/plugins/docs/parts'
 
-export { load } from '@tsugo/docs/parts'
+export { load } from '@tsugo/plugins/docs/parts'
 
 /**
  * All the pages at the left. The menu has only one field: with "filter", the search is at the right.

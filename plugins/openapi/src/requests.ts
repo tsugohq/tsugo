@@ -1,4 +1,4 @@
-import { type Language, LANGUAGES } from '@tsugo/openapi/languages'
+import { type Language, LANGUAGES } from '@tsugo/plugins/openapi/languages'
 
 /** A request with example values, to write it in many languages. */
 export type Request = {

@@ -1,4 +1,4 @@
-import type { Device } from '@tsugo/push-notifications/types'
+import type { Device } from '@tsugo/plugins/push-notifications/types'
 
 /**
  * - on, off: the state of this device.

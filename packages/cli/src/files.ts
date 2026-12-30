@@ -11,6 +11,9 @@ export type Options = { server: boolean; tailwind: boolean; docs: boolean; manag
 /** Testing Library for React needs the one for the DOM, and does not bring it. */
 export const TEST_PACKAGES = ['@testing-library/dom', '@testing-library/react', 'happy-dom', 'vitest'] as const
 
+/** @tsugo/plugins does not bring them, because most of the apps need no Tailwind. */
+const TAILWIND_PACKAGES = ['@tailwindcss/node', '@tailwindcss/oxide', 'tailwindcss'] as const
+
 /** Without --bun, Vitest runs in Node, and tsugo needs Bun. */
 export const TEST_SCRIPTS = { 'test': 'bun --bun vitest run', 'test:watch': 'bun --bun vitest' }
 
@@ -81,16 +84,13 @@ async function packageOf(name: string, { server, tailwind, docs, manager }: Opti
 
     dependencies: {
       '@tsugo/core': version,
-      ...(docs ? { '@tsugo/docs': version } : {}),
-      ...(server ? { '@tsugo/turbo': version } : {}),
+      ...(server || tailwind || docs ? { '@tsugo/plugins': version } : {}),
       ...pick('react', 'react-dom', ...(server ? (['zod'] as const) : [])),
     },
 
     devDependencies: {
       '@tsugo/cli': version,
-      ...(tailwind ? { '@tsugo/tailwind': version } : {}),
-      '@tsugo/testing': version,
-      ...pick(...TEST_PACKAGES, '@types/react', '@types/react-dom', ...(tailwind ? (['tailwindcss'] as const) : []), 'typescript'),
+      ...pick(...TEST_PACKAGES, '@types/react', '@types/react-dom', ...(tailwind ? TAILWIND_PACKAGES : []), 'typescript'),
     },
   }
 }
@@ -101,9 +101,9 @@ function configOf(name: string, { server, tailwind, docs }: Options): string {
 
   return [
     `import { ${names} } from '@tsugo/core'`,
-    docs && `import { docs } from '@tsugo/docs'`,
-    tailwind && `import { tailwind } from '@tsugo/tailwind'`,
-    server && `import { turbo } from '@tsugo/turbo'`,
+    docs && `import { docs } from '@tsugo/plugins/docs'`,
+    tailwind && `import { tailwind } from '@tsugo/plugins/tailwind'`,
+    server && `import { turbo } from '@tsugo/plugins/turbo'`,
     '',
     'export default defineConfig({',
     `  name: '${name}',`,

@@ -1,6 +1,6 @@
 import type { ContentPage } from '@tsugo/core'
 
-import { isBelow } from '@tsugo/docs/paths'
+import { isBelow } from '@tsugo/plugins/docs/paths'
 
 export type Group = {
   /** The address of the folder. */

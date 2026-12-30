@@ -15,7 +15,7 @@ export const FILES: Files = {
 
   'tsugo.config.ts': `
     import { defineConfig } from '@tsugo/core'
-    import { turbo } from '@tsugo/turbo'
+    import { turbo } from '@tsugo/plugins/turbo'
     export default defineConfig({ name: 'Shop', url: 'http://localhost', output: 'server', csp: true, plugins: [turbo()] })`,
 
   'config/routes.ts': `

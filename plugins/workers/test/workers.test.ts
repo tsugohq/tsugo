@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, type Mock, spyOn, test } from 'bun:test'
 
 import type { Task, TasksStart } from '@tsugo/core/plugin'
 
-import type { Run, Workers } from '@tsugo/workers'
-import { start } from '@tsugo/workers/tasks'
+import type { Run, Workers } from '@tsugo/plugins/workers'
+import { start } from '@tsugo/plugins/workers/tasks'
 
 let log: Mock<typeof console.error>
 

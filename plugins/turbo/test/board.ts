@@ -88,7 +88,7 @@ export const BOARD: Files = {
 
   'app/actions/chat/sales.tsx': `
     import type { Action } from '@tsugo/core'
-    import { Turbo } from '@tsugo/turbo'
+    import { Turbo } from '@tsugo/plugins/turbo'
     export default ({ team }: Action<undefined, '/chat'>) => Turbo.broadcast('team:' + team,
       <turbo-stream action="replace" method="morph" target="sales"><template><turbo-frame id="sales" src="/chat/sales" refresh="morph" /></template></turbo-stream>)`,
 
@@ -98,6 +98,6 @@ export const BOARD: Files = {
 
   'app/actions/chat/reload.tsx': `
     import type { Action } from '@tsugo/core'
-    import { Turbo } from '@tsugo/turbo'
+    import { Turbo } from '@tsugo/plugins/turbo'
     export default ({ team }: Action<undefined, '/chat'>) => Turbo.broadcast('team:' + team, <turbo-stream action="refresh" />)`,
 }

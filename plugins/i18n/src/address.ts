@@ -1,4 +1,4 @@
-import type { Source } from '@tsugo/i18n/types'
+import type { Source } from '@tsugo/plugins/i18n/types'
 
 type Site = { languages: string[]; detect: Source[] }
 

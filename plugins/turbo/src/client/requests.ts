@@ -1,5 +1,5 @@
 import { FROM, GO, isCode, VISIT, type Visit } from '@tsugo/core/runtime/visit'
-import { bar } from '@tsugo/turbo/client/progress_bar'
+import { bar } from '@tsugo/plugins/turbo/client/progress_bar'
 
 /** Tells the server why Turbo asks for a page, and opens the addresses that "fetch" cannot open. */
 export function followRequests() {

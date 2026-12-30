@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 import { createPublicKey, verify } from 'node:crypto'
 import { join } from 'node:path'
 
-import { type Device, push } from '@tsugo/push-notifications'
-import { encrypt } from '@tsugo/push-notifications/encrypt'
-import { createPush } from '@tsugo/push-notifications/send'
+import { type Device, push } from '@tsugo/plugins/push-notifications'
+import { encrypt } from '@tsugo/plugins/push-notifications/encrypt'
+import { createPush } from '@tsugo/plugins/push-notifications/send'
 
 const env = { PUSH_PRIVATE_KEY: 'q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94', PUSH_CONTACT: 'mailto:team@example.com' }
 const keys = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }

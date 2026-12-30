@@ -2,9 +2,9 @@ import { join } from 'node:path'
 
 import type { Plugin } from '@tsugo/core'
 
-import { FOLDER } from '@tsugo/turbo/channel_address'
-import { CONFIG } from '@tsugo/turbo/messenger'
-import { PROGRESS_BAR } from '@tsugo/turbo/progress_bar'
+import { FOLDER } from '@tsugo/plugins/turbo/channel_address'
+import { CONFIG } from '@tsugo/plugins/turbo/messenger'
+import { PROGRESS_BAR } from '@tsugo/plugins/turbo/progress_bar'
 
 /** Links and forms change the page without a reload, with Turbo 8. The tags of Turbo work as in its handbook. */
 export function turbo(): Plugin {

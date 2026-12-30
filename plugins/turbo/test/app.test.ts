@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { createDev } from '@tsugo/core/adapters/dev'
 import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
-import { turbo } from '@tsugo/turbo'
-import { PROGRESS_BAR } from '@tsugo/turbo/progress_bar'
+import { turbo } from '@tsugo/plugins/turbo'
+import { PROGRESS_BAR } from '@tsugo/plugins/turbo/progress_bar'
 
 import { FILES, makeApp, removeApps, serve } from '@test/app'
 

@@ -10,7 +10,7 @@ afterAll(removeApps)
 
 const config = (plugins: string, imports = '') => `${imports}\nexport default { name: 'Test', url: 'https://example.com', plugins: [${plugins}] }`
 
-const DOCS = config('docs()', 'import { docs } from "@tsugo/docs"')
+const DOCS = config('docs()', 'import { docs } from "@tsugo/plugins/docs"')
 
 async function built(files: Files) {
   const root = await makeApp(files)
@@ -122,7 +122,7 @@ const refused: Array<[string, Files, string]> = [
   ['content and view with one address', { 'content/a.md': '# A', 'app/views/a.tsx': page('a') }, 'Two files have the address /a'],
   ['content with a parameter', { 'content/[a].md': '# A' }, 'cannot have a parameter'],
   ['a component that does not exist', { 'content/a.mdx': '# A\n\n<Nothing />' }, 'Nothing'],
-  ['a plugin that is not called', { 'tsugo.config.ts': config('docs', 'import { docs } from "@tsugo/docs"'), 'content/a.md': '# A' }, 'is not a plugin'],
+  ['a plugin that is not called', { 'tsugo.config.ts': config('docs', 'import { docs } from "@tsugo/plugins/docs"'), 'content/a.md': '# A' }, 'is not a plugin'],
 ]
 
 test.each(refused)('the build stops: %s', async (_, files, message) => {
@@ -131,10 +131,10 @@ test.each(refused)('the build stops: %s', async (_, files, message) => {
 
 test('an app changes the layout, a component and the colors of the docs', async () => {
   const { root } = await built({
-    'tsugo.config.ts': config('docs({ layout: "app/docs/layout.tsx", components: "app/docs/parts.tsx" })', 'import { docs } from "@tsugo/docs"'),
+    'tsugo.config.ts': config('docs({ layout: "app/docs/layout.tsx", components: "app/docs/parts.tsx" })', 'import { docs } from "@tsugo/plugins/docs"'),
     'app/docs/layout.tsx': `
-      import '@tsugo/docs/docs.css'
-      import { load, NextLinks } from '@tsugo/docs/parts'
+      import '@tsugo/plugins/docs/docs.css'
+      import { load, NextLinks } from '@tsugo/plugins/docs/parts'
       export { load }
       export default ({ children, ...docs }) => <article>{docs.menu.length}{children}<NextLinks {...docs} /></article>
     `,

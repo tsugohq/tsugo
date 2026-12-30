@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { build } from '@tsugo/core/build/build'
 
-import { postcss } from '@tsugo/postcss'
+import { postcss } from '@tsugo/plugins/postcss'
 
 const roots: string[] = []
 
@@ -29,7 +29,7 @@ async function built(css: string) {
   roots.push(root)
 
   const files = {
-    'tsugo.config.ts': `import { postcss } from '@tsugo/postcss'\nexport default { name: 'Test', url: 'https://example.com', plugins: [postcss([${PLUGIN}])] }`,
+    'tsugo.config.ts': `import { postcss } from '@tsugo/plugins/postcss'\nexport default { name: 'Test', url: 'https://example.com', plugins: [postcss([${PLUGIN}])] }`,
     'app/views/_layout.tsx': 'import "../site.css"\nimport "a-package/a.css"\nexport default ({ children }) => <html><body>{children}</body></html>',
     'app/views/index.tsx': 'export default () => <p>text</p>',
     'app/site.css': css,

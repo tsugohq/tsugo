@@ -1,11 +1,11 @@
 import { TsugoError } from '@tsugo/core/errors'
-import type { Workers } from '@tsugo/workers/types'
+import type { Workers } from '@tsugo/plugins/workers/types'
 
 export const CONFIG = 'config/workers.ts'
 
 const EXAMPLE = `
 import type { Initializer } from '@tsugo/core'
-import type { Workers } from '@tsugo/workers'
+import type { Workers } from '@tsugo/plugins/workers'
 
 export default ({ queue }: Initializer): Workers => ({
   async mailers(run) {

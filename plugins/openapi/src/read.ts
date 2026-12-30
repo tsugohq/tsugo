@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { TsugoError } from '@tsugo/core/errors'
 
-import type { Ref, Spec } from '@tsugo/openapi/types'
+import type { Ref, Spec } from '@tsugo/plugins/openapi/types'
 
 /** An OpenAPI file, and the function that finds what a { $ref } names. */
 export type Api = { file: string; spec: Spec; find: <T extends object>(value: Ref<T>) => { value: T; names: string[] } }

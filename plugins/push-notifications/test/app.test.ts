@@ -7,9 +7,9 @@ import { Glob } from 'bun'
 import { createDev } from '@tsugo/core/adapters/dev'
 import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
-import { pushNotifications } from '@tsugo/push-notifications'
-import { publicKey } from '@tsugo/push-notifications/key'
-import { WORKER } from '@tsugo/push-notifications/worker'
+import { pushNotifications } from '@tsugo/plugins/push-notifications'
+import { publicKey } from '@tsugo/plugins/push-notifications/key'
+import { WORKER } from '@tsugo/plugins/push-notifications/worker'
 
 const KEY = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8'
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -20,13 +20,13 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }))
 const FILES = {
   'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', target: 'esnext', lib: ['esnext', 'dom'], jsx: 'react-jsx', skipLibCheck: true, noEmit: true, types: ['bun'], paths: { '@/*': ['./app/*'] } } }),
   'tsugo.config.ts': `import { defineConfig } from '@tsugo/core'
-import { pushNotifications } from '@tsugo/push-notifications'
+import { pushNotifications } from '@tsugo/plugins/push-notifications'
 
 export default defineConfig({ name: 'Shop', url: 'https://example.com', output: 'server', plugins: [pushNotifications({ publicKey: '${KEY}' })] })
 `,
   'go.mod': 'module example.com/shop\n\ngo 1.27\n\nrequire go.tsugo.dev/sdk v0.0.0\n\nreplace go.tsugo.dev/sdk => ./node_modules/@tsugo/core/go\n',
   'config/routes.ts': `import { routes } from '@tsugo/core'\n\nexport default routes(({ post }) => {\n  post('/tell', 'tell')\n  post('/go', 'go')\n})\n`,
-  'app/actions/tell.ts': `import { push } from '@tsugo/push-notifications'\n\nexport default async () => ({ sent: (await push.send([], { title: 'Hello' })).sent.length })\n`,
+  'app/actions/tell.ts': `import { push } from '@tsugo/plugins/push-notifications'\n\nexport default async () => ({ sent: (await push.send([], { title: 'Hello' })).sent.length })\n`,
   'app/actions/go.go': `package actions
 
 import (
@@ -51,7 +51,7 @@ func Go(c *tsugo.Ctx[tsugo.None], in GoInput) (GoOutput, error) {
   'app/components/bell.tsx': `'use client'
 
 import { http } from '@tsugo/core/http'
-import { usePushNotification } from '@tsugo/push-notifications/react'
+import { usePushNotification } from '@tsugo/plugins/push-notifications/react'
 
 export default function Bell() {
   const { status, turnOn, turnOff } = usePushNotification()

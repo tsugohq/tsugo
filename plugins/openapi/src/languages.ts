@@ -1,4 +1,4 @@
-import { json, type Request } from '@tsugo/openapi/requests'
+import { json, type Request } from '@tsugo/plugins/openapi/requests'
 
 /** The languages of the examples. "curl" is always there. */
 export type Language = 'curl' | Other

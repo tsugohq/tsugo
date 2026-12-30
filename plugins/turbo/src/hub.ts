@@ -6,12 +6,12 @@ import type { Assets } from '@tsugo/core/runtime/assets'
 import { isJsx, partToHtml } from '@tsugo/core/runtime/jsx'
 import { personRequest } from '@tsugo/core/runtime/person'
 import type { Sealer } from '@tsugo/core/runtime/seal'
-import { closeAll, isHeard, type Message, namesOfAll, sendToAll, TIMES } from '@tsugo/turbo/listeners'
-import { messengerOf, startMessenger } from '@tsugo/turbo/messenger'
-import { ndb } from '@tsugo/turbo/ndb'
-import { redis } from '@tsugo/turbo/redis'
-import { closeSockets, PURPOSE, socket, ticketFor, useSealer } from '@tsugo/turbo/socket'
-import { eventsOf } from '@tsugo/turbo/sse'
+import { closeAll, isHeard, type Message, namesOfAll, sendToAll, TIMES } from '@tsugo/plugins/turbo/listeners'
+import { messengerOf, startMessenger } from '@tsugo/plugins/turbo/messenger'
+import { ndb } from '@tsugo/plugins/turbo/ndb'
+import { redis } from '@tsugo/plugins/turbo/redis'
+import { closeSockets, PURPOSE, socket, ticketFor, useSealer } from '@tsugo/plugins/turbo/socket'
+import { eventsOf } from '@tsugo/plugins/turbo/sse'
 
 const REFRESH = /^\s*<turbo-stream(?=[^>]*\saction=["']?refresh\b)[^>]*>\s*(?:<template>\s*<\/template>\s*)?<\/turbo-stream>\s*$/
 const REFRESH_TAG = /<turbo-stream(?=[^>]*\saction=["']?refresh\b)(?![^>]*\srequest-id=)/g

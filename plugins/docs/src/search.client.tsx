@@ -1,8 +1,8 @@
 import { type FormEvent, type KeyboardEvent as KeyPress, useEffect, useRef, useState } from 'react'
 
-import { Glyph } from '@tsugo/docs/glyph'
-import type { Labels } from '@tsugo/docs/options'
-import { type Entry, find, inFolder, markWords, OPEN_SEARCH } from '@tsugo/docs/search'
+import { Glyph } from '@tsugo/plugins/docs/glyph'
+import type { Labels } from '@tsugo/plugins/docs/options'
+import { type Entry, find, inFolder, markWords, OPEN_SEARCH } from '@tsugo/plugins/docs/search'
 
 type Props = {
   index: string

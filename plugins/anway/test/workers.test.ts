@@ -2,8 +2,8 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 
 import type { Task, TasksStart } from '@tsugo/core/plugin'
 
-import { TIMES } from '@tsugo/anway/declare'
-import { start } from '@tsugo/anway/tasks'
+import { TIMES } from '@tsugo/plugins/anway/declare'
+import { start } from '@tsugo/plugins/anway/tasks'
 
 const real = { ...TIMES }
 

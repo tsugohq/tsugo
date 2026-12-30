@@ -1,10 +1,10 @@
 import { Children, type ComponentProps, isValidElement, type ReactElement, type ReactNode, useId } from 'react'
 
-import CopyButton from '@tsugo/docs/copy.client'
+import CopyButton from '@tsugo/plugins/docs/copy.client'
 
-export { Card, Cards } from '@tsugo/docs/cards'
-export { Icon } from '@tsugo/docs/icon'
-export { Pages } from '@tsugo/docs/pages'
+export { Card, Cards } from '@tsugo/plugins/docs/cards'
+export { Icon } from '@tsugo/plugins/docs/icon'
+export { Pages } from '@tsugo/plugins/docs/pages'
 
 /** A code block, with a button to copy it. */
 export function pre(props: ComponentProps<'pre'>) {

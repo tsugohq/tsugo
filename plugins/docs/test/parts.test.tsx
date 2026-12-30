@@ -5,8 +5,8 @@ import { act, createElement, type ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import type { ContentPage, Section } from '@tsugo/core'
 
-import { docs, type DocsOptions } from '@tsugo/docs/index'
-import { LABELS } from '@tsugo/docs/options'
+import { docs, type DocsOptions } from '@tsugo/plugins/docs/index'
+import { LABELS } from '@tsugo/plugins/docs/options'
 
 const section = (id: string, title: string, depth: number): Section => ({ id, title, depth, text: `${title} text` })
 
@@ -56,7 +56,7 @@ const click = (element: Element | null) => act(async () => (element as HTMLEleme
 
 /** What a template gets: the values of docs(), and the data of its `load`. */
 async function dataOf(options: DocsOptions, at = 1, pages = content) {
-  const { load } = await import('@tsugo/docs/parts')
+  const { load } = await import('@tsugo/plugins/docs/parts')
   const values = docs(options).layouts![0]!.options
 
   return load({ content: pages, page: pages[at]!, options: values, fullUrl: `https://example.com${pages[at]!.path}?a=1` } as unknown as Parameters<typeof load>[0])
@@ -65,7 +65,7 @@ async function dataOf(options: DocsOptions, at = 1, pages = content) {
 const texts = (view: Element, selector: string) => [...view.querySelectorAll(selector)].map(({ textContent }) => textContent)
 
 test('the sidebar template has all the groups, and opens the one of the page', async () => {
-  const { default: Sidebar } = await import('@tsugo/docs/templates/sidebar')
+  const { default: Sidebar } = await import('@tsugo/plugins/docs/templates/sidebar')
 
   const data = await dataOf({
     theme: 'violet',
@@ -93,7 +93,7 @@ test('the sidebar template has all the groups, and opens the one of the page', a
 })
 
 test('the topbar template has one tab for each folder, and the menu of the open tab', async () => {
-  const { default: Topbar } = await import('@tsugo/docs/templates/topbar')
+  const { default: Topbar } = await import('@tsugo/plugins/docs/templates/topbar')
   const view = await show(createElement(Topbar, { ...(await dataOf({ template: 'topbar', mode: 'dark' }, 3)), children: 'The text' }))
 
   expect([...view.querySelectorAll('.docs-sections a')].map(link => [link.textContent, link.getAttribute('href'), link.getAttribute('aria-current')])).toEqual([
@@ -111,7 +111,7 @@ test('the topbar template has one tab for each folder, and the menu of the open 
 })
 
 test('a page can have an icon, and a wrong name stops', async () => {
-  const { Menu } = await import('@tsugo/docs/parts')
+  const { Menu } = await import('@tsugo/plugins/docs/parts')
   const withIcon = (icon: unknown) => [{ ...page('/docs', 'Start', 1), data: { icon } }]
   const menu = async (icon: unknown) => {
     const data = await dataOf({ icons: 'all' }, 0, withIcon(icon))
@@ -122,14 +122,14 @@ test('a page can have an icon, and a wrong name stops', async () => {
   expect((await menu('rocket')).querySelector('svg path')).not.toBeNull()
   expect((await menu('/cart.svg')).querySelector('.docs-icon-file')).not.toBeNull()
 
-  const { iconOf } = await import('@tsugo/docs/icon')
+  const { iconOf } = await import('@tsugo/plugins/docs/icon')
 
   expect(() => iconOf(withIcon('rockt')[0])).toThrow('/docs: the icon "rockt" does not exist')
   expect(() => iconOf(withIcon(3)[0])).toThrow('the icon "3" does not exist')
 })
 
 test('a logo replaces the name, and can have a dark version', async () => {
-  const { BrandLink } = await import('@tsugo/docs/parts')
+  const { BrandLink } = await import('@tsugo/plugins/docs/parts')
   const data = await dataOf({ brand: { name: 'Acme', logo: '/a.svg', logoDark: '/b.svg', href: '/home' } })
   const view = await show(createElement(BrandLink, data))
 
@@ -138,20 +138,20 @@ test('a logo replaces the name, and can have a dark version', async () => {
 })
 
 test('a text with its own first heading does not get a second one', async () => {
-  const { Title } = await import('@tsugo/docs/parts')
+  const { Title } = await import('@tsugo/plugins/docs/parts')
   const view = await show(createElement(Title, { page: page('/docs', 'Start', 1, [section('start', 'Start', 1)]) }))
 
   expect(view.innerHTML).toBe('')
 })
 
 test('a page with one heading has no list of headings', async () => {
-  const { Contents } = await import('@tsugo/docs/parts')
+  const { Contents } = await import('@tsugo/plugins/docs/parts')
 
   expect((await show(createElement(Contents, await dataOf({}, 0)))).innerHTML).toBe('')
 })
 
 test('the list of headings shows where the person is', async () => {
-  const { default: ContentsList } = await import('@tsugo/docs/contents.client')
+  const { default: ContentsList } = await import('@tsugo/plugins/docs/contents.client')
   const headings = ['one', 'two', 'three'].map(id => ({ id, title: id, level: 0 }))
   const tops: Record<string, number> = { one: -500, two: 10, three: 900 }
 
@@ -192,7 +192,7 @@ test('the list of headings shows where the person is', async () => {
 })
 
 test('the button changes the mode, and keeps the choice', async () => {
-  const { default: Mode } = await import('@tsugo/docs/mode.client')
+  const { default: Mode } = await import('@tsugo/plugins/docs/mode.client')
   const view = await show(createElement(Mode, { label: 'Mode' }))
   const { style } = document.documentElement
   const first = matchMedia('(prefers-color-scheme: dark)').matches ? 'light' : 'dark'
@@ -210,7 +210,7 @@ test('the button changes the mode, and keeps the choice', async () => {
 })
 
 test('the components for the text', async () => {
-  const { Callout, Card, Cards, pre: Pre, Steps, Tab, table: Table, Tabs } = await import('@tsugo/docs/components')
+  const { Callout, Card, Cards, pre: Pre, Steps, Tab, table: Table, Tabs } = await import('@tsugo/plugins/docs/components')
 
   const view = await show(
     <>
@@ -245,7 +245,7 @@ test('the components for the text', async () => {
 })
 
 test('the button copies the code of its block', async () => {
-  const { pre: Pre } = await import('@tsugo/docs/components')
+  const { pre: Pre } = await import('@tsugo/plugins/docs/components')
   const writeText = mock(async () => {})
 
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -263,7 +263,7 @@ test('the button copies the code of its block', async () => {
 })
 
 async function openSearch(answer: () => Response) {
-  const { default: Search } = await import('@tsugo/docs/search.client')
+  const { default: Search } = await import('@tsugo/plugins/docs/search.client')
 
   globalThis.fetch = mock(async () => answer()) as unknown as typeof fetch
 
@@ -416,7 +416,7 @@ const tree = [
 ]
 
 async function sidebar(options: DocsOptions, path: string) {
-  const { default: Sidebar } = await import('@tsugo/docs/templates/sidebar')
+  const { default: Sidebar } = await import('@tsugo/plugins/docs/templates/sidebar')
 
   return show(createElement(Sidebar, { ...(await dataOf(options, tree.findIndex(page => page.path === path), tree)), children: null }))
 }
@@ -453,7 +453,7 @@ test('an index page without text shows a card for each page, and a heading for e
 })
 
 test('<Pages /> shows the cards in a text, and the first page shows the folders', async () => {
-  const { Frame, Pages } = await import('@tsugo/docs/parts')
+  const { Frame, Pages } = await import('@tsugo/plugins/docs/parts')
   const view = await show(createElement(Frame, { ...(await dataOf({}, 0, tree)), className: 'a', children: createElement(Pages) }))
 
   expect(texts(view, '.docs-card strong')).toEqual(['Guides', 'API', 'Help'])
@@ -472,7 +472,7 @@ test('the links below the title: the text of the page, and its file', async () =
   expect(hrefs(await sidebar({ edit }, '/docs/guides/data'))).toEqual(['/docs/guides/data.md'])
   expect((await sidebar({ markdown: false, breadcrumb: false }, '/docs/api')).querySelector('.docs-actions, .docs-crumbs')).toBeNull()
 
-  const { CopyPage, PageActions } = await import('@tsugo/docs/parts')
+  const { CopyPage, PageActions } = await import('@tsugo/plugins/docs/parts')
   const data = await dataOf({ edit }, 1, tree)
   const closed = { ...data, page: { ...data.page, isGuarded: true } }
 
@@ -497,14 +497,14 @@ test('an assistant opens with a question about the text of the page', async () =
 })
 
 test('a wide page has no headings next to it, and a badge says its word to the CSS', async () => {
-  const { Contents, SmallContents } = await import('@tsugo/docs/parts')
+  const { Contents, SmallContents } = await import('@tsugo/plugins/docs/parts')
   const wide = content.map(page => ({ ...page, data: { wide: true, badge: 'GET' } }))
   const data = await dataOf({}, 1, wide)
 
   expect((await show(createElement(Contents, data))).innerHTML).toBe('')
   expect((await show(createElement(SmallContents, data))).innerHTML).toBe('')
 
-  const { default: Sidebar } = await import('@tsugo/docs/templates/sidebar')
+  const { default: Sidebar } = await import('@tsugo/plugins/docs/templates/sidebar')
   const view = await show(createElement(Sidebar, { ...data, children: null }))
 
   expect(view.querySelector('.tsugo-docs')!.getAttribute('data-wide')).toBe('true')
@@ -512,21 +512,21 @@ test('a wide page has no headings next to it, and a badge says its word to the C
 })
 
 test('a link to another site has an arrow', async () => {
-  const { Links } = await import('@tsugo/docs/parts')
+  const { Links } = await import('@tsugo/plugins/docs/parts')
   const view = await show(createElement(Links, await dataOf({ links: [{ title: 'Blog', href: '/blog' }, { title: 'GitHub', href: 'https://github.com' }] })))
 
   expect([...view.querySelectorAll('a')].map(link => link.querySelectorAll('svg').length)).toEqual([0, 1])
 })
 
 test('the headings of the page are also above the text, for a small screen', async () => {
-  const { SmallContents } = await import('@tsugo/docs/parts')
+  const { SmallContents } = await import('@tsugo/plugins/docs/parts')
 
   expect(texts(await show(createElement(SmallContents, await dataOf({}, 1))), 'details a')).toEqual(['On a Mac', 'Homebrew'])
   expect((await show(createElement(SmallContents, await dataOf({}, 0)))).innerHTML).toBe('')
 })
 
 test('the button copies the text of the file', async () => {
-  const { default: Copy } = await import('@tsugo/docs/copy.client')
+  const { default: Copy } = await import('@tsugo/plugins/docs/copy.client')
   const copied: string[] = []
 
   const write = async ([item]: ClipboardItem[]) => void copied.push(await (await item!.getType('text/plain')).text())

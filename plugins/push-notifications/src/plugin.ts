@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import type { Plugin } from '@tsugo/core'
 
-import { WORKER } from '@tsugo/push-notifications/worker'
+import { WORKER } from '@tsugo/plugins/push-notifications/worker'
 
 const KEY = join(import.meta.dir, 'key.ts')
 

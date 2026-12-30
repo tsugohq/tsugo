@@ -1,17 +1,17 @@
-# @tsugo/i18n
+# @tsugo/plugins/i18n
 
 One page in many languages, for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app, with [i18next](https://www.i18next.com). `i18n.t()` gives the text in the language of the person who asks, in a page, a model, an action or a hook.
 
 ## Start
 
 ```sh
-pnpm add @tsugo/i18n
+pnpm add @tsugo/plugins
 ```
 
 ```ts
 // tsugo.config.ts
 import { defineConfig } from '@tsugo/core'
-import { i18n } from '@tsugo/i18n/plugin'
+import { i18n } from '@tsugo/plugins/i18n/plugin'
 
 export default defineConfig({
   name: 'Shop',
@@ -31,7 +31,7 @@ cart:
 
 ```tsx
 // app/views/cart.tsx
-import { i18n } from '@tsugo/i18n'
+import { i18n } from '@tsugo/plugins/i18n'
 
 export default () => <h1>{i18n.t('cart.title')}</h1>
 ```

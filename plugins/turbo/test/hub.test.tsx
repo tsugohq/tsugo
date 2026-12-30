@@ -3,10 +3,10 @@ import { afterEach, expect, spyOn, test } from 'bun:test'
 import { withPerson } from '@tsugo/core/runtime/person'
 import { createSealer } from '@tsugo/core/runtime/seal'
 import { readSse, type SseEvent } from '@tsugo/core/runtime/sse'
-import { Turbo } from '@tsugo/turbo/hub'
-import { listenersOf, TIMES } from '@tsugo/turbo/listeners'
-import type { Messenger } from '@tsugo/turbo/messenger'
-import { answer, receive, start, stop } from '@tsugo/turbo/server'
+import { Turbo } from '@tsugo/plugins/turbo/hub'
+import { listenersOf, TIMES } from '@tsugo/plugins/turbo/listeners'
+import type { Messenger } from '@tsugo/plugins/turbo/messenger'
+import { answer, receive, start, stop } from '@tsugo/plugins/turbo/server'
 
 const usual = { ...TIMES }
 

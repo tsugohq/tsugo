@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 
-import { addressIn } from '@tsugo/i18n/address'
-import { closestLanguage, languageOfBrowser } from '@tsugo/i18n/detect'
-import { i18n, localePath, useI18n } from '@tsugo/i18n/server'
+import { addressIn } from '@tsugo/plugins/i18n/address'
+import { closestLanguage, languageOfBrowser } from '@tsugo/plugins/i18n/detect'
+import { i18n, localePath, useI18n } from '@tsugo/plugins/i18n/server'
 
 test.each([
   ['pt', 'pt'],

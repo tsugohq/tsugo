@@ -1,4 +1,4 @@
-import { docs } from '@tsugo/docs'
+import { docs } from '@tsugo/plugins/docs'
 import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({

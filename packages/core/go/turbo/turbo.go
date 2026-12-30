@@ -1,5 +1,5 @@
 // Package turbo changes the pages that people have open, from a Go action.
-// The other part is the npm package @tsugo/turbo.
+// The other part is @tsugo/plugins/turbo, on npm.
 package turbo
 
 import (

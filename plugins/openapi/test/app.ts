@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { ActionShape, AppShape } from '@tsugo/core'
-import type { OpenApiOptions } from '@tsugo/openapi'
+import type { OpenApiOptions } from '@tsugo/plugins/openapi'
 
 const folder = join(import.meta.dir, '.tmp')
 
@@ -26,7 +26,7 @@ export const appWith = (actions: ActionShape[] = [], url = 'https://example.com'
 
 /** The pages of the plugin for one file, by address. */
 export async function pagesFor(text: string, options: OpenApiOptions = {}) {
-  const { openapi } = await import('@tsugo/openapi')
+  const { openapi } = await import('@tsugo/plugins/openapi')
   const { file = 'openapi.yml' } = options
   const pages = await openapi(options).pages!.make(await makeApp({ [file]: text }), appWith())
 

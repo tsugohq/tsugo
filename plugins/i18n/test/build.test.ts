@@ -6,7 +6,7 @@ import { createDev } from '@tsugo/core/adapters/dev'
 import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
-import { i18n } from '@tsugo/i18n/plugin'
+import { i18n } from '@tsugo/plugins/i18n/plugin'
 
 import { configWith, FILES, type Files, makeApp, removeApps } from '@test/app'
 
@@ -20,7 +20,7 @@ test('a key that does not exist stops the build', async () => {
   await prepare(root)
   await checkTypes(root)
 
-  await Bun.write(join(root, 'app/views/cart.tsx'), "import { i18n } from '@tsugo/i18n'\n\nexport default () => <h1>{i18n.t('shop.titel')}</h1>\n")
+  await Bun.write(join(root, 'app/views/cart.tsx'), "import { i18n } from '@tsugo/plugins/i18n'\n\nexport default () => <h1>{i18n.t('shop.titel')}</h1>\n")
   await expect(checkTypes(root)).rejects.toThrow('shop.titel')
 })
 
@@ -28,7 +28,7 @@ test('a static site has one file for each language', async () => {
   // A static site has no server for them.
   const files = Object.fromEntries(Object.entries(FILES).filter(([name]) => !/^(config\/routes|app\/hooks|app\/actions)/.test(name)))
 
-  const root = await makeApp({ 'tsugo.config.ts': configWith(undefined, "output: 'static'"), 'app/views/products/[id].tsx': "import { i18n } from '@tsugo/i18n'\n\nexport const paths = () => [{ id: '7' }]\n\nexport default () => <h1>{i18n.t('shop.title')}</h1>\n" }, files)
+  const root = await makeApp({ 'tsugo.config.ts': configWith(undefined, "output: 'static'"), 'app/views/products/[id].tsx': "import { i18n } from '@tsugo/plugins/i18n'\n\nexport const paths = () => [{ id: '7' }]\n\nexport default () => <h1>{i18n.t('shop.title')}</h1>\n" }, files)
   const result = await build(root)
 
   expect(result.output === 'static' && result.pages.toSorted()).toEqual(['/', '/admin', '/cart', '/help', '/products/7', '/pt', '/pt/about', '/pt/admin', '/pt/cart', '/pt/products/7'])
@@ -73,7 +73,7 @@ test('the server has the texts, and the sitemap has each language', async () => 
 })
 
 test('a text that nobody can translate later stops the start', async () => {
-  const root = await makeApp({ 'app/views/cart.tsx': "import { i18n } from '@tsugo/i18n'\n\nconst title = i18n.t('shop.title')\n\nexport default () => <h1>{title}</h1>\n" })
+  const root = await makeApp({ 'app/views/cart.tsx': "import { i18n } from '@tsugo/plugins/i18n'\n\nconst title = i18n.t('shop.title')\n\nexport default () => <h1>{title}</h1>\n" })
 
   await expect(prepare(root)).rejects.toThrow(`i18n.t('shop.title') runs when its file loads, before the first request. So it would always be in "en". Put it in a function, for example () => i18n.t('shop.title')`)
 })

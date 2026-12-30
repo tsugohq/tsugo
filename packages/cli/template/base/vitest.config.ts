@@ -1,6 +1,6 @@
-import { tsugo } from '@tsugo/testing/vitest/config'
+import { vitest } from '@tsugo/core/testing'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  plugins: [tsugo()],
+  plugins: [vitest()],
 })

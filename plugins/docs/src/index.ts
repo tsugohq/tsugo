@@ -2,14 +2,14 @@ import { join } from 'node:path'
 
 import type { Plugin } from '@tsugo/core'
 
-import { ALL } from '@tsugo/docs/assistants'
-import { makeMarkdown } from '@tsugo/docs/markdown'
-import { ALIGNS, type DocsOptions, ICON_PLACES, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/docs/options'
-import { SAVED_MODE } from '@tsugo/docs/saved_mode'
-import { makeIndex } from '@tsugo/docs/search'
+import { ALL } from '@tsugo/plugins/docs/assistants'
+import { makeMarkdown } from '@tsugo/plugins/docs/markdown'
+import { ALIGNS, type DocsOptions, ICON_PLACES, LABELS, MODES, TEMPLATES, THEMES } from '@tsugo/plugins/docs/options'
+import { SAVED_MODE } from '@tsugo/plugins/docs/saved_mode'
+import { makeIndex } from '@tsugo/plugins/docs/search'
 
-export type { Assistant } from '@tsugo/docs/assistants'
-export type { Brand, DocsOptions, Labels, Link } from '@tsugo/docs/options'
+export type { Assistant } from '@tsugo/plugins/docs/assistants'
+export type { Brand, DocsOptions, Labels, Link } from '@tsugo/plugins/docs/options'
 
 export function docs(options: DocsOptions = {}): Plugin {
   const { path = '/docs', template = 'sidebar', theme = 'stone', mode = 'system', align = 'center', icons = 'folders' } = options

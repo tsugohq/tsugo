@@ -1,7 +1,7 @@
 import type { Layout } from '@tsugo/core'
 
-import '@tsugo/docs/docs.css'
-import '@tsugo/docs/templates/topbar.css'
+import '@tsugo/plugins/docs/docs.css'
+import '@tsugo/plugins/docs/templates/topbar.css'
 
 import {
   ActionLink,
@@ -23,9 +23,9 @@ import {
   SmallContents,
   Tabs,
   Title,
-} from '@tsugo/docs/parts'
+} from '@tsugo/plugins/docs/parts'
 
-export { load } from '@tsugo/docs/parts'
+export { load } from '@tsugo/plugins/docs/parts'
 
 /**
  * One tab for each first folder. It has only the public parts, so an app can copy it and change it.

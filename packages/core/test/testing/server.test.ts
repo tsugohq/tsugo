@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { join } from 'node:path'
 
-import { type Served, serve } from '@tsugo/testing/app/serve'
-import { createStarter } from '@tsugo/testing/app/starter'
-import { createVisitor, findApp } from '@tsugo/testing/app/visitor'
+import { type Served, serve } from '@tsugo/core/testing/app/serve'
+import { createStarter } from '@tsugo/core/testing/app/starter'
+import { createVisitor, findApp } from '@tsugo/core/testing/app/visitor'
 
-import { configFile, makeApp, removeApps, SERVER } from '@test/app'
+import { configFile, makeApp, removeApps, SERVER } from '@test/testing/app'
 
 afterAll(removeApps)
 

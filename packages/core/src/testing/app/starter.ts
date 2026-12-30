@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import type { Message } from '@tsugo/testing/app/process'
+import type { Message } from '@tsugo/core/testing/app/process'
 
 export type Running = { address: string; site: string }
 

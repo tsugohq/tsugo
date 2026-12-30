@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 
 import type { Plugin } from '@tsugo/core'
-import { keysOf, readLocales, typesOf } from '@tsugo/i18n/read'
-import type { Source } from '@tsugo/i18n/types'
+import { keysOf, readLocales, typesOf } from '@tsugo/plugins/i18n/read'
+import type { Source } from '@tsugo/plugins/i18n/types'
 import type { BunPlugin } from 'bun'
 
 export type I18nOptions = {

@@ -152,7 +152,7 @@ test('100 refreshes in a second become a few, and the last change is never lost'
 })
 
 test('a static site has no channels', async () => {
-  const root = await makeApp({ 'tsugo.config.ts': `import { turbo } from '@tsugo/turbo'\nexport default { name: 'Shop', url: 'http://localhost', output: 'static', plugins: [turbo()] }` })
+  const root = await makeApp({ 'tsugo.config.ts': `import { turbo } from '@tsugo/plugins/turbo'\nexport default { name: 'Shop', url: 'http://localhost', output: 'static', plugins: [turbo()] }` })
 
   await Promise.all(['config/routes.ts', 'app/actions/orders/create.ts', 'app/actions/pay.ts', 'app/actions/notes/create.tsx', 'app/actions/notes/update.ts'].map(name => Bun.file(join(root, name)).delete()))
   await writeFiles(root, { 'app/channels/orders.ts': 'export default () => "orders"' })

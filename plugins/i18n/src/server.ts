@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { TsugoError } from '@tsugo/core/errors'
-import { addressIn, requireLanguage } from '@tsugo/i18n/address'
-import { detect, languages, texts } from '@tsugo/i18n/locales'
-import type { Translation } from '@tsugo/i18n/types'
+import { addressIn, requireLanguage } from '@tsugo/plugins/i18n/address'
+import { detect, languages, texts } from '@tsugo/plugins/i18n/locales'
+import type { Translation } from '@tsugo/plugins/i18n/types'
 import { createInstance, type i18n as I18n } from 'i18next'
 
 export type { Translation }

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { TsugoError } from '@tsugo/core/errors'
-import type { Texts } from '@tsugo/i18n/types'
+import type { Texts } from '@tsugo/plugins/i18n/types'
 
 const FOLDER = 'config/locales'
 const ENDINGS = ['yml', 'yaml', 'json']

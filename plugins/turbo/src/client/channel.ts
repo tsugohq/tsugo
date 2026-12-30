@@ -1,7 +1,7 @@
 import { renderStreamMessage } from '@hotwired/turbo'
 
-import { follow } from '@tsugo/turbo/client/connection'
-import { refreshPage } from '@tsugo/turbo/client/refresh'
+import { follow } from '@tsugo/plugins/turbo/client/connection'
+import { refreshPage } from '@tsugo/plugins/turbo/client/refresh'
 
 type Ending = 'closed' | 'refused' | 'old'
 

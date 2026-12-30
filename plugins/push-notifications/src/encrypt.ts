@@ -1,6 +1,6 @@
 import { createCipheriv, createECDH, hkdfSync, randomBytes } from 'node:crypto'
 
-import type { Device } from '@tsugo/push-notifications/types'
+import type { Device } from '@tsugo/plugins/push-notifications/types'
 
 /** A push service accepts 4096 bytes. The header, the end mark and the seal use 103 of them. */
 export const LARGEST = 4096 - 103

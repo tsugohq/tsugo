@@ -179,7 +179,7 @@ export default ({ session }: Action) => session.set('language', 'pt')
 
 test('outside a request, the language is the first one, and getFixedT gives another one', async () => {
   const { ask, stop } = await serve(await makeApp({
-    'config/initializers/first.ts': `import { i18n } from '@tsugo/i18n'
+    'config/initializers/first.ts': `import { i18n } from '@tsugo/plugins/i18n'
 
 export default async function first() {
   const wrong = await i18n.changeLanguage('pt').catch((error: Error) => error.message)
@@ -187,7 +187,7 @@ export default async function first() {
   Object.assign(globalThis, { firstTexts: [i18n.t('shop.title'), i18n.getFixedT('pt')('shop.title'), wrong] })
 }
 `,
-    'app/actions/now.ts': `import { i18n } from '@tsugo/i18n'
+    'app/actions/now.ts': `import { i18n } from '@tsugo/plugins/i18n'
 
 export default async function now() {
   const t = await i18n.changeLanguage('pt')
@@ -208,7 +208,7 @@ export default async function now() {
 test('a WebSocket keeps the language of the request that opened it', async () => {
   const root = await makeApp({
     'app/actions/room.ts': `import { type Action, socket } from '@tsugo/core'
-import { i18n } from '@tsugo/i18n'
+import { i18n } from '@tsugo/plugins/i18n'
 
 export default (_: Action) => socket(connection => ({ message: () => connection.send(i18n.t('shop.title')) }))
 `,

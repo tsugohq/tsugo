@@ -20,7 +20,7 @@ It does not replace your files, and you can run it again.
 
 const CONFIG = join(import.meta.dir, '../template/base/vitest.config.ts')
 
-const FIRST_TEST = `import { tsugo } from '@tsugo/testing/vitest'
+const FIRST_TEST = `import { tsugo } from '@tsugo/core/testing'
 import { expect, test } from 'vitest'
 
 const app = await tsugo()
@@ -57,11 +57,12 @@ export async function runTest(args: string[], root: string, env: Env = process.e
 
   if (positionals.join(' ') !== 'setup') throw new Mistake(`The command is "tsugo test setup".\n\n${HELP}`)
 
-  const version = await checkApp(root)
+  await checkApp(root)
+
   const manager = managerIn(root, env)
   const report: Report = { done: [], notes: [] }
 
-  const hasNewPackages = await changePackage(root, version, report)
+  const hasNewPackages = await changePackage(root, report)
 
   await changeTypes(root, report)
   await addConfig(root, report)
@@ -90,8 +91,8 @@ function readArguments(args: string[]) {
   }
 }
 
-/** Gives the version for @tsugo/testing. All the packages of tsugo must have the same one. */
-async function checkApp(root: string): Promise<string> {
+/** The core has the helpers for the tests, so it must have the version of this command. */
+async function checkApp(root: string): Promise<void> {
   const file = Bun.file(join(root, 'package.json'))
   const app: Package = (await file.exists()) ? await file.json() : {}
 
@@ -102,8 +103,6 @@ async function checkApp(root: string): Promise<string> {
   const installed = (await core.exists()) ? (await core.json()).version : version
 
   if (installed !== version) throw new Mistake(`This command is version ${version}, and the app has @tsugo/core ${installed}. Give all the @tsugo packages of the app the same version, and run the command again.`)
-
-  return version
 }
 
 /** The lockfile of the app is the best sign. With none or many, it is the program that started the command. */
@@ -115,13 +114,12 @@ function managerIn(root: string, env: Env): Manager {
   return managerOf({ ...env, npm_config_user_agent: `${names[0]}/0.0.0` })
 }
 
-async function changePackage(root: string, version: string, { done, notes }: Report): Promise<boolean> {
+async function changePackage(root: string, { done, notes }: Report): Promise<boolean> {
   const path = join(root, 'package.json')
   const text = await Bun.file(path).text()
   const app = JSON.parse(text) as Package
-  const range = (app.dependencies?.['@tsugo/core'] ?? app.devDependencies?.['@tsugo/core'])?.startsWith('^') ? `^${version}` : version
 
-  const packages = Object.entries({ ...pick(...TEST_PACKAGES), '@tsugo/testing': range }).filter(([name]) => !app.dependencies?.[name] && !app.devDependencies?.[name])
+  const packages = Object.entries(pick(...TEST_PACKAGES)).filter(([name]) => !app.dependencies?.[name] && !app.devDependencies?.[name])
   const scripts = Object.entries(TEST_SCRIPTS).filter(([name]) => !app.scripts?.[name])
 
   for (const [name, script] of Object.entries(TEST_SCRIPTS)) {
@@ -207,7 +205,7 @@ async function addConfig(root: string, { done, notes }: Report) {
     await Bun.write(join(root, 'vitest.config.ts'), text)
 
     done.push('vitest.config.ts')
-  } else if (!(await Bun.file(join(root, own)).text()).includes('@tsugo/testing/vitest/config')) {
+  } else if (!(await Bun.file(join(root, own)).text()).includes('@tsugo/core/testing')) {
     notes.push(`${own} is yours, so it did not change. Add the plugin of tsugo:\n\n${text.trim().replaceAll(/^(?=.)/gm, '  ')}`)
   }
 }

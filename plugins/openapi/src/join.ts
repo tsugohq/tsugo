@@ -2,7 +2,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import { isFor } from '@tsugo/core/runtime/headers'
 import { closest, didYouMean } from '@tsugo/core/suggest'
 
-import { METHODS, type OperationObject, type Parameter, type PathItem, type Spec } from '@tsugo/openapi/types'
+import { METHODS, type OperationObject, type Parameter, type PathItem, type Spec } from '@tsugo/plugins/openapi/types'
 
 type Plain = Record<string, unknown>
 

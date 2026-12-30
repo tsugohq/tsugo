@@ -1,19 +1,19 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { dirname, join } from 'node:path'
 
-import { createVisitor, findApp } from '@tsugo/testing/app/visitor'
-import { tsugo as plugin } from '@tsugo/testing/vitest/config'
-import { useTestValues } from '@tsugo/testing/vitest/environment'
-import setup from '@tsugo/testing/vitest/global_setup'
+import { createVisitor, findApp } from '@tsugo/core/testing/app/visitor'
+import { vitest as plugin } from '@tsugo/core/testing/vitest/config'
+import { useTestValues } from '@tsugo/core/testing/vitest/environment'
+import setup from '@tsugo/core/testing/vitest/global_setup'
 
-import { makeApp, removeApps, SERVER } from '@test/app'
+import { makeApp, removeApps, SERVER } from '@test/testing/app'
 
 const COMMAND = join(dirname(Bun.resolveSync('vitest/package.json', import.meta.dir)), 'vitest.mjs')
 
-const CONFIG = `import { tsugo } from '@tsugo/testing/vitest/config'
+const CONFIG = `import { vitest } from '@tsugo/core/testing'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({ plugins: [tsugo()] })
+export default defineConfig({ plugins: [vitest()] })
 `
 
 const TESTS = {
@@ -21,7 +21,7 @@ const TESTS = {
   '.env.test': 'WHO=tests',
   '.env.development': 'WHO=development\nONLY_DEV=yes',
 
-  'test/orders.test.ts': `import { tsugo } from '@tsugo/testing/vitest'
+  'test/orders.test.ts': `import { tsugo } from '@tsugo/core/testing'
 import { expect, test } from 'vitest'
 
 const app = await tsugo()
@@ -126,13 +126,13 @@ test('the setup gives the address of the app to the test files', async () => {
 })
 
 test('without the plugin, tsugo() says what to write', async () => {
-  const other = await makeApp({ 'test/no.test.ts': `import { tsugo } from '@tsugo/testing/vitest'\n\nawait tsugo()` })
+  const other = await makeApp({ 'test/no.test.ts': `import { tsugo } from '@tsugo/core/testing'\n\nawait tsugo()` })
   const child = start(other)
 
-  expect(await new Response(child.stderr).text()).toContain('plugins: [tsugo()]')
+  expect(await new Response(child.stderr).text()).toContain('plugins: [vitest()]')
   expect(await child.exited).toBe(1)
 })
 
 test('the process of the app starts only as a program', async () => {
-  expect(Object.keys(await import('@tsugo/testing/app/process'))).toEqual([])
+  expect(Object.keys(await import('@tsugo/core/testing/app/process'))).toEqual([])
 })

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { build } from '@tsugo/core/build/build'
+import { readLibrary } from '@tsugo/plugins/tailwind/library'
 
 const roots: string[] = []
 
@@ -81,7 +82,7 @@ test('CSS Modules, normal CSS and images continue to work', async () => {
 
 test('the documentation keeps its look, and the page can use classes', async () => {
   const { css } = await built({
-    'tsugo.config.ts': `import { docs } from '@tsugo/docs'\nimport { tailwind } from '${join(import.meta.dir, '../src/index.ts')}'\nexport default { name: 'Test', url: 'https://example.com', plugins: [docs(), tailwind()] }`,
+    'tsugo.config.ts': `import { docs } from '@tsugo/plugins/docs'\nimport { tailwind } from '${join(import.meta.dir, '../src/index.ts')}'\nexport default { name: 'Test', url: 'https://example.com', plugins: [docs(), tailwind()] }`,
     'app/views/_layout.tsx': 'import "@/site.css"\nexport default ({ children }) => <html><body>{children}</body></html>',
     'app/views/index.tsx': 'export default () => <p>text</p>',
     'content/docs/index.mdx': '# Start\n\n<p className="mt-[29px]">Text</p>',
@@ -96,4 +97,10 @@ test('the documentation keeps its look, and the page can use classes', async () 
 
 test('an error has the name of the file', async () => {
   expect(built({ 'app/site.css': '@import "tailwindcss";\n.a { @apply nothing-here; }' })).rejects.toThrow('app/site.css: Cannot apply unknown utility class `nothing-here`')
+})
+
+test('without the packages of Tailwind, the error says what to install', async () => {
+  const missing = () => Promise.reject(new Error("Cannot find module '@tailwindcss/node'"))
+
+  await expect(readLibrary(missing)).rejects.toThrow('pnpm add -D tailwindcss @tailwindcss/node @tailwindcss/oxide')
 })

@@ -1,4 +1,4 @@
-import { tsugo } from '@tsugo/testing/vitest'
+import { tsugo } from '@tsugo/core/testing'
 import { expect, test } from 'vitest'
 
 test('a message of one person is on the page of another one', async () => {

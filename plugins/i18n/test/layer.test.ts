@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test'
 
 import type { LayerContext, LayerPlace, LayerView } from '@tsugo/core'
-import { around, loaded } from '@tsugo/i18n/layer'
-import { i18n } from '@tsugo/i18n/server'
+import { around, loaded } from '@tsugo/plugins/i18n/layer'
+import { i18n } from '@tsugo/plugins/i18n/server'
 
 type Asked = { path: string; headers?: Record<string, string>; method?: string; cookies?: Record<string, string> | null; session?: string; detect?: string[]; to?: string }
 

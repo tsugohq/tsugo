@@ -1,7 +1,7 @@
 import { cache } from '@hotwired/turbo'
 
 import { HOT, KEEP } from '@tsugo/core/client/events'
-import { bar } from '@tsugo/turbo/client/progress_bar'
+import { bar } from '@tsugo/plugins/turbo/client/progress_bar'
 
 /** Turbo and the hot reload of dev change the same page. */
 export function followHotReload() {

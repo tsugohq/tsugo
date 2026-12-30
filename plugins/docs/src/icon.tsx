@@ -1,6 +1,6 @@
 import type { ContentPage } from '@tsugo/core'
 
-import { type IconName, ICONS } from '@tsugo/docs/icons'
+import { type IconName, ICONS } from '@tsugo/plugins/docs/icons'
 
 /** A drawing of our set, or a file of public/ if the name is an address such as "/icons/cart.svg". */
 export function Icon({ name }: { name: IconName | `/${string}` }) {

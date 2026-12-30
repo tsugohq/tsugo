@@ -1,10 +1,10 @@
 import * as Ndb from '@thadeu/ndb'
 import { RedisClient } from 'bun'
 
-import Turbo, { type Messenger } from '@tsugo/turbo'
-import * as All from '@tsugo/turbo'
-import { ndb } from '@tsugo/turbo/ndb'
-import { redis } from '@tsugo/turbo/redis'
+import Turbo, { type Messenger } from '@tsugo/plugins/turbo'
+import * as All from '@tsugo/plugins/turbo'
+import { ndb } from '@tsugo/plugins/turbo/ndb'
+import { redis } from '@tsugo/plugins/turbo/redis'
 
 const options = { name: 'a' }
 

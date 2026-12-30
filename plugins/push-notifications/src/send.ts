@@ -1,6 +1,6 @@
-import { encrypt, LARGEST } from '@tsugo/push-notifications/encrypt'
-import { createSigner } from '@tsugo/push-notifications/sign'
-import type { Device, Message, Result } from '@tsugo/push-notifications/types'
+import { encrypt, LARGEST } from '@tsugo/plugins/push-notifications/encrypt'
+import { createSigner } from '@tsugo/plugins/push-notifications/sign'
+import type { Device, Message, Result } from '@tsugo/plugins/push-notifications/types'
 
 type Fetch = (url: string, init: BunFetchRequestInit) => Promise<Response>
 

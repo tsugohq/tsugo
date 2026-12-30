@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
 const folder = join(import.meta.dir, '.tmp')
-const core = join(import.meta.dir, '../../core')
+const core = join(import.meta.dir, '../..')
 
 export type Files = Record<string, string>
 

@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test'
 
 import type { ContentPage, Section } from '@tsugo/core'
 
-import { docs } from '@tsugo/docs/index'
-import { makeMenu, makeTabs } from '@tsugo/docs/menu'
-import { type Entry, find, makeIndex, markWords } from '@tsugo/docs/search'
+import { docs } from '@tsugo/plugins/docs/index'
+import { makeMenu, makeTabs } from '@tsugo/plugins/docs/menu'
+import { type Entry, find, makeIndex, markWords } from '@tsugo/plugins/docs/search'
 
 const page = (path: string, title: string, order: number | null = null, sections: Section[] = []): ContentPage => ({ path, title, order, sections, description: '', data: {}, file: null, isEmpty: false, isGuarded: false })
 

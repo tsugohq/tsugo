@@ -1,9 +1,10 @@
 import { inject } from 'vitest'
 
-import { createVisitor, findApp, type Visitor } from '@tsugo/testing/app/visitor'
+import { createVisitor, findApp, type Visitor } from '@tsugo/core/testing/app/visitor'
 
-export type { TestSocket } from '@tsugo/testing/app/socket'
-export type { Visitor } from '@tsugo/testing/app/visitor'
+export { vitest } from '@tsugo/core/testing/vitest/config'
+export type { TestSocket } from '@tsugo/core/testing/app/socket'
+export type { Visitor } from '@tsugo/core/testing/app/visitor'
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -16,7 +17,7 @@ declare module 'vitest' {
 export async function tsugo(): Promise<Visitor> {
   const starter = inject('tsugo')
 
-  if (!starter) throw new Error('vitest.config.ts must have the plugin: plugins: [tsugo()], from "@tsugo/testing/vitest/config"')
+  if (!starter) throw new Error('vitest.config.ts must have the plugin: plugins: [vitest()], from "@tsugo/core/testing"')
 
   return createVisitor(await findApp(starter))
 }

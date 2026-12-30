@@ -1,9 +1,9 @@
-# @tsugo/postcss
+# @tsugo/plugins/postcss
 
 [PostCSS](https://postcss.org) plugins for a [tsugo](https://www.npmjs.com/package/@tsugo/core) app.
 
 ```ts
-import { postcss } from '@tsugo/postcss'
+import { postcss } from '@tsugo/plugins/postcss'
 import mixins from 'postcss-mixins'
 import { defineConfig } from '@tsugo/core'
 

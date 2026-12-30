@@ -13,8 +13,8 @@ const LIMIT = 60_000
 // A suite makes builds, and Go compiles with all the cores. More suites at a time only take the time from each other.
 const AT_ONCE = Math.max(2, Math.floor(availableParallelism() / 4))
 
-// In "bun test", the name "vitest" is another one for "bun:test". A real Vitest runs this file, in packages/testing/test/vitest.test.ts.
-const ONLY_IN_VITEST = 'src/vitest.ts'
+// In "bun test", the name "vitest" is another one for "bun:test". A real Vitest runs this file, in packages/core/test/testing/vitest.test.ts.
+const ONLY_IN_VITEST = 'src/testing/index.ts'
 
 const root = join(import.meta.dir, '..')
 
@@ -46,7 +46,7 @@ async function measure(folder: string): Promise<boolean> {
 
   const lines = percent(counts, 'linesHit', 'lines')
   const functions = percent(counts, 'functionsHit', 'functions')
-  const missing = filesOf(folder).filter(name => !counts.some(count => count.file === name) && !(folder.endsWith('/testing') && name === ONLY_IN_VITEST))
+  const missing = filesOf(folder).filter(name => !counts.some(count => count.file === name) && !(folder.endsWith('/core') && name === ONLY_IN_VITEST))
   const isOk = code === 0 && lines >= MINIMUM && functions >= MINIMUM && !missing.length
 
   console.log(`${isOk ? '✓' : '✗'} ${relative(root, folder)}: ${lines.toFixed(1)}% of lines, ${functions.toFixed(1)}% of functions`)

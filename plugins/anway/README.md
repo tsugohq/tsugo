@@ -1,4 +1,4 @@
-# @tsugo/anway
+# @tsugo/plugins/anway
 
 [Anway](https://anway.clowk.in/docs/nodejs/) workers in a [tsugo](https://www.npmjs.com/package/@tsugo/core) app with a server. The app uses `@anway/client` as its documentation shows it, and this package runs the files of `app/workers`.
 
@@ -12,14 +12,14 @@
 ## Start
 
 ```sh
-pnpm add @tsugo/anway @anway/client
+pnpm add @tsugo/plugins @anway/client
 ```
 
 You need an Anway server 0.6 or later, with its address in `ANWAY_URL`.
 
 ```ts
 // tsugo.config.ts
-import { anway } from '@tsugo/anway'
+import { anway } from '@tsugo/plugins/anway'
 import { defineConfig } from '@tsugo/core'
 
 export default defineConfig({
@@ -80,7 +80,7 @@ The path of the file is the event: `app/workers/email/welcome.ts` gets `email.we
 
 ```ts
 // app/workers/email/welcome.ts
-import type { Worker } from '@tsugo/anway'
+import type { Worker } from '@tsugo/plugins/anway'
 
 import type { welcome } from '@/jobs/welcome'
 
@@ -97,7 +97,7 @@ A topic and a cron are in `options`:
 
 ```ts
 // app/workers/stock/reserve.ts
-import type { Options, Worker } from '@tsugo/anway'
+import type { Options, Worker } from '@tsugo/plugins/anway'
 
 export const options: Options = { queue: 'stock', topics: ['user.created'], retry: 10 }
 
@@ -108,7 +108,7 @@ export default async function perform({ job, signal }: Worker<[{ id: string }]>)
 
 ```ts
 // app/workers/billing/sweep.ts
-import type { Options, Worker } from '@tsugo/anway'
+import type { Options, Worker } from '@tsugo/plugins/anway'
 
 export const options: Options = { queue: 'billing', cron: '15 3 * * *' }
 
@@ -160,7 +160,7 @@ export default ({ anway }: Initializer) => ({
 
 - The workers of one program share one thread. A job with much computing stops the others, and with `all` also the pages. Put it in a program of its own.
 - At a stop, a job has 25 seconds to finish, and then its `signal` aborts. Docker waits only 10 seconds, so use `docker stop -t 40`.
-- With [`@tsugo/turbo`](https://www.npmjs.com/package/@tsugo/turbo), a worker can call `Turbo.broadcast`. If it is not in the program that has the pages, the app needs a `config/turbo.ts` with Redis or ndb.
+- With [`@tsugo/plugins/turbo`](https://github.com/tsugohq/tsugo/tree/main/plugins/turbo), a worker can call `Turbo.broadcast`. If it is not in the program that has the pages, the app needs a `config/turbo.ts` with Redis or ndb.
 
 ## Test
 
@@ -170,4 +170,4 @@ export default ({ anway }: Initializer) => ({
 await perform({ job: welcome('ana'), mailer, signal: new AbortController().signal } as Worker<typeof welcome>)
 ```
 
-`await tsugo()` from `@tsugo/testing` does not run the workers.
+`await tsugo()` from `@tsugo/core/testing` does not run the workers.

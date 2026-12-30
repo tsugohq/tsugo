@@ -1,10 +1,10 @@
 import type { MadePage } from '@tsugo/core'
 
-import type { Language } from '@tsugo/openapi/languages'
-import { authLines, fence, join, markdownOf } from '@tsugo/openapi/markdown'
-import { type Auth, authOf, describe, type Examples, withVariables } from '@tsugo/openapi/operation'
-import type { Api } from '@tsugo/openapi/read'
-import { METHODS, type OperationObject, type PathItem, type Tag } from '@tsugo/openapi/types'
+import type { Language } from '@tsugo/plugins/openapi/languages'
+import { authLines, fence, join, markdownOf } from '@tsugo/plugins/openapi/markdown'
+import { type Auth, authOf, describe, type Examples, withVariables } from '@tsugo/plugins/openapi/operation'
+import type { Api } from '@tsugo/plugins/openapi/read'
+import { METHODS, type OperationObject, type PathItem, type Tag } from '@tsugo/plugins/openapi/types'
 
 /** One line of the list of operations. */
 export type Line = { method: string; path: string; title: string; href: string; isDeprecated?: boolean }
