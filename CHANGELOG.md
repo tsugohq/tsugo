@@ -2,6 +2,12 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Unreleased
+
+### Fixed
+
+- In 0.25.0, an island that imported a function from `@tsugo/core`, such as `invalid`, did not start in the browser.
+
 ## 0.25.0 (2026-12-30)
 
 ### Added

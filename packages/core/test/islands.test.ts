@@ -112,6 +112,14 @@ test('the value of an environment variable does not go to the browser', async ()
   for (const name of readdirSync(join(other, 'out/_tsugo'))) expect(await read(other, `out/_tsugo/${name}`)).not.toContain('very-secret')
 })
 
+test('a browser can load the main file of the library, so an island can use a function of it', async () => {
+  const root = await makeApp({ 'a.ts': 'import { invalid, redirect } from "@tsugo/core"\n\nexport default [typeof invalid, typeof redirect]' })
+  const { outputs } = await Bun.build({ entrypoints: [join(root, 'a.ts')], target: 'browser', outdir: join(root, 'browser') })
+
+  expect(await outputs[0]!.text()).not.toContain('AsyncLocalStorage')
+  expect((await import(outputs[0]!.path)).default).toEqual(['function', 'function'])
+})
+
 const island = 'export default () => null'
 
 const refused: Array<[string, Files, string]> = [

@@ -24,7 +24,7 @@ import { FIELD, hiddenRequest, isHidden } from '@tsugo/core/runtime/method'
 import { stoppable } from '@tsugo/core/runtime/stoppable'
 import { isFromHere, isSocketFromHere } from '@tsugo/core/runtime/origin'
 import { outagePage } from '@tsugo/core/runtime/outage'
-import { withPerson } from '@tsugo/core/runtime/person'
+import { keepPerson, withPerson } from '@tsugo/core/runtime/person'
 import { createCounter, limitFor, NO_RATE_LIMIT, refuseMany } from '@tsugo/core/runtime/rate_limit'
 import { render } from '@tsugo/core/runtime/render'
 import { checkStatus, replyOf } from '@tsugo/core/runtime/reply'
@@ -100,7 +100,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
   const cookiesOf = sessions?.cookies ?? createCookies(undefined, { secure: false })
   const hosts = ['localhost', ...(base ? [base.hostname.replace(/^www\./, '')] : [])]
 
-  const sockets = createSockets()
+  const sockets = createSockets(keepPerson)
 
   /** The subdomain of a request, or an empty text for the main site. */
   const hostArea = (request: Request) => {

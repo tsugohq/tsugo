@@ -1,4 +1,4 @@
-import { keepPerson } from '@tsugo/core/runtime/person'
+import type { keepPerson } from '@tsugo/core/runtime/person'
 
 /** What arrives on a WebSocket: text, or bytes. */
 export type Message = string | Uint8Array<ArrayBuffer>
@@ -73,8 +73,8 @@ const accepted = new WeakMap<Request, Events>()
 /** The events of a request that must become a WebSocket now. Undefined for all the others. */
 export const eventsOf = (request: Request): Events | undefined => accepted.get(request)
 
-/** The WebSockets of one app. */
-export function createSockets() {
+/** The WebSockets of one app. It gets `keep` from the server, because an island can import @tsugo/core, and a browser has no AsyncLocalStorage. */
+export function createSockets(keep: typeof keepPerson) {
   const connections = new Set<Connection>()
   const working = new Set<Promise<void>>()
   let isClosed = false
@@ -84,7 +84,7 @@ export function createSockets() {
     const { promise: ended, resolve: end } = Promise.withResolvers<void>()
 
     // The port calls these functions later, but they still belong to the request that opened the connection.
-    const inRequest = keepPerson()
+    const inRequest = keep()
 
     let own: Connection
     let handlers: Handlers
