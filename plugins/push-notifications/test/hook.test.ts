@@ -14,6 +14,9 @@ setGlobal('document', window.document)
 // Testing Library looks for the browser when it loads.
 const { act, cleanup, renderHook, waitFor } = await import('@testing-library/react')
 
+// Without the build, there is no key. A mock stays for all the test files, so only this one can look at the real module.
+const { publicKey: keyWithoutBuild } = await import('@tsugo/plugins/push-notifications/key')
+
 await mock.module('@tsugo/plugins/push-notifications/key', () => ({ publicKey: KEY }))
 
 const { usePushNotification } = await import('@tsugo/plugins/push-notifications/react')
@@ -99,6 +102,10 @@ async function start(values?: Values) {
 
   return { ...browser, result }
 }
+
+test('without the build, there is no key', () => {
+  expect(keyWithoutBuild).toBe('')
+})
 
 test('a person turns the messages on, and then off', async () => {
   const { result, log } = await start()

@@ -8,7 +8,6 @@ import { createDev } from '@tsugo/core/adapters/dev'
 import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
 import { pushNotifications } from '@tsugo/plugins/push-notifications'
-import { publicKey } from '@tsugo/plugins/push-notifications/key'
 import { WORKER } from '@tsugo/plugins/push-notifications/worker'
 
 const KEY = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8'
@@ -132,7 +131,6 @@ test('in dev, the browser has the key, and the worker has only the messages', as
 
 test('an app without an icon gets a clear message, and a wrong key too', async () => {
   await expect(build(await makeApp({}, false))).rejects.toThrow('The plugin "push-notifications" is for a PWA, and this app is not one. Add public/icon.png')
-  expect(publicKey).toBe('')
   expect(() => pushNotifications({ publicKey: 'abc' })).toThrow('Make the keys with')
 })
 
