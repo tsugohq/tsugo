@@ -6,7 +6,7 @@ import { openServer, type ServerInput } from '@tsugo/core/adapters/server'
 import { build } from '@tsugo/core/build/build'
 import { checkTypes } from '@tsugo/core/build/check'
 import { prepare } from '@tsugo/core/build/prepare'
-import { env } from '@tsugo/core/config/define'
+import { env } from '@tsugo/core/config/environment'
 import { parseConfig, readSettings } from '@tsugo/core/config/load'
 
 import { exists, type Files, makeApp, page, read, removeApps, routesFile, SECRET, TSCONFIG } from '@test/app'

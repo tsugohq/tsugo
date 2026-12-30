@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { type Line, openLine } from '@tsugo/core/bridge/post'
 import { GoSocket } from '@tsugo/core/bridge/socket'
 import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
+import { environmentName } from '@tsugo/core/config/environment'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Cookies, SealedCookies } from '@tsugo/core/runtime/cookies'
 import { keepPerson } from '@tsugo/core/runtime/person'
@@ -227,7 +228,7 @@ async function startProgram(binary: string, env: Record<string, string | undefin
 
   // The Go program does not need the keys of the sessions.
   const child = Bun.spawn([binary], {
-    env: { ...env, SESSION_SECRET: undefined, SESSION_SECRET_OLD: undefined, TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
+    env: { ...env, SESSION_SECRET: undefined, SESSION_SECRET_OLD: undefined, TSUGO_ENV: env.TSUGO_ENV || environmentName(), TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
     stdin: 'pipe',
     stdout: 'inherit',
     stderr: 'inherit',

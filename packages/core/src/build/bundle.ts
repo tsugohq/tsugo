@@ -238,10 +238,15 @@ function islandPlugin(root: string, islands: Map<string, Island>, pages: string[
         }
 
         // The transpiler removes the comments, so only real code can match.
-        const variable = /\bprocess\.env\b(?!\.NODE_ENV\b)(\.\w+)?/.exec(transpiler.transformSync(source))
+        const code = transpiler.transformSync(source)
+        const variable = /\bprocess\.env\b(?!\.NODE_ENV\b)(\.\w+)?/.exec(code)
 
         if (variable) {
           throw new TsugoError(`${file} uses ${variable[0]}, but a browser has no environment variables. Send the value as a prop.`)
+        }
+
+        if (usesEnvironment(code)) {
+          throw new TsugoError(`${file} uses the environment, but a browser does not know it. Read it in "load", and send the value as a prop.`)
         }
 
         const name = `${basename(path).replace(ISLAND, '').replace(/\.tsx$/, '').replace(/[^\w]/g, '_')}_${Bun.hash(file).toString(36).slice(0, 6)}`
@@ -255,6 +260,13 @@ function islandPlugin(root: string, islands: Map<string, Island>, pages: string[
       })
     },
   }
+}
+
+/** Finds env.production and tsugo.env.production, with the names of the imports of this file. */
+function usesEnvironment(code: string): boolean {
+  const [, all, names = ''] = /\bimport\s*(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\}\s*)?from\s*["']@tsugo\/core["']/.exec(code) ?? []
+
+  return /\benv\b/.test(names) || (all !== undefined && new RegExp(`\\b${all}\\.env\\b`).test(code))
 }
 
 /** A .server.ts or .server.tsx file stops the bundle for the browser, also when another file brings it. */

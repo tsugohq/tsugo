@@ -4,6 +4,11 @@ All the `@tsugo` packages and the Go module have the same version. Before 1.0, a
 
 ## 0.25.1 (2026-12-30)
 
+### Added
+
+- **`env.development`, `env.test`, `env.staging` and `env.production`**, from `@tsugo/core`, say where the app runs, and `env.name` is the name. The server reads `TSUGO_ENV` when it starts, so one build is good for staging and production, and any other name works too. Without it, `tsugo dev` is `development`, a test is `test`, and a build is `production`. In Go, `os.Getenv("TSUGO_ENV")` has the same name. `env('APP_URL')` works as before.
+- **`import tsugo from '@tsugo/core'`** has all of the library in one name: `tsugo.dep()`, `tsugo.redirect()`, `tsugo.env.production`, and the types, such as `tsugo.Action`. `import { dep } from '@tsugo/core'` works as before.
+
 ### Fixed
 
 - In 0.25.0, an island that imported a function from `@tsugo/core`, such as `invalid`, did not start in the browser.

@@ -99,14 +99,3 @@ export type Config = {
 export function defineConfig(config: Config): Config {
   return config
 }
-
-/**
- * Points to an environment variable by name. The value is never written to a file.
- * The app does not start without the value. With `optional`, it starts, and the value is undefined.
- */
-export function env(name: string): Secret
-export function env(name: string, options: { optional: true }): Optional
-
-export function env(name: string, { optional }: { optional?: true } = {}): Secret {
-  return { env: name, ...(optional && { optional }) }
-}
