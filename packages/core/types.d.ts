@@ -16,6 +16,9 @@ declare namespace Tsugo {
 
   interface Actions {}
 
+  /** The actions with the origin "app". An island cannot call them. */
+  interface InternalActions {}
+
   interface ActionFiles {}
 
   interface Session {}

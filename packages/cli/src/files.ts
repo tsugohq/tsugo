@@ -8,8 +8,11 @@ import { pick } from '@tsugo/cli/versions'
 
 export type Options = { server: boolean; tailwind: boolean; docs: boolean; manager: Manager }
 
-/** Testing Library for React needs the one for the DOM, and does not bring it. */
-export const TEST_PACKAGES = ['@testing-library/dom', '@testing-library/react', 'happy-dom', 'vitest'] as const
+/**
+ * Testing Library for React needs the one for the DOM, and does not bring it. Vitest also accepts Vite 7, and in a workspace it
+ * can find the one of another app, so the app says which one it needs.
+ */
+export const TEST_PACKAGES = ['@testing-library/dom', '@testing-library/react', 'happy-dom', 'vite', 'vitest'] as const
 
 /** @tsugo/plugins does not bring them, because most of the apps need no Tailwind. */
 const TAILWIND_PACKAGES = ['@tailwindcss/node', '@tailwindcss/oxide', 'tailwindcss'] as const

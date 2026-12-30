@@ -16,7 +16,7 @@ import { drop, withoutBody } from '@tsugo/core/runtime/drop'
 import { withEtag } from '@tsugo/core/runtime/etag'
 import { type Flash, flashOf, isOpened, withMessages } from '@tsugo/core/runtime/flash'
 import { NO_HOOKS, runHooks } from '@tsugo/core/runtime/hooks'
-import { createHttp, TO_APP } from '@tsugo/core/runtime/http'
+import { createHttp, type Http, TO_APP } from '@tsugo/core/runtime/http'
 import { createInitializers } from '@tsugo/core/runtime/initializers'
 import { isForm } from '@tsugo/core/runtime/input'
 import { findPlace, keepPlace, keepView, matcherOf, routePathOf } from '@tsugo/core/runtime/layer'
@@ -52,8 +52,8 @@ export type AppParts = {
   /** Without it, there is no session. A static site has none. */
   sessions?: Sessions
 
-  /** Writes the error in the log, and makes a simple answer. If the app has the page _500.tsx, that one is the answer. */
-  onError: (error: unknown, request: Request) => Response | Promise<Response>
+  /** Writes the error in the log, and makes a simple answer. If the app has the page _500.tsx, that one is the answer. With `isApp`, the app made the request itself, with `http`. */
+  onError: (error: unknown, request: Request, by: { isApp: boolean }) => Response | Promise<Response>
 
   /** Dev shows this text to the developer. */
   onHint?: (text: string) => void
@@ -67,6 +67,9 @@ export type App = {
 
   /** The plugin that gets the WebSocket of this request, or the refusal. Undefined if the address has none. */
   socketFor: (request: Request) => SocketEvents | Response | undefined
+
+  /** Calls the actions of the app when there is no person, for example in a worker. */
+  http: Http
 
   /** Stops the initializers, and then the WebSockets and the connections of the plugins. The other requests can finish. */
   close: () => Promise<void>
@@ -145,8 +148,11 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     own.add(next)
 
-    return stoppable(() => apps[areaOf(path, subdomains)]!.fetch(next), next.signal)
+    return stoppable(() => ownApps[areaOf(path, subdomains)]!.fetch(next), next.signal)
   }
+
+  /** No person made this request, so it has no cookie and no "ip". Its name in the log is new. */
+  const toAppAlone = (path: string, init: RequestInit) => toAppAs(setCaller(new Request(url ?? 'http://localhost'), { ip: '', id: crypto.randomUUID() }))(path, init)
 
   /** Makes the context, and saves the session after the answer. */
   const answer = async (request: Request, route: string, params: Record<string, string>, handler: Handler) => {
@@ -169,13 +175,14 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     if (signal.aborted && (error === signal.reason || (error as Error | null)?.name === 'AbortError')) return new Response(null, { status: LEFT })
 
-    const simple = await onError(error, request)
+    const by = { isApp: own.has(request) }
+    const simple = await onError(error, request, by)
 
     if (!failed || !headers.get('accept')?.includes('text/html')) return simple
 
     // The same problem can also stop this page, for example in the `load` of a layout.
     return failedPage(request).catch(async cause => {
-      await onError(cause, request)
+      await onError(cause, request, by)
 
       return simple
     })
@@ -192,7 +199,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     if (!wantsPage) return response
 
     const shown = await refusedPage(request).catch(async cause => {
-      await onError(cause, request)
+      await onError(cause, request, { isApp: own.has(request) })
 
       return undefined
     })
@@ -349,10 +356,14 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
   /** The addresses of the main site and of each subdomain, for the plugins that look at them before the routes. */
   const reads = new Map<string, Parameters<typeof findPlace>[1]>()
-  const apps = Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area)]))
+  const routersOf = (isOwn: boolean) => Object.fromEntries(['', ...subdomains].map(area => [area, routerOf(area, isOwn)]))
+  const apps = routersOf(false)
+
+  /** For the requests of the app to itself. Only these routes have the actions with the origin "app". */
+  const ownApps = actions.some(({ isInternal }) => isInternal) ? routersOf(true) : apps
 
   /** The main site and each subdomain have their own routes, so that /:page of one never answers for the other. */
-  function routerOf(area: string): Hono {
+  function routerOf(area: string, isOwn: boolean): Hono {
     const app = new Hono({ getPath: request => routePathOf(request) ?? getPath(request) })
 
     // The worker of the browser asks for it one time, and keeps it.
@@ -371,9 +382,12 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     }
 
     const ofArea = items.filter(item => (item.area ?? areaOf(item.path, subdomains)) === area)
-    const all = (area ? ofArea.flatMap(item => (item.area ? item : inArea(item, area))) : ofArea).sort((a, b) => comparePaths(a.path, b.path))
+    const complete = (area ? ofArea.flatMap(item => (item.area ? item : inArea(item, area))) : ofArea).sort((a, b) => comparePaths(a.path, b.path))
 
-    if (layers.length) reads.set(area, all.filter(({ method }) => method === 'GET').map(({ path, page, formats }) => ({ path, kind: page, fits: fitterOf(path, formats) })))
+    // Without its route, an internal action is as one that does not exist, for each method and with a "/" at the end.
+    const all = isOwn ? complete : complete.filter(({ action }) => !action?.isInternal)
+
+    if (layers.length && !isOwn) reads.set(area, all.filter(({ method }) => method === 'GET').map(({ path, page, formats }) => ({ path, kind: page, fits: fitterOf(path, formats) })))
 
     // A form with the hidden field "_method" has the method POST. This is first, because a POST action can have the same address.
     for (const path of new Set(all.filter(({ method }) => isHidden(method)).map(({ path }) => path))) {
@@ -429,6 +443,10 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
     }
 
     app.notFound(async c => {
+      const internal = isOwn ? undefined : complete.find(({ method, path, action }) => action?.isInternal && method === c.req.method && matcherOf(path)(c.req.path))
+
+      if (internal) onHint?.(`${internal.method} ${internal.path} has the origin "app" in config/routes.ts, so only the app can call it, with "http" in an action, a page or a worker. For all the others, the answer is 404.`)
+
       const isPage = c.req.method === 'GET' || c.req.method === 'HEAD'
       const correct = isPage ? withoutSlash(c.req.url) : null
 
@@ -530,6 +548,7 @@ export function createApp({ routes, settings, assets, deps, url, maxBody = MAX_B
 
     pathOf,
     socketFor,
+    http: createHttp(toAppAlone),
     close,
     ready: start(),
   }

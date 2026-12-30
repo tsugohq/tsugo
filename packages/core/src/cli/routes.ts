@@ -24,7 +24,7 @@ export async function runRoutes(root: string) {
 
 const pagesOf = ({ views, subdomains }: Manifest) => views.map(({ path, file, hooks }) => ['GET', shown(path, subdomains), file, shortNames(hooks)])
 
-const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, part, hooks }) => [method, shown(path, subdomains), placeOf({ file, part }), shortNames(hooks)])
+const actionsOf = ({ actions, subdomains }: Manifest) => actions.map(({ method, path, file, part, hooks, isInternal }) => [method, shown(path, subdomains), placeOf({ file, part }), [isInternal && 'only the app', shortNames(hooks)].filter(Boolean).join(', ')])
 
 const functionsOf = ({ ofPlugins }: Manifest) => ofPlugins.map(({ folder, path, file, hooks }) => ['GET', pluginPath(folder, path), file, shortNames(hooks)])
 

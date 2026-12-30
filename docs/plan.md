@@ -1025,19 +1025,19 @@ The name of a worker needs a prefix in the bridge, because an action is found by
 ## 13. Workers that call actions, and apps in a monorepo
 
 Status: a plan of 2026-12-30, from the first use of tsugo 0.27.0 in a monorepo, with an Anway worker that needs a Go library.
-Nothing here is built. The user decides the API of 13.1 and 13.2 before any code.
+Decided by the user on the same day: `http` in the worker, and `origin: 'app'`. 13.1, 13.2 and 13.4 are built, after 0.27.0.
+13.3 is not built.
 
 Section 12 waited for a worker that needs a Go library. This is that case, and 13.1 is a smaller answer to it: the worker stays
 in TypeScript, and calls a Go action that exists.
 
-### 13.1 A worker calls an action
+### 13.1 A worker calls an action (built)
 
-Tested in a compiled app. `./server workers` starts the Go program, because `createServer` always opens the bridge, but the
-worker has no way to call it. A `fetch` to the address of the app gives `ECONNREFUSED`, because this command opens no port. It
-works only with `./server all`.
+`./server workers` already started the Go program, but the worker had no way to call it. A `fetch` to the address of the app gave
+`ECONNREFUSED`, because this command opens no port.
 
-**A. `http` in the worker (recommended).** The same `http` as in the context of an action, without the network. It works for Go
-and TypeScript, it has its types, and there is no new name.
+A worker now receives `http`, the same as in the context of an action, without the network. It works for Go and TypeScript, it has
+its types, and there is no new name.
 
 ```ts
 export default async function perform({ job, http, signal }: Worker<typeof seal>) {
@@ -1047,73 +1047,61 @@ export default async function perform({ job, http, signal }: Worker<typeof seal>
 }
 ```
 
-To decide: this call has no person and no session, and the hooks of the address run. A hook such as `signedIn` refuses the worker.
+- `http` does not throw. A worker that does not look at `ok` confirms the job, and the work is lost. The READMEs say it first.
+- The call has no person and no session, and the hooks of the address run, as when an action calls another one. A hook such as
+  `signedIn` refuses the worker, so the action needs an address without it.
+- `createApp` gives this `http`, and `startTasks` puts it in the context, so each plugin with `tasks` has it.
+- In dev, an error of an action that the app called was lost, with the reason `network`. Now the terminal shows it, and the caller
+  gets 500, as in production.
 
-**B. `go`, with the names of the actions.** It is shorter, but only for Go, and it needs a rule for the hooks.
+Not chosen: `go.seal({ id })`, which is shorter but only for Go, and an import of the Go file, because the build and the editor
+both need a false module.
 
-```ts
-const { bytes } = await go.seal({ id: job.args[0] })
-```
+### 13.2 An action that only the app calls (built)
 
-**C. An import of the Go file.** It looks like a normal function, but the build and the editor both need a false module.
-
-```ts
-import seal from '@/actions/seal'
-```
-
-### 13.2 An action that only the app calls
-
-Read in the code, not tested. An action without a line in `config/routes.ts` is GET at the address of its folder
-(`manifest/scan.ts`). It refuses a browser on another site, but it accepts `curl` and other servers (`runtime/origin.ts`). So an
-action for a worker is open to all by mistake, and today the app must write a hook with a secret.
-
-**A. `origin: 'app'` (recommended).** `origin` accepts only `'any'` today, and this is its opposite. From outside, the answer is
-404. It goes well with 13.1 A.
+An action without a line in `config/routes.ts` is GET at the address of its folder. It refuses a browser on another site, but it
+accepts `curl` and other servers (`runtime/origin.ts`). So an action for a worker was open to all by mistake.
 
 ```ts
 post('/seal', 'seal', { origin: 'app' })
 ```
 
-**B. A block.** Better for many actions.
+- The app has two routers, and only the one for its own requests has these actions. So another method gives 404 and not 405, and a
+  "/" at the end or a hidden `_method` also say nothing.
+- `Tsugo.InternalActions` has their addresses, and the `http` of an island does not accept them. `openapi()` does not show them.
+- `maxBody` and `rate_limit` stop the build here, because a request of the app has no limit.
+- **What stays open:** without the line, the action is still public. `tsugo routes` shows "only the app" next to the others.
+- **What is missing:** in a test, `app.http` is a person outside, so it gets 404 too. A test of the action calls its function, and
+  a test of a worker gives it a false `http`.
 
-```ts
-internal(({ post }) => {
-  post('/seal', 'seal')
-})
-```
-
-**C. A folder.** `app/actions/_internal/seal.go` never has an address. No line is necessary, but it is one more rule to remember,
-and 13.1 A then has no address to call.
+Not chosen: a block `internal(...)`, which can come later for many actions, and a folder `app/actions/_internal`. The folder needs
+no line, but then 13.1 has no address to call.
 
 ### 13.3 `tsugo new` in a workspace
 
 The Dockerfile of a new app copies its own folder and runs `pnpm install --frozen-lockfile`. In a pnpm workspace the lockfile is at
-the root, so that build cannot work.
+the root, so that build cannot work. The workspaces of npm, Yarn 1 and Bun can have the same problem. For Yarn 2 and later, the new
+app has its own empty `yarn.lock`, so it is not a part of the workspace.
 
-- **Proposed:** with a `pnpm-workspace.yaml` in a folder above, write a Dockerfile with the root as its context and
-  `pnpm --filter`, and put the command of the build in the README.
-- **The minimum:** write no Dockerfile in that case, and show the address of the documentation.
+- **Proposed:** in a workspace, write a Dockerfile with the root as its context and `pnpm --filter`, and put the command of the
+  build in the README.
+- Docker then reads the `.dockerignore` of the root, and not the one of the app, so `.env` files could go in the build. A file
+  `Dockerfile.dockerignore` next to the Dockerfile wins over the one of the root, with BuildKit.
+- `compose.yml` has `build: .`, so it needs the new context and the path of the Dockerfile.
+- **The minimum:** write no Dockerfile and no `compose.yml` in that case, and show the address of the documentation.
 
 The Git repository is not a problem: `tsugo new` makes none when the folder is already in one.
 
-### 13.4 Vite 8 in a new app
+### 13.4 Vite 8 in a new app (built)
 
-Seen in a workspace. `vitest()` uses `resolve.tsconfigPaths`, which needs Vite 8, and the `package.json` of a new app does not have
-`vite`. Another app of the workspace had Vite 7, Vitest used that one, and each import with `@/` failed with "Cannot find
-package". The message does not show the cause.
+`vitest()` uses `resolve.tsconfigPaths`, which needs Vite 8, and Vitest 5 also accepts Vite 6 and 7. Another app of the workspace
+had Vite 7, Vitest used that one, and each import with `@/` failed with "Cannot find package".
 
-- Add `'vite': '^8.0.0'` to `VERSIONS` and `TEST_PACKAGES` in `packages/cli/src`.
-- `vitest()` looks at the version and stops with a clear message: "tsugo needs Vite 8, and this app uses 7.3.8".
+- `vite` is in `VERSIONS` and `TEST_PACKAGES`, so `tsugo new` and `tsugo test setup` add it. It is also an optional peer of
+  `@tsugo/core`, so the package manager can warn.
+- `vitest()` reads the version and stops: "tsugo needs Vite 8, and this app uses 7.3.8".
 
-### Tests
+### Tests for 13.3
 
-- A worker calls a Go action and a TypeScript action in `tsugo dev`, with `./server all` and with `./server workers`.
-- An error of the action arrives in the worker, and the job is not confirmed.
-- A stop waits for an action that a worker called, before the bridge closes.
-- From outside, an internal action is a 404 for a browser, `curl`, and a request with a false `Origin`.
-- A new app in a workspace builds its image from the root.
+- A new app in a workspace builds its image from the root, and no `.env` file is in the build.
 - `tsugo new` next to an app with Vite 7: the tests pass.
-
-### Order
-
-13.4 first, because it needs no decision. Then 13.1 and 13.2 together, and then 13.3.

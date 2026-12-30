@@ -59,7 +59,7 @@ test('it adds the packages, the scripts, the config, the types and a first test'
   expect(text).toContain('\n    "name"')
   expect(app.dependencies).toEqual(PACKAGE.dependencies)
   expect(app.scripts).toEqual({ 'dev': 'tsugo dev', 'test': 'bun --bun vitest run', 'test:watch': 'bun --bun vitest' })
-  expect(Object.keys(app.devDependencies)).toEqual(['@testing-library/dom', '@testing-library/react', 'happy-dom', 'typescript', 'vitest'])
+  expect(Object.keys(app.devDependencies)).toEqual(['@testing-library/dom', '@testing-library/react', 'happy-dom', 'typescript', 'vite', 'vitest'])
   expect(JSON.parse(await read('tsconfig.json')).include).toEqual(['test', 'vitest.config.ts', 'app', '.tsugo/types.d.ts'])
   expect(await read('vitest.config.ts')).toContain('plugins: [vitest()]')
   expect(await read('test/app.test.ts')).toContain('await tsugo()')

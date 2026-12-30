@@ -68,7 +68,7 @@ export default ({ rabbit }: Initializer): Workers => ({
 `run` has two values:
 
 1. **The name.** `email.welcome` runs `app/workers/email/welcome.ts`.
-2. **What the function receives**, by name, as with a dep or a hook. The names are yours: `data`, `job`, `signal`. A name that the app already has, such as a dep, is an error.
+2. **What the function receives**, by name, as with a dep or a hook. The names are yours: `data`, `job`, `signal`. A name that the app already has, such as a dep or `http`, is an error.
 
 The function says in `Worker` what it needs:
 
@@ -92,6 +92,26 @@ A library that gives a loop also returns `done`, the promise of the loop. If it 
 
 ```ts
 return { done, stop: () => stream.close() }
+```
+
+## Call an action
+
+A worker also receives `http`, the same as in an action. It calls an action of the app, in TypeScript or in Go, for example for a Go library. It needs no port, so it works with `./server workers` too:
+
+```ts
+export default async function perform({ data, http }: Worker<{ data: Order }>) {
+  const sealed = await http.post('/seal', { body: { id: data.id } })
+
+  if (!sealed.ok) throw new Error(`seal: ${sealed.status}`)
+}
+```
+
+- **Always look at `ok`.** `http` does not throw when the action fails. Without this line, the message ends as if the work were done, and nothing tries again.
+- The call has no person and no session, and the hooks of the address run. A hook that asks for a sign-in refuses it, so give the action an address without that hook.
+- An action has an address, so other programs can call it. If only the app must call it, say it in `config/routes.ts`. For all the others, the answer is then 404:
+
+```ts
+post('/seal', 'seal', { origin: 'app' })
 ```
 
 ## Run

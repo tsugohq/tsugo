@@ -19,7 +19,7 @@ import { withPrefixes } from '@tsugo/core/runtime/layer'
 import { withoutSlash } from '@tsugo/core/runtime/responses'
 import { createSessions } from '@tsugo/core/runtime/session'
 import { startTasks } from '@tsugo/core/runtime/tasks'
-import type { Initializer } from '@tsugo/core/runtime/types'
+import type { TaskContext } from '@tsugo/core/runtime/types'
 
 /** Milliseconds. After a change, a long job does not stop the new version. It finishes or fails later. */
 const PATIENCE = 1000
@@ -195,7 +195,16 @@ async function load(root: string, follow: (files: string[]) => void, onHint: (te
     const sessions = config.output === 'server' ? await createSessions({ now: await devSecret(root) }, false) : undefined
     const { values, stop } = await startDeps(routes.deps, settings)
 
-    const app = createApp({ routes, settings, assets, sessions, deps: values, maxBody: config.maxBody, onError: rethrow, onHint })
+    // The page of dev shows an error. But a request of the app itself has no page, and its "http" would only say "network".
+    const answerError = (error: unknown, _: Request, { isApp }: { isApp: boolean }) => {
+      if (!isApp) throw error
+
+      onError(error)
+
+      return Response.json({ ok: false, errors: {} }, { status: 500 })
+    }
+
+    const app = createApp({ routes, settings, assets, sessions, deps: values, maxBody: config.maxBody, onError: answerError, onHint })
 
     const close = async () => {
       await app.close()
@@ -211,7 +220,7 @@ async function load(root: string, follow: (files: string[]) => void, onHint: (te
       throw error
     })
 
-    const tasks = await startTasks(routes.tasks, { ...values, settings } as Initializer).catch(async error => {
+    const tasks = await startTasks(routes.tasks, { ...values, settings, http: app.http } as TaskContext).catch(async error => {
       await close()
 
       throw error
@@ -228,10 +237,6 @@ async function load(root: string, follow: (files: string[]) => void, onHint: (te
   } catch (error) {
     return { error }
   }
-}
-
-function rethrow(error: unknown): never {
-  throw error
 }
 
 /** The same secret after each start, so that a session continues. */

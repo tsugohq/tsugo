@@ -45,6 +45,9 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
   /** A page of another site can call it. */
   isOpen: boolean
 
+  /** Only the app itself can call it. */
+  isInternal?: true
+
   /** The formats of its parameters. With a different value, the answer is 404. */
   formats: Formats
 
@@ -196,8 +199,8 @@ function actionsIn(root: string, hooks: HookEntry[], drawn: Pick<Drawn, 'actions
 
   const named = new Set(lines.map(({ action }) => action))
 
-  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, formats, maxBody, rateLimit }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
-    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), formats, ...(maxBody && { maxBody }), ...(rateLimit && { rateLimit }) }
+  const entryOf = (name: string, { file, part, go }: Place, { method, path, anyOrigin, isInternal, formats, maxBody, rateLimit }: Omit<RouteLine, 'action'>, isDefault: boolean): ActionEntry => {
+    const entry = { name, method, path, file, ...(part && { part }), params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault, isOpen: anyOrigin || (method === 'GET' && !isDefault), ...(isInternal && { isInternal }), formats, ...(maxBody && { maxBody }), ...(rateLimit && { rateLimit }) }
 
     return file.endsWith('.go') ? { ...entry, go: readGo(file, readFileSync(join(root, file), 'utf8'), go) } : entry
   }

@@ -7,7 +7,7 @@ type Actions = Tsugo.Actions
 type Method = (typeof METHODS)[number]
 
 /** The build writes a GET action as "/orders", and the others as "POST /orders". */
-type PathOf<M extends Method> = M extends 'GET' ? Extract<keyof Actions, `/${string}`> : keyof Actions extends infer K ? (K extends `${M} ${infer Path}` ? Path : never) : never
+type PathOf<M extends Method, Hidden> = M extends 'GET' ? Exclude<Extract<keyof Actions, `/${string}`>, Hidden> : Exclude<keyof Actions, Hidden> extends infer K ? (K extends `${M} ${infer Path}` ? Path : never) : never
 
 type ActionOf<M extends Method, Path> = M extends 'GET' ? Actions[Path & keyof Actions] : Actions[`${M} ${Path & string}` & keyof Actions]
 
@@ -90,10 +90,10 @@ export type Result<T> = { ok: true; status: number; headers: Headers; data: T } 
 /** "/orders" is an action of the app, so it must be one of its addresses. */
 type Address<U extends string> = U extends `/${string}` ? never : U
 
-type Send<M extends Method> = {
+type Send<M extends Method, Hidden> = {
   <U extends string, S extends Schema | undefined = undefined, A extends As = 'json'>(url: Address<U> | URL, options?: Outside<S, A>): Promise<Result<DataOf<A, S extends Schema ? Checked<S> : unknown>>>
 
-  <Path extends PathOf<M>, A extends As = 'json'>(path: Path, ...rest: Rest<Own<M, Path>, A>): Promise<Result<DataOf<A, OutputOf<ActionOf<M, Path>>>>>
+  <Path extends PathOf<M, Hidden>, A extends As = 'json'>(path: Path, ...rest: Rest<Own<M, Path>, A>): Promise<Result<DataOf<A, OutputOf<ActionOf<M, Path>>>>>
 }
 
 /**
@@ -103,15 +103,15 @@ type Send<M extends Method> = {
  * await http.post('/orders/:id', { params: { id }, body: { status } })
  * await http.get('https://api.example.com/prices', { schema: z.object({ total: z.number() }) })
  */
-export type Http = {
-  get: Send<'GET'>
-  post: Send<'POST'>
-  put: Send<'PUT'>
-  patch: Send<'PATCH'>
-  delete: Send<'DELETE'>
+export type Http<Hidden = never> = {
+  get: Send<'GET', Hidden>
+  post: Send<'POST', Hidden>
+  put: Send<'PUT', Hidden>
+  patch: Send<'PATCH', Hidden>
+  delete: Send<'DELETE', Hidden>
 
   /** The same as delete, for const { destroy } = http: JavaScript does not accept "delete" as a name there. */
-  destroy: Send<'DELETE'>
+  destroy: Send<'DELETE', Hidden>
 
   /** Only the status and the headers of an address on another server. */
   head: (url: string | URL, options?: Common & { query?: Query }) => Promise<Result<undefined>>

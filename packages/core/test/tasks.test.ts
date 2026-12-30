@@ -4,7 +4,7 @@ import { createDev, type DevEvent } from '@tsugo/core/adapters/dev'
 import { openServer, runServer, type ServerInput } from '@tsugo/core/adapters/server'
 import { prepare } from '@tsugo/core/build/prepare'
 import { startTasks } from '@tsugo/core/runtime/tasks'
-import type { Initializer } from '@tsugo/core/runtime/types'
+import type { TaskContext } from '@tsugo/core/runtime/types'
 
 import { type Files, makeApp, page, removeApps, SECRET, TSCONFIG, writeFiles } from '@test/app'
 
@@ -39,7 +39,7 @@ const FILES: Files = {
   'app/views/index.tsx': page('home'),
 }
 
-const START = 'config:db db,settings email/welcome=hello live=object'
+const START = 'config:db db,http,settings email/welcome=hello live=object'
 
 let lines: string[] = []
 let exits: unknown[] = []
@@ -175,7 +175,7 @@ test('if one plugin does not start, the others stop', async () => {
     throw 'no'
   })
 
-  await expect(startTasks([good, bad], {} as Initializer)).rejects.toThrow('app/b did not start: no')
+  await expect(startTasks([good, bad], {} as TaskContext)).rejects.toThrow('app/b did not start: no')
 
   expect(stops).toEqual(['a'])
 })

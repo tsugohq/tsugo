@@ -63,6 +63,13 @@ const env = { ...process.env, NODE_ENV: undefined, AI_AGENT: undefined }
 
 const start = (root: string) => Bun.spawn([process.execPath, '--bun', COMMAND, 'run'], { cwd: root, env, stdout: 'pipe', stderr: 'pipe' })
 
+/** What Vite does with the plugin, in this version. */
+function configWith<Test>(viteVersion?: string) {
+  const { config } = plugin() as unknown as { config: (this: object, user: object) => { test: Test } }
+
+  return (user: object) => config.call({ meta: viteVersion && { viteVersion } }, user)
+}
+
 let root = ''
 
 beforeAll(async () => {
@@ -87,15 +94,22 @@ test('the plugin keeps the folders of the user, and escapes the folder of the ap
 
   await Bun.write(join(place, 'package.json'), '{}')
 
-  const { config } = plugin() as unknown as { config: (user: object) => { test: { include: string[]; forceRerunTriggers: string[] } } }
+  const config = configWith<{ include: string[]; forceRerunTriggers: string[] }>('8.0.0')
 
   expect(config({ test: { include: ['spec/**'] } }).test.include).toEqual([])
   expect(config({}).test.include).toEqual(['test/**/*.test.{ts,tsx}'])
   expect(config({ root: place }).test.forceRerunTriggers).toContain(`${root}/shop \\(new\\)/app/**`)
 })
 
+test('an older Vite stops with a message that says what to install', () => {
+  expect(() => configWith('7.3.8')({})).toThrow('tsugo needs Vite 8, and this app uses 7.3.8.')
+  expect(() => configWith()({})).toThrow('tsugo needs Vite 8, and this app uses an older one.')
+  expect(() => configWith('7.3.8')({})).toThrow('"vite": "^8.0.0"')
+  expect(() => configWith('10.0.0')({})).not.toThrow()
+})
+
 test('a slow computer has time to start the app, and the limits of the user win', () => {
-  const { config } = plugin() as unknown as { config: (user: object) => { test: object } }
+  const config = configWith<object>('8.0.0')
 
   expect(config({}).test).toMatchObject({ testTimeout: 60_000, hookTimeout: 60_000 })
   expect(config({ test: { testTimeout: 1000, hookTimeout: 2000 } }).test).toMatchObject({ testTimeout: 1000, hookTimeout: 2000 })

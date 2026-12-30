@@ -129,7 +129,7 @@ function explain(lines: string[], err: string, check: string): string {
 function hintOf(lines: string[]): string {
   const text = lines.join('\n')
 
-  if (/Property 'del' does not exist on type 'Http'/.test(text)) return '\n\n"http.del" is now "http.delete".'
+  if (/Property 'del' does not exist on type 'Http\b/.test(text)) return '\n\n"http.del" is now "http.delete".'
 
   if (/Property 'call' does not exist on type/.test(text)) return `\n\n${NO_CALL}`
 

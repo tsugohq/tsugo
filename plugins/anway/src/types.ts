@@ -1,11 +1,11 @@
 import type { Client, Job, Options as AnwayOptions, Worker as AnwayWorker } from '@anway/client'
-import type { Initializer } from '@tsugo/core'
+import type { TaskContext } from '@tsugo/core/runtime/types'
 
 /** The arguments of a job: of a function that makes it, or a list of types. */
 type ArgsOf<T> = T extends (...input: never[]) => Job<infer Args> ? Args : T extends unknown[] ? T : never
 
 /**
- * What a function in app/workers receives: the job, the settings, and the deps of the app by name.
+ * What a function in app/workers receives: the job, the settings, the deps of the app by name, and `http` for its actions.
  *
  * @example
  * // With the function of app/jobs that makes the job, so that the two sides always agree:
@@ -16,7 +16,7 @@ type ArgsOf<T> = T extends (...input: never[]) => Job<infer Args> ? Args : T ext
  * // With the types of the arguments, for example for a topic:
  * export default async function perform({ job }: Worker<[{ id: string }]>) {}
  */
-export type Worker<T = []> = Initializer & {
+export type Worker<T = []> = TaskContext & {
   job: Job<ArgsOf<T>>
 
   /** It aborts when the worker cannot wait longer. Give it to fetch and to the database. */

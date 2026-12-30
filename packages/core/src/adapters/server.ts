@@ -150,7 +150,7 @@ export async function createServer({ modules, manifest, config, assets, go, text
     return compress(request, response)
   }
 
-  const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), context, only, report)
+  const runTasks = (folders: string[], only?: string) => startTasks(routes.tasks.filter(({ folder }) => folders.includes(folder)), { ...context, http: app.http }, only, report)
 
   const socketFor = async (request: Request) => {
     const events = await app.socketFor(request)

@@ -1,13 +1,13 @@
-import type { Initializer } from '@tsugo/core'
+import type { TaskContext } from '@tsugo/core/runtime/types'
 
 /**
- * What a function in app/workers receives: the settings, the deps of the app, and the values that config/workers.ts gives to `run`.
+ * What a function in app/workers receives: the settings, the deps of the app, `http` for its actions, and the values that config/workers.ts gives to `run`.
  *
  * @example
  * // config/workers.ts calls run(name, { data })
  * export default async function perform({ data, mailer }: Worker<{ data: Welcome }>) {}
  */
-export type Worker<Values extends object = object> = Initializer & Values
+export type Worker<Values extends object = object> = TaskContext & Values
 
 /**
  * Runs the function of app/workers with this name, for example "email.welcome" for app/workers/email/welcome.ts. The function

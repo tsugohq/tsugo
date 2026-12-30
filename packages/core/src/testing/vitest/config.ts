@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path'
 
 import type { Plugin } from 'vitest/config'
 
+import { TsugoError } from '@tsugo/core/errors'
 import { useTestValues } from '@tsugo/core/testing/vitest/environment'
 
 /** The parts of an app that a test uses without an import, so Vitest cannot see that it needs them. */
@@ -9,6 +10,9 @@ const PARTS = ['app/**', 'config/**', 'content/**', 'public/**', 'tsugo.config.t
 
 // Milliseconds. The first test that asks for the app waits for its build, and the 5 seconds of Vitest are too few in a slow CI.
 const LIMIT = 60_000
+
+/** The first one that reads the paths of tsconfig.json. */
+const VITE = 8
 
 /** Prepares Vitest for a tsugo app: the paths of tsconfig.json, the folder test/, the values of .env.test, and the app for `await tsugo()`. */
 export function vitest(): Plugin {
@@ -19,6 +23,8 @@ export function vitest(): Plugin {
     name: 'tsugo',
 
     config({ test, root = process.cwd() }) {
+      checkVite(this?.meta?.viteVersion)
+
       useTestValues(resolve(root))
 
       return {
@@ -40,6 +46,14 @@ export function vitest(): Plugin {
       }
     },
   }
+}
+
+/** Vitest also accepts an older Vite, and then each import with "@/" fails, with a message that does not say why. */
+function checkVite(version?: string) {
+  if (Number.parseInt(version ?? '') >= VITE) return
+
+  // Vite 6 does not say its version.
+  throw new TsugoError(`tsugo needs Vite ${VITE}, and this app uses ${version ?? 'an older one'}. In a workspace, it can be the one of another app. Add it to the devDependencies of this app: "vite": "^${VITE}.0.0"`)
 }
 
 /** A folder can have a name such as "site (new)". */

@@ -76,7 +76,7 @@ export default async function signup({ input, anway }: Action<typeof schema>) {
 
 ## Receive a job
 
-The path of the file is the event: `app/workers/email/welcome.ts` gets `email.welcome`. The function gets the job, a signal, the settings and the deps by name.
+The path of the file is the event: `app/workers/email/welcome.ts` gets `email.welcome`. The function gets the job, a signal, the settings, the deps by name, and `http` for the actions of the app.
 
 ```ts
 // app/workers/email/welcome.ts
@@ -122,6 +122,26 @@ export default async function perform({ mailer }: Worker) {
 | `topics`, `cron` | What starts the function, without a push. A cron is in UTC. |
 | `queue`, `retry`, `reserveFor` | For the jobs of `topics` and `cron`. A job that the app pushes has its own. |
 | `event` | Another name for the event. |
+
+## Call an action
+
+A worker also receives `http`, the same as in an action. It calls an action of the app, in TypeScript or in Go, for example for a Go library. It needs no port, so it works with `./server workers` too:
+
+```ts
+export default async function perform({ job, http, signal }: Worker<typeof seal>) {
+  const sealed = await http.post('/seal', { body: { id: job.args[0] }, signal })
+
+  if (!sealed.ok) throw new Error(`seal: ${sealed.status}`)
+}
+```
+
+- **Always look at `ok`.** `http` does not throw when the action fails. Without this line, the job ends as if the work were done, and nothing tries again.
+- The call has no person and no session, and the hooks of the address run. A hook that asks for a sign-in refuses it, so give the action an address without that hook.
+- An action has an address, so other programs can call it. If only the app must call it, say it in `config/routes.ts`. For all the others, the answer is then 404:
+
+```ts
+post('/seal', 'seal', { origin: 'app' })
+```
 
 ## The workers
 

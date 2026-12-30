@@ -7,6 +7,7 @@ export const VERSIONS = {
   '@tailwindcss/node': '^4.3.5',
   '@tailwindcss/oxide': '^4.3.5',
   'typescript': '^7.1.2',
+  'vite': '^8.4.5',
   'vitest': '^5.1.2',
   'happy-dom': '^21.0.4',
   '@testing-library/react': '^16.3.3',

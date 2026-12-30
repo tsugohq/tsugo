@@ -70,6 +70,9 @@ export type Context = {
  */
 export type Initializer = Pick<Context, 'settings'> & Tsugo.Deps
 
+/** What a plugin gives to a function that no address calls, for example in app/workers. With `http`, it calls the actions of the app, also without a port. */
+export type TaskContext = Initializer & Pick<Context, 'http'>
+
 type Area = keyof Tsugo.Areas
 
 type FromArea<A extends Area> = [A] extends [never] ? unknown : Tsugo.Areas[A]
@@ -148,7 +151,7 @@ export type ViewRoute = {
   page?: ContentPage
 }
 
-export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'formats' | 'maxBody' | 'rateLimit'> & {
+export type ActionRoute = Pick<ActionEntry, 'name' | 'method' | 'path' | 'file' | 'isDefault' | 'isOpen' | 'isInternal' | 'formats' | 'maxBody' | 'rateLimit'> & {
   run: Loader
   schema?: Schema
   hooks: HookSet

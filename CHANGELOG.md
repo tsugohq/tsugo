@@ -2,6 +2,22 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## Unreleased
+
+### Added
+
+- **A worker calls an action of the app**, in TypeScript or in Go: `http.post('/seal', { body, signal })`, with the `http` that a function in `app/workers` now receives. It needs no port, so it also works with `./server workers`. The call has no person and no session, and the hooks of the address run. As in an action, `http` does not throw: look at `ok`, or the job ends as if the work were done.
+- **`origin: 'app'`** in `config/routes.ts` is for an action that only the app calls, with `http` in an action, a page or a worker: `post('/seal', 'seal', { origin: 'app' })`. From outside, the address does not exist: 404 for a browser, `curl` and an island. An island that calls it stops the build, `openapi()` does not show it, and `tsugo routes` says "only the app".
+
+### Changed
+
+- **The tests of an app need Vite 8**, and `tsugo new` and `tsugo test setup` now add `vite` to the `package.json`. Vitest also accepts Vite 7, and in a workspace it can find the one of another app. `vitest()` now stops and says which version it found. Before, each import with `@/` failed with "Cannot find package".
+- `http` is a name of the context of a worker, so `config/workers.ts` cannot give a value with this name to `run`.
+
+### Fixed
+
+- In dev, an error in an action that the app called with `http` was lost: the caller got the reason `network`, and the terminal showed nothing. Now the terminal shows the error, and the caller gets the status 500, as in production.
+
 ## 0.27.0 (2026-12-30)
 
 ### Added

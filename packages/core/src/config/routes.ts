@@ -15,8 +15,11 @@ export type Constraints = Record<string, RegExp | 'uuid' | 'number'>
 export type RouteOptions = {
   constraints?: Constraints
 
-  /** Other sites can call the action from a browser, for example with a form. */
-  origin?: 'any'
+  /**
+   * 'any': other sites can call the action from a browser, for example with a form.
+   * 'app': only the app can call it, with `http` in an action, a page or a worker. For all the others, also an island, the answer is 404.
+   */
+  origin?: 'any' | 'app'
 
   /** The largest body that this action accepts, in place of the one in tsugo.config.ts: '200mb'. */
   maxBody?: Size
@@ -71,6 +74,9 @@ export type RouteLine = {
   path: string
   action: string
   anyOrigin: boolean
+
+  /** Only the app itself can call it. */
+  isInternal?: true
   formats: Formats
 
   /** Bytes. */
@@ -163,13 +169,19 @@ export function routes(draw: (verbs: Verbs & Groups) => void): Drawn {
   const verbIn = (list: RouteLine[], method: string, isUsual?: true): Verb => (path, action, { origin, constraints, maxBody, rate_limit } = {}) => {
     const address = addressOf(path)
 
-    if (origin !== undefined && origin !== 'any') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any"`)
+    if (origin !== undefined && origin !== 'any' && origin !== 'app') throw new TsugoError(`${ROUTES}: "origin" of ${path} can only be "any" or "app"`)
+
+    // The requests of the app to itself have no limit, so the option would do nothing.
+    const useless = origin === 'app' && Object.entries({ maxBody, rate_limit }).find(([, value]) => value !== undefined)?.[0]
+
+    if (useless) throw new TsugoError(`${ROUTES}: ${path} has the origin "app", so "${useless}" does nothing. Remove it.`)
 
     list.push({
       method,
       path: address,
       action: before.action + action,
       anyOrigin: origin === 'any',
+      ...(origin === 'app' && { isInternal: true }),
       formats: formatsFor(address, constraints),
       ...(maxBody !== undefined && { maxBody: requireSize(maxBody, `${ROUTES}: "maxBody" of ${path}`) }),
       ...(rate_limit !== undefined && { rateLimit: requireLimit(rate_limit, `${ROUTES}: "rate_limit" of ${path}`) }),

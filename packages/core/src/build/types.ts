@@ -15,6 +15,7 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[
     return `${JSON.stringify(method === 'GET' ? path : `${method} ${path}`)}: ${type}`
   })
 
+  const internal = manifest.actions.filter(({ isInternal }) => isInternal).map(({ method, path }) => `${JSON.stringify(method === 'GET' ? path : `${method} ${path}`)}: true`)
   const files = [...new Set(manifest.actions.map(({ name }) => `${JSON.stringify(name)}: true`))]
 
   return `// tsugo writes this file. Do not change it.
@@ -31,7 +32,7 @@ ${block('Areas', areas)}
 
 ${block('Actions', calls)}
 
-${[block('ActionFiles', files), ...ofPlugins.filter(Boolean).map(text => text.trimEnd().replace(/^(?=.)/gm, '    '))].join('\n\n')}
+${[...(internal.length ? [block('InternalActions', internal)] : []), block('ActionFiles', files), ...ofPlugins.filter(Boolean).map(text => text.trimEnd().replace(/^(?=.)/gm, '    '))].join('\n\n')}
   }
 }
 

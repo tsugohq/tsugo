@@ -5,7 +5,7 @@ import { TsugoError } from '@tsugo/core/errors'
 import type { Assets } from '@tsugo/core/runtime/assets'
 import type { Cookies } from '@tsugo/core/runtime/cookies'
 import type { Sealer } from '@tsugo/core/runtime/seal'
-import type { Initializer } from '@tsugo/core/runtime/types'
+import type { TaskContext } from '@tsugo/core/runtime/types'
 
 /** The part of a plugin that runs with the server. Each name is an export of its file. */
 export type PluginServer = {
@@ -64,8 +64,8 @@ export type PluginTasks = {
 export type TasksStart = {
   tasks: Task[]
 
-  /** The settings and the deps of the app. */
-  context: Initializer
+  /** The settings and the deps of the app, and `http` for its actions. */
+  context: TaskContext
 
   /** As in PluginStart. */
   config?: () => Promise<unknown>
