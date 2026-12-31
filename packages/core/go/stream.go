@@ -6,6 +6,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -170,6 +171,10 @@ func writeResponse(ctx context.Context, w http.ResponseWriter, result answer) {
 
 	if status == 0 {
 		status = http.StatusOK
+	}
+
+	if size, isKnown := sizeOf(response.Body); isKnown && status != http.StatusNoContent && status != http.StatusNotModified {
+		headers.Set("Content-Length", strconv.Itoa(size))
 	}
 
 	w.WriteHeader(status)

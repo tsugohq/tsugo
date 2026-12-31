@@ -85,8 +85,12 @@ async function readFields({ request }: Ctx) {
 }
 
 /** The function made the complete answer itself: *http.Response. */
-function ownResponse({ body, status, headers: all }: Response): Response {
-  const headers = new Headers(all)
+async function ownResponse(response: Response): Promise<Response> {
+  const { status } = response
+  const headers = new Headers(response.headers)
+
+  // Go writes the size only of a body that it has in the memory. Bun sends a stream always in parts, also when the size is known.
+  const body = headers.has('content-length') ? await response.arrayBuffer() : response.body
 
   for (const name of [...OWN_HEADERS, 'x-tsugo-response', 'transfer-encoding']) headers.delete(name)
 

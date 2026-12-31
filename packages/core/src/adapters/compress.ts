@@ -63,7 +63,8 @@ export async function compress(request: Request, response: Response): Promise<Re
 
   const { stream, isSmall } = await measure(body)
 
-  if (isSmall) return new Response(stream, { status, headers })
+  // Complete, and not as a stream, so that the browser also gets the size.
+  if (isSmall) return new Response(await new Response(stream).arrayBuffer(), { status, headers })
 
   const zip = createGzip({ flush: constants.Z_SYNC_FLUSH })
 

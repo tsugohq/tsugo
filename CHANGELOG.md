@@ -2,6 +2,13 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.28.2 (2026-12-31)
+
+### Fixed
+
+- **An answer of a Go action that is complete in the memory has its `Content-Length`**, so an old client that does not read parts (`Transfer-Encoding: chunked`) works, and a browser shows the progress. It is for a `*http.Response` whose `Body` is a `bytes.Reader`, a `bytes.Buffer` or a `strings.Reader`, up to 1 MB, also inside `io.NopCloser`. The app changes nothing. A stream, a file and a larger body go in parts, as before.
+- A small text or JSON, below 1 KB, also has its `Content-Length` when the browser accepts gzip.
+
 ## 0.28.1 (2026-12-31)
 
 ### Added

@@ -2,6 +2,7 @@ package tsugo
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"compress/zlib"
 	"context"
@@ -482,12 +483,46 @@ func TestOnlyTheErrorsOfTheAppGoToTheUser(t *testing.T) {
 	}
 }
 
+func TestTheSizeOfABody(t *testing.T) {
+	large := make([]byte, largestKnown+1)
+	started := bytes.NewReader([]byte("abcd"))
+	_, _ = started.ReadByte()
+
+	cases := []struct {
+		body    io.Reader
+		size    int
+		isKnown bool
+	}{
+		{nil, 0, true},
+		{http.NoBody, 0, true},
+		{io.NopCloser(started), 3, true},
+		{io.NopCloser(strings.NewReader("é")), 2, true},
+		{io.NopCloser(bytes.NewBufferString("ab")), 2, true},
+		{io.NopCloser(bytes.NewReader(large[1:])), largestKnown, true},
+		{io.NopCloser(bytes.NewReader(large)), largestKnown + 1, false},
+		{io.NopCloser(brokenReader{}), 0, false},
+		{io.NopCloser(io.LimitReader(started, 1)), 0, false},
+		{io.NopCloser(nil), 0, false},
+	}
+
+	for i, c := range cases {
+		if size, isKnown := sizeOf(c.body); size != c.size || isKnown != c.isKnown {
+			t.Errorf("%d: got %d %v", i, size, isKnown)
+		}
+	}
+}
+
 func TestAnActionGivesACompleteAnswer(t *testing.T) {
 	closed := make(chan error, 1)
 
 	answers := map[string]func() (*http.Response, error){
 		"file": func() (*http.Response, error) {
 			return &http.Response{StatusCode: 201, Header: http.Header{"x-id": {"9"}, "Content-Length": {"99"}}, Body: io.NopCloser(strings.NewReader("a,b"))}, nil
+		},
+		"changed": func() (*http.Response, error) {
+			body := io.MultiReader(strings.NewReader("a,"), strings.NewReader("b"))
+
+			return &http.Response{Header: http.Header{"Content-Length": {"99"}}, ContentLength: 99, Body: io.NopCloser(body)}, nil
 		},
 		"empty":  func() (*http.Response, error) { return &http.Response{}, nil },
 		"none":   func() (*http.Response, error) { return nil, nil },
@@ -558,6 +593,13 @@ func TestAnActionGivesACompleteAnswer(t *testing.T) {
 
 	if file.StatusCode != 201 || file.Header.Get("X-Id") != "9" || file.Header.Get(responseHeader) != "1" || string(content) != "a,b" {
 		t.Error(file, string(content))
+	}
+
+	// The size is of the body, and not the one of the header. A body that is not in the memory has none.
+	for name, size := range map[string]int64{"file": 3, "empty": 0, "changed": -1} {
+		if got := ask(name).ContentLength; got != size {
+			t.Error(name, got)
+		}
 	}
 
 	if _, ok := file.Header["Content-Type"]; ok {
