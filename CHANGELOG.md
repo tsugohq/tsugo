@@ -2,6 +2,14 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.28.1 (2026-12-31)
+
+### Added
+
+- **A Go action receives the bytes of the request**, with any content type: `func Timestamp(c *tsugo.Ctx[tsugo.None], r *http.Request) (*http.Response, error)`. It is for a binary protocol, or for a webhook with a signature, which needs the exact body. `r` has the method, the public address, the headers and the body, and the action checks the content type itself. Before, a Go action read only a query, JSON and forms, and another content type got the status 400.
+  - `maxBody` stops a body that is too large before Go receives it, and the hooks and `rate_limit` run as before.
+  - The header `Cookie` does not go to Go, because it has the session. `c.Cookies` has the others.
+
 ## 0.28.0 (2026-12-30)
 
 ### Added

@@ -277,7 +277,7 @@ test('only the declared fields go to Go, and never the key of the sessions', asy
     return new Response(null, { status: 204 })
   })
 
-  await run({ request: new Request('https://a.com', { method: 'POST' }), user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies({ now: SECRET }, { secure: false })(), response: { headers: new Headers() }, flash: flashOf(new Session()) })
+  await run({ request: new Request('https://a.com', { method: 'POST' }), fullUrl: 'https://a.com/', user: { id: 'ana', password: 'HIDDEN' }, settings: { key: 'k', other: 'secret' }, session: { a: 1 }, cookies: createCookies({ now: SECRET }, { secure: false })(), response: { headers: new Headers() }, flash: flashOf(new Session()) })
 
   expect(JSON.parse(sent[0]!)).toEqual({ context: { user: { id: 'ana' }, settings: { key: 'k' } }, input: {}, text: true, cookies: {} })
 
@@ -552,6 +552,81 @@ func Photos(c *tsugo.Ctx[tsugo.None], in PhotosInput) (out PhotosOutput, err err
   }
 
   expect(await read(root, '.tsugo/types.d.ts')).toContain('{ input: { "title": string; "photo": File; "extra"?: File; "more"?: Array<File> }')
+}, 180000)
+
+test('a Go action with *http.Request receives the bytes, and each content type', async () => {
+  const echo = `package actions
+
+import (
+	"net/http"
+
+	"go.tsugo.dev/sdk"
+)
+
+func Echo(c *tsugo.Ctx[tsugo.None], r *http.Request) (*http.Response, error) {
+	theme, _ := c.Cookies.Get("theme")
+
+	header := http.Header{
+		"Content-Type": {r.Header.Get("Content-Type")},
+		"X-Seen":       {r.Method + " " + r.URL.String() + " " + r.Host},
+		"X-Signature":  {r.Header.Get("X-Signature")},
+		"X-Private":    {r.Header.Get("Cookie") + r.Header.Get("X-Tsugo-Call")},
+		"X-Theme":      {theme},
+	}
+
+	return &http.Response{Header: header, Body: r.Body}, nil
+}
+`
+
+  const root = await goApp({
+    ...inGo,
+    'config/routes.ts': routesFile("post('/in', 'in')", "post('/account/report', 'account/report')", "post('/echo', 'echo', { maxBody: '60mb' })", "post('/small', 'echo', { maxBody: '1kb' })", "get('/look', 'echo')", "post('/length', 'length')", "post('/json', 'json')"),
+    'app/actions/echo.go': echo,
+    'app/actions/length.go': 'package actions\n\nimport (\n\t"io"\n\t"net/http"\n\n\t"go.tsugo.dev/sdk"\n)\n\ntype LengthOutput struct {\n\tSaid int64 `json:"said"`\n\tRead int   `json:"read"`\n}\n\nfunc Length(c *tsugo.Ctx[tsugo.None], r *http.Request) (out LengthOutput, err error) {\n\tall, err := io.ReadAll(r.Body)\n\n\treturn LengthOutput{r.ContentLength, len(all)}, err\n}\n',
+    'app/actions/json.go': 'package actions\n\nimport (\n\t"net/http"\n\n\t"go.tsugo.dev/sdk"\n)\n\nfunc Json(c *tsugo.Ctx[tsugo.None], _ *http.Request) (tsugo.None, error) {\n\treturn tsugo.None{}, tsugo.Errors{"query": {"is wrong"}}\n}\n',
+    'app/actions/relay.ts': 'import type { Action } from "@tsugo/core"\nexport default async ({ http }: Action) => { const r = await http.post("/length", { body: new Uint8Array([0, 255, 128]) }); return r.ok ? r.data.read : r.status }',
+  })
+
+  const { ask } = await serve(root)
+
+  await checkTypes(root)
+
+  const all = Uint8Array.from({ length: 256 }, (_, i) => i)
+  const type = 'application/timestamp-query'
+  const answer = await ask('/echo?a=1&b=%20', { method: 'POST', body: all, headers: { 'content-type': type, 'x-signature': 't=1', 'x-tsugo-call': 'evil' } }, 'session=secret; theme=dark')
+
+  expect(new Uint8Array(await answer.arrayBuffer())).toEqual(all)
+  expect(['content-type', 'x-seen', 'x-signature', 'x-private', 'x-theme'].map(name => answer.headers.get(name) ?? '')).toEqual([type, 'POST https://example.com/echo?a=1&b=%20 example.com', 't=1', '', 'dark'])
+
+  // The signature of a webhook is for these exact bytes, so nobody reads the JSON or the form first.
+  for (const [type, body] of [['application/json', '{ "a": 1,  "a": 2 }'], ['application/json', '{'], ['application/x-www-form-urlencoded', 'b=1&a=%zz']] as const) {
+    expect(await (await ask('/echo', { method: 'POST', body, headers: { 'content-type': type } })).text()).toBe(body)
+  }
+
+  // What is above the limit of the memory is in a temporary file, and it is there until the end of the answer.
+  const large = new Uint8Array(45 << 20).fill(200)
+
+  expect(Bun.hash(await (await ask('/echo', { method: 'POST', body: large })).arrayBuffer())).toBe(Bun.hash(large))
+
+  expect(await (await ask('/length', { method: 'POST', body: all })).json()).toEqual({ said: 256, read: 256 })
+  expect(await (await ask('/length', { method: 'POST' })).json()).toEqual({ said: 0, read: 0 })
+  expect(await (await ask('/relay')).json()).toBe(3)
+
+  const look = await ask('/look?a=1')
+
+  expect([look.headers.get('x-seen'), await look.text()]).toEqual(['GET https://example.com/look?a=1 example.com', ''])
+
+  // The limit, also without content-length.
+  const stream = () => new Blob([new Uint8Array(2000)]).stream()
+
+  expect((await ask('/small', { method: 'POST', body: new Uint8Array(2000), headers: { 'content-length': '2000' } })).status).toBe(413)
+  expect((await ask('/small', { method: 'POST', body: stream() })).status).toBe(413)
+
+  const wrong = await ask('/json', { method: 'POST', body: all })
+
+  expect([wrong.status, await wrong.json()]).toEqual([422, { ok: false, errors: { query: ['is wrong'] } }])
+
+  expect(await read(root, '.tsugo/types.d.ts')).toContain('"POST /length": { input: unknown; output: { "said": number; "read": number } }')
 }, 180000)
 
 test('a Go action can ask for the public address of the request', async () => {

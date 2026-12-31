@@ -2,7 +2,8 @@ import type { Cookies } from '@tsugo/core/runtime/cookies'
 
 /** The description that the Go program writes about its own types. */
 export type GoShape = {
-  kind: 'string' | 'number' | 'boolean' | 'unknown' | 'never' | 'array' | 'record' | 'object' | 'file'
+  /** "request" is only for an input: the function reads the bytes itself. */
+  kind: 'string' | 'number' | 'boolean' | 'unknown' | 'never' | 'array' | 'record' | 'object' | 'file' | 'request'
   nullable?: boolean
 
   /** The only values that a string or a number can have. */
@@ -56,6 +57,10 @@ function textOf(kind: GoShape['kind'], items: GoShape | undefined, fields: GoFie
 
     case 'file':
       return 'File'
+
+    // Only the function knows what it reads.
+    case 'request':
+      return 'unknown'
 
     default:
       return kind

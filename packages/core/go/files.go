@@ -32,25 +32,40 @@ func readCall(r *http.Request, target *call) (remove func(), err error) {
 		return nil, err
 	}
 
-	remove = func() { _ = r.MultipartForm.RemoveAll() }
+	removeFiles := func() { _ = r.MultipartForm.RemoveAll() }
 
 	values := r.MultipartForm.Value[callPart]
 
 	if len(values) != 1 {
-		remove()
+		removeFiles()
 
 		return nil, errors.New("the form of the app has no call")
 	}
 
 	if err := json.Unmarshal([]byte(values[0]), target); err != nil {
-		remove()
+		removeFiles()
 
 		return nil, err
 	}
 
 	target.files = r.MultipartForm.File[filePart]
 
-	return remove, nil
+	if target.Request == nil {
+		return removeFiles, nil
+	}
+
+	closeBody, err := target.Request.open(target)
+
+	if err != nil {
+		removeFiles()
+
+		return nil, err
+	}
+
+	return func() {
+		closeBody()
+		removeFiles()
+	}, nil
 }
 
 // file puts the file of this place in the field. Text, and JSON that a person wrote, have no file.

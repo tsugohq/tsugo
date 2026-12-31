@@ -70,9 +70,9 @@ function compilerOf(root: string): string {
   }
 }
 
-/** The JSON Schema of a Go type. A type without fields is no schema. */
+/** The JSON Schema of a Go type. A type without fields is no schema, and nobody knows what is in a complete request. */
 function ofGo(shape: GoShape): JsonSchema | undefined {
-  return isNone(shape) ? undefined : schemaOf(shape)
+  return isNone(shape) || shape.kind === 'request' ? undefined : schemaOf(shape)
 }
 
 function schemaOf(shape: GoShape): JsonSchema {
@@ -86,6 +86,7 @@ function plainSchema({ kind, items, fields = [] }: GoShape): JsonSchema {
   switch (kind) {
     case 'unknown':
     case 'never':
+    case 'request':
       return {}
 
     case 'array':

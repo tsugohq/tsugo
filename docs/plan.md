@@ -186,6 +186,8 @@ export default routes(({ post, patch }) => {
 - Go has the same in `c.HTTP.Post[Report]("/report", tsugo.Request{Body: in})`: the type replaces `as` and `schema`. A
   request to an action goes back to the TypeScript process through a private socket, with a key for that request, so
   the cookie of the user never goes to Go. To send a stream, the action gives a `*http.Response`.
+- A Go action whose input is `*http.Request` reads the bytes itself, with any content type. The body goes to Go as a
+  file of a form does, complete and after `maxBody`. The header `Cookie` stays in the TypeScript process.
 - `url` is the public address of the app, and `fullUrl` is the address of the request.
 - `resources('orders')` has `create`, `update` (PATCH) and `destroy`, because `index` and `show` are
   usually pages: ask for them with `only`. `resource('profile')` is the same without `:id`.

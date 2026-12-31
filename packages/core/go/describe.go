@@ -32,6 +32,19 @@ type shapeField struct {
 	Type     shape  `json:"type"`
 }
 
+// describeBody is for what the browser sends: the fields, or the complete request.
+func describeBody(t reflect.Type) shape {
+	if t == requestType {
+		return shape{Kind: "request"}
+	}
+
+	if t.Kind() != reflect.Struct {
+		panic(fmt.Sprintf("the input is %v. It must be a struct, or tsugo.None. For the complete request, with its bytes, use *http.Request", t))
+	}
+
+	return describeInput(t)
+}
+
 // describeInput also finds the mistakes in the tags, so that they stop the build and not a request.
 func describeInput(t reflect.Type) shape {
 	if t.Kind() != reflect.Struct {

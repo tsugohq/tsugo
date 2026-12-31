@@ -1,4 +1,5 @@
 import { REPLY_HEADER, replyFrom } from '@tsugo/core/bridge/reply'
+import { readRequest } from '@tsugo/core/bridge/request'
 import { splitFiles, withFiles } from '@tsugo/core/bridge/files'
 import type { GoRoute, GoSend, GoShape, ToApp } from '@tsugo/core/bridge/types'
 import { COOKIES_HEADER, cookiesFrom } from '@tsugo/core/bridge/cookies'
@@ -11,7 +12,7 @@ import { answerWith, EMPTY, type Reply } from '@tsugo/core/runtime/reply'
 import { notFound, redirect } from '@tsugo/core/runtime/responses'
 import { isUpgrade, socket } from '@tsugo/core/runtime/socket'
 
-type Ctx = Record<string, unknown> & { request: Request; ip?: string; requestId?: string; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
+type Ctx = Record<string, unknown> & { request: Request; fullUrl: string; ip?: string; requestId?: string; flash: Flash; [TO_APP]?: ToApp; cookies: CookieJar; response: Reply }
 
 /** JSON can have a half of a character, and Go refuses the complete call. A person can also write these letters themselves. */
 const BROKEN = /\\ud[89a-f][\da-f]{2}/
@@ -22,14 +23,16 @@ const OWN_HEADERS = [FLASH_HEADER, COOKIES_HEADER, REPLY_HEADER]
 const isBroken = (value: unknown): boolean => (typeof value === 'string' ? !value.isWellFormed() : typeof value === 'object' && value !== null && Object.entries(value).some(([name, item]) => !name.isWellFormed() || isBroken(item)))
 
 /** The Go function as an action. The hooks run before it, in TypeScript. */
-export function goAction({ name, context }: GoRoute, send: GoSend) {
+export function goAction({ name, context, input: shape }: GoRoute, send: GoSend) {
+  const read = shape.kind === 'request' ? readRequest : readFields
+
   return async (ctx: Ctx): Promise<Response> => {
-    const body = await readBody(ctx.request)
+    const data = await read(ctx)
 
-    if (body instanceof Invalid) return body
+    if (data instanceof Invalid) return data
 
-    const { input, files } = splitFiles(body.value)
-    const call = JSON.stringify({ ip: ctx.ip, requestId: ctx.requestId, context: pick(context, ctx), input, text: body.isText, cookies: ctx.cookies.all() })
+    const { files, input, ...others } = data
+    const call = JSON.stringify({ ip: ctx.ip, requestId: ctx.requestId, context: pick(context, ctx), input, ...others, cookies: ctx.cookies.all() })
 
     if (BROKEN.test(call) && isBroken(input)) return new Invalid({ input: ['The text is not valid'] }, 400)
 
@@ -72,6 +75,13 @@ export function goAction({ name, context }: GoRoute, send: GoSend) {
         throw new Error(`${name} (Go): ${((await response.json()) as { error: string }).error}`)
     }
   }
+}
+
+/** The input of a struct: a query, JSON or a form. "text" is true when all the values are text. */
+async function readFields({ request }: Ctx) {
+  const body = await readBody(request)
+
+  return body instanceof Invalid ? body : { ...splitFiles(body.value), text: body.isText }
 }
 
 /** The function made the complete answer itself: *http.Response. */

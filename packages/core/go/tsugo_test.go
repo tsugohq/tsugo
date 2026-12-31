@@ -367,6 +367,55 @@ func TestReadCall(t *testing.T) {
 	}
 }
 
+func TestTheCompleteRequest(t *testing.T) {
+	route := Action("POST", "/bytes", func(_ *Ctx[None], r *http.Request) (int64, error) { return r.ContentLength, nil })
+
+	if input := route.describe().Input; input.Kind != "request" {
+		t.Errorf("got %v", input)
+	}
+
+	send := func(call string, files ...string) (int, string) {
+		var body strings.Builder
+
+		form := multipart.NewWriter(&body)
+		_ = form.WriteField(callPart, call)
+
+		for _, file := range files {
+			part, _ := form.CreateFormFile(filePart, "body")
+			_, _ = io.WriteString(part, file)
+		}
+
+		_ = form.Close()
+
+		request := httptest.NewRequest("POST", "/", strings.NewReader(body.String()))
+		request.Header.Set("Content-Type", form.FormDataContentType())
+		request.Header.Set("X-Tsugo-Action", "POST /bytes")
+
+		recorder := httptest.NewRecorder()
+		handler([]Route{route}, nil).ServeHTTP(recorder, request)
+
+		return recorder.Code, recorder.Body.String()
+	}
+
+	const right = `{"request":{"method":"POST","url":"https://example.com/bytes"}}`
+
+	if status, body := send(right, "\x00\xff"); status != 200 || body != "2" {
+		t.Errorf("got %d %s", status, body)
+	}
+
+	wrong := map[string]func() (int, string){
+		"has no body":              func() (int, string) { return send(right) },
+		"did not send the request": func() (int, string) { return send(`{}`, "a") },
+		"invalid method":           func() (int, string) { return send(`{"request":{"method":"A B","url":"/"}}`, "a") },
+	}
+
+	for want, run := range wrong {
+		if status, body := run(); status != 500 || !strings.Contains(body, want) {
+			t.Errorf("got %d %s, want %s", status, body, want)
+		}
+	}
+}
+
 func TestDescriptionFile(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "routes.json")
 
@@ -383,6 +432,8 @@ func TestDescriptionFile(t *testing.T) {
 	wrong := map[string]Route{
 		"cannot be JSON":                  Action("GET", "/x", func(*Ctx[None], None) (chan int, error) { return nil, nil }),
 		"must be a struct, or tsugo.None": Action("GET", "/x", func(*Ctx[None], string) (None, error) { return None{}, nil }),
+		"the input is []uint8":            Action("GET", "/x", func(*Ctx[None], []byte) (None, error) { return None{}, nil }),
+		"*http.Request must be a struct":  Action("GET", "/x", func(*Ctx[*http.Request], None) (None, error) { return None{}, nil }),
 		`the json option "string" of "id"`: Action("GET", "/x", func(*Ctx[None], struct {
 			In []struct {
 				ID int `json:"id,string"`

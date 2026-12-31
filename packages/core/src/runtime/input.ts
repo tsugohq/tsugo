@@ -64,9 +64,12 @@ export async function readBody(request: Request): Promise<{ value: unknown; isTe
   try {
     return { value: await readRaw(request), isText: !isJson(request) }
   } catch {
-    return new Invalid({ input: ['The data is not complete or not valid'] }, 400)
+    return notComplete()
   }
 }
+
+/** The body stopped before its end, or nobody can read it. */
+export const notComplete = () => new Invalid({ input: ['The data is not complete or not valid'] }, 400)
 
 const typeOf = (request: Request) => request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? ''
 

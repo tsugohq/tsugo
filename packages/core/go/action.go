@@ -84,6 +84,9 @@ type call struct {
 	// Cookies has the plain values, without the session.
 	Cookies map[string]string `json:"cookies"`
 
+	// Request is there only for an action whose input is *http.Request.
+	Request *incoming `json:"request"`
+
 	// files are what the input has a place for.
 	files []*multipart.FileHeader
 
@@ -149,7 +152,15 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 
 			var in I
 
-			if errs := decode(call.Input, &in, call.Text, call.files); errs != nil {
+			if target, ok := any(&in).(**http.Request); ok {
+				request, err := call.Request.request(ctx)
+
+				if err != nil {
+					return failure(err)
+				}
+
+				*target = request
+			} else if errs := decode(call.Input, &in, call.Text, call.files); errs != nil {
 				return invalid(errs)
 			}
 
@@ -184,7 +195,7 @@ func Action[C, I, O any](method, path string, run func(*Ctx[C], I) (O, error)) R
 			return description{
 				Name:    name,
 				Context: describeInput(reflect.TypeFor[C]()),
-				Input:   describeInput(reflect.TypeFor[I]()),
+				Input:   describeBody(reflect.TypeFor[I]()),
 				Output:  describe(reflect.TypeFor[O](), nil, false),
 			}
 		},
