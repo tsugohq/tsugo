@@ -56,13 +56,17 @@ function curl({ method, url, headers, body }: Request): string {
 
 function bodyLines({ type, value }: NonNullable<Request['body']>): string[] {
   const fields = value !== null && typeof value === 'object' ? Object.entries(value) : []
+
+  // A list of texts is the same field again, for example for two files.
+  const pairs = fields.flatMap(([name, value]) => (Array.isArray(value) && value.every(item => typeof item === 'string') ? value.map(item => [name, item]) : [[name, value]]))
+
   const text = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value))
 
   if (isJson(type)) return [`-d ${quoted(json(value))}`]
 
-  if (type === 'multipart/form-data') return fields.map(([name, value]) => `-F ${quoted(`${name}=${text(value)}`)}`)
+  if (type === 'multipart/form-data') return pairs.map(([name, value]) => `-F ${quoted(`${name}=${text(value)}`)}`)
 
-  if (type === 'application/x-www-form-urlencoded') return fields.map(([name, value]) => `--data-urlencode ${quoted(`${name}=${text(value)}`)}`)
+  if (type === 'application/x-www-form-urlencoded') return pairs.map(([name, value]) => `--data-urlencode ${quoted(`${name}=${text(value)}`)}`)
 
   return [value === undefined || value === '@file' ? '--data-binary @file' : `--data-binary ${quoted(text(value))}`]
 }

@@ -5,14 +5,16 @@ import CopyButton from '@tsugo/plugins/docs/copy.client'
 
 import '@tsugo/plugins/openapi/openapi.css'
 
+import type { Language } from '@tsugo/plugins/openapi/languages'
 import { insideOf } from '@tsugo/plugins/openapi/markdown'
 import type { Auth, Body, Content, Operation, Response } from '@tsugo/plugins/openapi/operation'
 import type { About, Folder, Line } from '@tsugo/plugins/openapi/pages'
 import type { Field } from '@tsugo/plugins/openapi/schema'
+import TryButton from '@tsugo/plugins/openapi/try.client'
 
 /** The page of an operation: what it does and gets at the left, and the examples at the right. */
-export function ApiOperation({ children, ...operation }: Operation & { children: ReactNode }) {
-  const { method, path, server, isDeprecated, text, auth, groups = [], body, responses } = operation
+export function ApiOperation({ children, languages, ...operation }: Operation & { children: ReactNode; languages?: Language[] }) {
+  const { method, path, server, isDeprecated, text, auth, groups = [], body, responses, sandbox } = operation
 
   return (
     <div className="api-page">
@@ -28,6 +30,8 @@ export function ApiOperation({ children, ...operation }: Operation & { children:
             </code>
 
             <CopyButton text={server + path} />
+
+            {sandbox && <TryButton sandbox={sandbox} languages={languages} />}
           </div>
 
           {isDeprecated && <p className="api-deprecated">This operation is deprecated.</p>}

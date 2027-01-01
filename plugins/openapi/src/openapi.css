@@ -70,7 +70,7 @@
     background: var(--docs-fill);
   }
 
-  .docs-body .api-address code {
+  .docs-body .api-address code:not(.api-sandbox *) {
     flex: 1;
     min-width: 0;
     padding: 0;
@@ -89,7 +89,7 @@
     }
   }
 
-  .api-address .docs-copy {
+  .api-address .docs-copy:not(.api-sandbox *) {
     position: static;
     flex: none;
     border-color: transparent;
@@ -462,5 +462,355 @@
     .docs-body .api-lines code {
       grid-column: 3;
     }
+  }
+
+  /* sandbox: the button */
+  .api-address .api-try {
+    height: 2rem;
+  }
+
+  .docs-button:is(.api-try, .api-send) {
+    border-color: var(--docs-accent);
+    color: var(--docs-on-accent);
+    background: var(--docs-accent);
+  }
+
+  .docs-button:is(.api-try, .api-send):hover {
+    background: color-mix(in srgb, var(--docs-accent) 88%, var(--docs-text));
+  }
+
+  .api-send:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  /* sandbox: the window, which is the complete screen of a phone */
+  .api-sandbox {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    color: var(--docs-text);
+    background: var(--docs-page);
+  }
+
+  .api-sandbox[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .api-sandbox::backdrop {
+    background: rgb(0 0 0 / 55%);
+    backdrop-filter: blur(2px);
+  }
+
+  .api-sandbox > header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    padding: calc(0.625rem + env(safe-area-inset-top)) 0.75rem 0.625rem 1.25rem;
+    border-bottom: 1px solid var(--docs-line);
+  }
+
+  .docs-body .api-sandbox > header code {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .api-console {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  @media (min-width: 60rem) {
+    .api-sandbox {
+      width: min(76rem, calc(100vw - 4rem));
+      height: min(50rem, calc(100dvh - 4rem));
+      border: 1px solid var(--docs-line);
+      border-radius: calc(var(--docs-radius) * 1.5);
+    }
+
+    .api-console {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      overflow: hidden;
+    }
+
+    .api-console > form {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--docs-line);
+    }
+
+    .api-console > .api-result {
+      border-top: 0;
+    }
+
+    .api-form,
+    .api-result {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+  }
+
+  /* sandbox: the form */
+  .api-form {
+    display: grid;
+    align-content: start;
+    gap: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .api-form fieldset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .api-form legend {
+    margin-bottom: 0.625rem;
+    padding: 0;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .docs-body .api-form p {
+    margin: 0;
+    color: var(--docs-soft);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+  }
+
+  .api-line {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .api-line label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.125rem 0.625rem;
+    font-size: 0.75rem;
+  }
+
+  .api-line strong {
+    font: 600 0.8125rem/1.5 var(--docs-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .api-line label span {
+    color: var(--docs-soft);
+    font-family: var(--docs-mono);
+  }
+
+  .api-line em {
+    color: var(--docs-accent);
+    font-style: normal;
+    font-weight: 500;
+  }
+
+  .api-sandbox :is(input, select, textarea) {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--docs-line);
+    border-radius: var(--docs-radius);
+    color: var(--docs-text);
+    background-color: var(--docs-fill);
+    font: 0.8125rem/1.5 var(--docs-mono);
+  }
+
+  .api-sandbox :is(input, select, textarea):focus-visible {
+    border-color: var(--docs-accent);
+    outline: 2px solid color-mix(in srgb, var(--docs-accent) 30%, transparent);
+    outline-offset: 0;
+  }
+
+  .api-sandbox ::placeholder {
+    color: var(--docs-soft);
+    opacity: 0.7;
+  }
+
+  .api-sandbox textarea {
+    display: block;
+    line-height: 1.6;
+    resize: vertical;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  .api-sandbox textarea[aria-invalid='true'] {
+    border-color: light-dark(#b91c1c, #f87171);
+  }
+
+  .api-sandbox select {
+    padding-right: 2rem;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--docs-soft) 50%), linear-gradient(-45deg, transparent 50%, var(--docs-soft) 50%);
+    background-position: right 1.0625rem center, right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 0.3125rem 0.3125rem;
+    cursor: pointer;
+  }
+
+  .api-sandbox ::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid var(--docs-line);
+    border-radius: min(var(--docs-radius), 0.375rem);
+    color: var(--docs-text);
+    background: var(--docs-page);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  /* a phone makes the page larger when a field has a small text */
+  @media (pointer: coarse) {
+    .api-sandbox :is(input, select, textarea) {
+      font-size: 1rem;
+    }
+  }
+
+  .api-console footer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid var(--docs-line);
+    background: var(--docs-page);
+  }
+
+  .api-console footer span {
+    flex: 1;
+    min-width: 0;
+    color: var(--docs-soft);
+    font: 0.75rem/1.5 var(--docs-mono);
+    overflow-wrap: anywhere;
+  }
+
+  /* sandbox: the answer. On a phone it is below the form */
+  .api-result {
+    scroll-margin-top: 1px;
+    border-top: 1px solid var(--docs-line);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 1rem;
+    padding: 1.25rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .api-status {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.25rem 1rem;
+    border-bottom: 1px solid var(--docs-line);
+    font-size: 0.8125rem;
+  }
+
+  .api-status strong {
+    flex: 1;
+    font-weight: 600;
+  }
+
+  .api-status span {
+    color: var(--docs-soft);
+  }
+
+  .api-status b {
+    --api-color: light-dark(#b91c1c, #f87171);
+
+    padding: 0 0.5rem;
+    border-radius: min(var(--docs-radius), 0.25rem);
+    color: var(--api-color);
+    background: color-mix(in srgb, var(--api-color) 12%, transparent);
+    font: 600 0.75rem/1.75 var(--docs-mono);
+  }
+
+  .api-status b[data-status='2'] {
+    --api-color: light-dark(#15803d, #4ade80);
+  }
+
+  .api-status b:is([data-status='3'], [data-status='4']) {
+    --api-color: light-dark(#a14f06, #fbbf24);
+  }
+
+  .api-sandbox .api-status select {
+    width: auto;
+    min-height: 2rem;
+    padding-block: 0.25rem;
+  }
+
+  .docs-body .api-sandbox .api-example .docs-code pre {
+    max-height: none;
+    margin: 0;
+    padding: 0.875rem 1rem;
+    overflow-x: auto;
+    background: none;
+    font: 0.75rem/1.7 var(--docs-mono);
+  }
+
+  .docs-body .api-sandbox .api-empty a {
+    text-decoration: none;
+  }
+
+  .api-sandbox .api-empty:has(a) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .docs-body .api-sandbox .api-problem {
+    color: light-dark(#b91c1c, #f87171);
+  }
+
+  .api-headers {
+    border-top: 1px solid var(--docs-line);
+    font-size: 0.75rem;
+  }
+
+  .api-headers summary {
+    padding: 0.625rem 1rem;
+    color: var(--docs-soft);
+    cursor: pointer;
+  }
+
+  .api-headers dl {
+    display: grid;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0 1rem 0.875rem;
+    font-family: var(--docs-mono);
+  }
+
+  .api-headers dt {
+    color: var(--docs-soft);
+  }
+
+  .api-headers dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 }

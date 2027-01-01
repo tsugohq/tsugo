@@ -29,7 +29,7 @@ export type Direction = 'request' | 'response'
 const DEPTH = 4
 const MOST = 100
 
-type Place = { direction: Direction; names: string[]; depth: number; count: { left: number } }
+type Place = { direction: Direction; names: string[]; depth: number; count: { left: number }; isShort?: boolean }
 
 export const start = (direction: Direction): Place => ({ direction, names: [], depth: 0, count: { left: MOST } })
 
@@ -170,20 +170,23 @@ function factsOf({ const: value, default: other, minimum, maximum, minLength, ma
   return facts.filter(([, value]) => value !== undefined).map(([name, value]) => `${name}: ${shown(value)}`)
 }
 
-/** The example of the author, or one that has a value for each field. */
-export function exampleOf(api: Api, { example, examples, schema }: Media, direction: Direction): unknown {
+/**
+ * The example of the author, or one that has a value for each field. With `isShort`, a field that is not required is there only
+ * if the author gave its value, so that a server can accept the result.
+ */
+export function exampleOf(api: Api, { example, examples, schema }: Media, direction: Direction, isShort = false): unknown {
   if (example !== undefined) return example
 
   const [first] = Object.values(examples ?? {})
 
   if (first) return api.find(first).value.value
 
-  return schema === undefined ? undefined : sample(api, schema, { direction, names: [], depth: 0, count: { left: MOST } })
+  return schema === undefined ? undefined : sample(api, schema, { direction, names: [], depth: 0, count: { left: MOST }, isShort })
 }
 
 function sample(api: Api, schema: Schema, place: Place): unknown {
   const { value, names } = open(api, schema)
-  const { example, examples, default: other, const: fixed, enum: values, items, properties = {}, additionalProperties } = value
+  const { example, examples, default: other, const: fixed, enum: values, items, properties = {}, required = [], additionalProperties } = value
   const known = [example, examples?.[0], fixed, other, values?.[0]].find(value => value !== undefined)
 
   if (known !== undefined) return known
@@ -214,7 +217,23 @@ function sample(api: Api, schema: Schema, place: Place): unknown {
   // A map has no names, so the example invents one.
   if (!fields.length && typeof additionalProperties === 'object') return { name: sample(api, additionalProperties, inside) }
 
-  return Object.fromEntries(fields.map(([name, property]) => [name, sample(api, property, inside)]))
+  const kept = place.isShort ? fields.filter(([name, property]) => required.includes(name) || isGiven(api, property, inside)) : fields
+
+  return Object.fromEntries(kept.map(([name, property]) => [name, sample(api, property, inside)]))
+}
+
+/** The author gave a value for this field, or for one inside. */
+function isGiven(api: Api, schema: Schema, place: Place): boolean {
+  const { value, names } = open(api, schema)
+  const { example, examples, default: other, const: fixed, items, properties = {} } = value
+
+  if ([example, examples?.[0], other, fixed].some(value => value !== undefined)) return true
+
+  if (place.depth > DEPTH || names.some(name => place.names.includes(name))) return false
+
+  const inside = { ...place, names: [...place.names, ...names], depth: place.depth + 1 }
+
+  return [...Object.values(properties), ...(items === undefined ? [] : [items])].some(part => isGiven(api, part, inside))
 }
 
 const FORMATS: Record<string, string> = {

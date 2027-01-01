@@ -60,6 +60,12 @@ test('the scripts of a plugin have a hash, which "unsafe-inline" would turn off'
   expect(rule(policy({ scripts: "'unsafe-inline'" }, {}, ['alert(1)']), 'script-src')).toBe("script-src 'self' 'unsafe-inline'")
 })
 
+test('the addresses of a plugin go next to those of the app', () => {
+  const config = parseConfig({ name: 'A', url: 'https://a.com', csp: { connect: 'https://api.a.com' }, plugins: [{ name: 'p', connect: ['https://sandbox.a.com'] }] })
+
+  expect(rule(policyOf(config, {}), 'connect-src')).toBe("connect-src 'self' https://api.a.com https://sandbox.a.com")
+})
+
 const files: Files = {
   'app/views/index.tsx': page('home'),
   'public/a.svg': '<svg xmlns="http://www.w3.org/2000/svg" />',

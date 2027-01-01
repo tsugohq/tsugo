@@ -46,6 +46,7 @@
     "./openapi": "./openapi/src/index.ts",
     "./openapi/openapi.css": "./openapi/src/openapi.css",
     "./openapi/components": "./openapi/src/components.tsx",
+    "./openapi/*.client": "./openapi/src/*.client.tsx",
     "./openapi/*": "./openapi/src/*.ts",
     "./postcss": "./postcss/src/index.ts",
     "./push-notifications": "./push-notifications/src/index.ts",

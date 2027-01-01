@@ -13,7 +13,7 @@ export type About = { text?: string; version?: string; servers?: Array<{ url: st
 export type Folder = { id?: string; title?: string; href?: string; text?: string; lines: Line[] }
 
 /** A folder for each tag, with one page for each operation. `top` has more values for the first page. */
-export function pagesOf(api: Api, root: string, top: Record<string, unknown>, languages: Language[]): MadePage[] {
+export function pagesOf(api: Api, root: string, top: Record<string, unknown>, languages: Language[], sandbox?: string): MadePage[] {
   const { info, servers = [], security = [] } = api.spec
   const groups = groupsOf(api)
   const names = new Set<string>()
@@ -27,13 +27,13 @@ export function pagesOf(api: Api, root: string, top: Record<string, unknown>, la
 
     const lines = operations.map(({ method, path, item, operation }, order): Line => {
       const { summary, operationId, description = '' } = operation
-      const { operation: about, examples } = describe(api, method, path, item, operation, languages)
+      const { operation: about, examples } = describe(api, method, path, item, operation, languages, sandbox)
       const title = summary?.trim() || (operationId ?? `${about.method} ${path}`)
       const href = `${folder}/${nameFor(operationId ?? `${method} ${path}`, `operation-${order + 1}`, inside)}`
       const { lead, rest } = leadOf(description)
       const values = { title, description: lead, badge: about.method, order: order + 1, wide: true }
 
-      pages.push({ path: href, text: join([topOf(values), `<ApiOperation {...${JSON.stringify({ ...about, text: rest })}}>`, ...exampleParts(examples), '</ApiOperation>']), markdown: markdownOf({ ...about, text: rest }, examples) })
+      pages.push({ path: href, text: join([topOf(values), `<ApiOperation {...${JSON.stringify({ ...about, text: rest, ...(about.sandbox && { languages }) })}}>`, ...exampleParts(examples), '</ApiOperation>']), markdown: markdownOf({ ...about, text: rest }, examples) })
 
       return { method: about.method, path, title, href, ...(about.isDeprecated && { isDeprecated: true }) }
     })

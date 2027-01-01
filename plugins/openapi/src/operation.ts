@@ -1,6 +1,7 @@
 import type { Language } from '@tsugo/plugins/openapi/languages'
 import type { Api } from '@tsugo/plugins/openapi/read'
 import { type Code, codesOf, isJson, type Request, withOwn } from '@tsugo/plugins/openapi/requests'
+import { type Sandbox, sandboxOf } from '@tsugo/plugins/openapi/sandbox'
 import { clean, type Direction, exampleOf, type Field, fieldOf, start } from '@tsugo/plugins/openapi/schema'
 import type { Media, Method, OperationObject, Parameter, PathItem, Ref, ResponseObject, Security, Server } from '@tsugo/plugins/openapi/types'
 
@@ -19,6 +20,9 @@ export type Operation = {
   groups?: Group[]
   body?: Body
   responses?: Response[]
+
+  /** Only with the option `sandbox`, and if a browser can send the request. */
+  sandbox?: Sandbox
 }
 
 /** One way to sign in, with all that it needs. */
@@ -38,13 +42,16 @@ const GROUPS = [
   { place: 'cookie', id: 'cookies', title: 'Cookies' },
 ] as const
 
-export function describe(api: Api, method: Method, path: string, item: PathItem, operation: OperationObject, languages: Language[] = []): { operation: Operation; examples: Examples } {
+export function describe(api: Api, method: Method, path: string, item: PathItem, operation: OperationObject, languages: Language[] = [], sandbox?: string): { operation: Operation; examples: Examples } {
   const { spec } = api
   const server = serverOf(operation.servers ?? item.servers ?? spec.servers)
   const parameters = parametersOf(api, item, operation)
   const body = operation.requestBody && api.find(operation.requestBody).value
   const responses = Object.entries(operation.responses ?? {}).map(([status, response]) => ({ status, response: api.find<ResponseObject>(response).value }))
-  const { auth, headers, query } = authOf(api, operation.security ?? spec.security ?? [])
+  const { auth, headers, query, ways } = authOf(api, operation.security ?? spec.security ?? [])
+
+  const good = responses.find(({ status }) => status.startsWith('2')) ?? responses.find(({ status }) => status === 'default')
+  const answer = method === 'head' ? 'status' : answerOf(good?.response)
 
   const about: Operation = clean({
     method: method.toUpperCase(),
@@ -62,18 +69,18 @@ export function describe(api: Api, method: Method, path: string, item: PathItem,
       headers: Object.entries(headers).map(([name, header]) => parameterField(api, { ...api.find(header).value, name })),
       contents: contentsOf(api, content, 'response'),
     })),
+
+    sandbox: sandbox === undefined ? undefined : sandboxOf(api, sandbox, { method: method.toUpperCase(), path, parameters, ways, body, answer }),
   })
 
   const [type, media] = mediaOf(body?.content)
-
-  const good = responses.find(({ status }) => status.startsWith('2')) ?? responses.find(({ status }) => status === 'default')
 
   const request: Request = {
     method: about.method,
     url: server + addressOf(api, path, parameters, query),
     headers: [...headers, ...parameters.filter(({ in: place, required }) => place === 'header' && required).map(parameter => [parameter.name, textOf(api, parameter)] as [string, string]), ...(type ? [['Content-Type', type] as [string, string]] : [])],
     ...(type && { body: { type, value: exampleOf(api, media!, 'request') } }),
-    answer: method === 'head' ? 'status' : answerOf(good?.response),
+    answer,
   }
 
   const own = (operation['x-codeSamples'] ?? []).map(({ lang, label = lang, source }) => ({ label, lang: lang.toLowerCase(), code: source.trimEnd() }))
@@ -186,7 +193,7 @@ export function authOf(api: Api, security: Security) {
   }))
 
   // An empty way says that the request is also good without a person.
-  return { auth, headers, query }
+  return { auth, headers, query, ways: ways.map(way => way.map(({ name, key, type, scheme, in: place }) => ({ id: name, name: key, type, scheme, in: place }))) }
 }
 
 function howOf(type: string, scheme: string, place: string | undefined, key: string): string {

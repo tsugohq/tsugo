@@ -2,7 +2,7 @@
 
 The reference of an API in the documentation of a [tsugo](https://www.npmjs.com/package/@tsugo/core) site, from an `openapi.yml`. The pages are a part of [`@tsugo/plugins/docs`](https://github.com/tsugohq/tsugo/tree/main/plugins/docs): the same menu, search, theme and `.md` files.
 
-It only shows the API. No page sends a request.
+The pages only show the API. With [a sandbox](#try-it), a reader can also send a request.
 
 ## Start
 
@@ -34,6 +34,7 @@ The first page has the servers and all the operations. Each tag is a folder of t
 | `path` | `'/docs/api'` | The address of the first page. It is inside the address of `docs()`. |
 | `page` | `{}` | The values at the top of the first page, as in a file of `content/`: `title`, `icon`, `order`, `section`, `badge`. |
 | `languages` | `[]` | The languages of the examples, after cURL. |
+| `sandbox` | none | The address of a server for tests. Each operation then has [a button that sends a request](#try-it) to it. |
 
 ## From your actions
 
@@ -95,6 +96,23 @@ x-codeSamples:
 ```
 
 It comes after the others. If its name is the one of another example, such as `Ruby`, it replaces that one.
+
+## Try it
+
+With `sandbox`, each operation has the button "Try it". It opens a form with the values of the operation, sends a real request from the browser of the reader, and shows the answer:
+
+```ts
+openapi({ sandbox: 'https://api.sandbox.example.com/v1' })
+```
+
+All the requests go to this address, and never to the `servers` of the file. Without `sandbox`, no page sends a request.
+
+- **The token** that the reader writes stays in the tab until it closes, and goes only to the sandbox. The code next to the form never has it. Give the sandbox its own tokens, and refuse there those of production.
+- **CORS:** the API must accept the address of your documentation, or the browser stops the request. It needs `Access-Control-Allow-Origin` with that address, and `Access-Control-Allow-Headers` with `Authorization`, `Content-Type` and your own headers. It must also answer `OPTIONS` without a token.
+- **`csp`:** the plugin adds the address of the sandbox to `connect`, so you write nothing.
+- The form starts with each `example` and `default` of the file. An optional field without one is not in the body.
+- It sends JSON, forms, files and text, and a file in the answer has a button to save it.
+- An operation that needs a cookie or a certificate has no button, because the script of a page cannot send them.
 
 ## Many files
 

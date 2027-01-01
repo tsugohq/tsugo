@@ -31,15 +31,23 @@ export type OpenApiOptions = {
 
   /** The languages of the examples, after cURL, which is always there: ['ruby', 'go']. The default is only cURL. */
   languages?: Language[]
+
+  /**
+   * The address of a server for tests: 'https://api.sandbox.example.com/v1'. Each operation then has a button that sends a real
+   * request to it, from the browser of the reader. The server must accept the site with CORS. Without it, no page sends a request.
+   */
+  sandbox?: string
 }
 
 /** The reference of an API, as pages of docs(). An app can have many, for example one for each version. */
-export function openapi({ file, routes = [], path = '/docs/api', page = {}, languages = [] }: OpenApiOptions = {}): Plugin {
+export function openapi({ file, routes = [], path = '/docs/api', page = {}, languages = [], sandbox }: OpenApiOptions = {}): Plugin {
   if (!/^\/[\w.~-]+(\/[\w.~-]+)*$/.test(path)) throw new Error(`openapi(): "${path}" is not a valid path, for example "/docs/api"`)
 
   const unknown = languages.find(language => language !== 'curl' && !Object.hasOwn(LANGUAGES, language))
 
   if (unknown) throw new Error(`openapi(): there are no examples in "${unknown}". The languages are: curl, ${Object.keys(LANGUAGES).join(', ')}. For another one, write "x-codeSamples" in the file.`)
+
+  if (sandbox !== undefined && !isServer(sandbox)) throw new Error(`openapi(): "${sandbox}" in "sandbox" is not a valid address, for example "https://api.sandbox.example.com/v1"`)
 
   const addresses = [routes].flat()
   const wrong = addresses.find(address => !address.startsWith('/'))
@@ -49,8 +57,17 @@ export function openapi({ file, routes = [], path = '/docs/api', page = {}, lang
   return {
     name: 'openapi',
     components: [join(import.meta.dir, 'components.tsx')],
-    pages: { files: [file ?? FILE], make: async (root, app) => pagesOf(addresses.length ? await readApp(root, app, addresses, file) : await readApi(root, file ?? FILE), path, page, languages) },
+    pages: { files: [file ?? FILE], make: async (root, app) => pagesOf(addresses.length ? await readApp(root, app, addresses, file) : await readApi(root, file ?? FILE), path, page, languages, sandbox) },
+
+    // With "csp", a browser sends requests only to the addresses that the policy has.
+    ...(sandbox !== undefined && { connect: [new URL(sandbox).origin] }),
   }
+}
+
+function isServer(address: string): boolean {
+  const url = URL.parse(address)
+
+  return url !== null && /^https?:$/.test(url.protocol) && !url.search && !url.hash && !url.username
 }
 
 /** What the code of the actions says, with the file over it. */

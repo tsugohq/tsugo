@@ -28,10 +28,11 @@ beforeAll(async () => {
       export default {
         name: 'Shop',
         url: 'https://example.com',
+        csp: true,
         plugins: [
           docs(),
           openapi(),
-          openapi({ file: 'api/staging.yml', path: '/docs/staging', page: { title: 'Staging', order: 1 } }),
+          openapi({ file: 'api/staging.yml', path: '/docs/staging', page: { title: 'Staging', order: 1 }, sandbox: 'https://sandbox.example.com' }),
           openapi({ file: 'api/dev.json', path: '/docs/dev' }),
         ],
       }`,
@@ -63,7 +64,12 @@ test('the page of an operation has its two columns, and nothing to send a reques
   expect(text).toContain('<strong id="422" data-status="4">422</strong>')
   expect(text).toContain('shiki')
   // The search has its own <input>, before the text.
-  expect(text.slice(text.indexOf('<main'))).not.toMatch(/<form|<textarea|<input(?! type="radio")/)
+  expect(text.slice(text.indexOf('<main'))).not.toMatch(/<form|<textarea|<input(?! type="radio")|Try it/)
+})
+
+test('with a sandbox, an operation has the button, and the policy has the address', async () => {
+  expect(await read('docs/staging/orders/create-order.html')).toContain('Try it')
+  expect(await read('_headers')).toContain("connect-src 'self' https://sandbox.example.com;")
 })
 
 test('a response without a content does not open, and one with only headers does', async () => {

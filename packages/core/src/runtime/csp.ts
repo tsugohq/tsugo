@@ -36,16 +36,17 @@ export function policyOf({ csp, plugins }: Pick<LoadedConfig, 'csp' | 'plugins'>
 
   const fields = csp === true ? {} : csp
 
-  const hashes: Partial<Record<Field, string[]>> = {
+  const added: Partial<Record<Field, string[]>> = {
     scripts: plugins.flatMap(({ scripts = [] }) => scripts).map(hashOf),
     styles: plugins.flatMap(({ styles = [] }) => styles).map(hashOf),
+    connect: plugins.flatMap(({ connect = [] }) => connect),
   }
 
   const rules = Object.entries(RULES).map(([field, [rule, own]]) => {
     const sources = sourcesOf(field as Field, fields[field as Field], env)
 
     // With a hash, a browser does not use 'unsafe-inline'.
-    if (!sources.includes("'unsafe-inline'")) sources.push(...(hashes[field as Field] ?? []))
+    if (!sources.includes("'unsafe-inline'")) sources.push(...(added[field as Field] ?? []))
 
     return `${rule} ${[...new Set([`'self'${own}`, ...sources])].join(' ')}`
   })

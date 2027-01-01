@@ -2,6 +2,20 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.29.0 (2026-12-31)
+
+### Added
+
+- **"Try it" in the reference of an API**: `openapi({ sandbox: 'https://api.sandbox.example.com/v1' })`. Each operation has a button that opens a form, sends a real request from the browser of the reader, and shows its status, its time, its headers and its body, or a button to save a file. All the requests go to this address, and never to the `servers` of the file. Without `sandbox`, no page sends a request, as before.
+  - The token stays in the tab until it closes, goes only to the sandbox, and is never in the code next to the form. The request has no cookies.
+  - The API must accept the address of the documentation with CORS.
+  - An operation that needs a cookie or a certificate has no button, because the script of a page cannot send them.
+- **`connect` in a plugin**: the addresses that its script sends requests to. An app with `csp` then permits them. `openapi()` uses it for the sandbox.
+
+### Fixed
+
+- In the cURL example of a form, a list of texts is the same field again (`-F 'tags=a' -F 'tags=b'`), as a form sends it. Before, it was one field with JSON.
+
 ## 0.28.2 (2026-12-31)
 
 ### Fixed

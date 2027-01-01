@@ -232,6 +232,9 @@ export type Plugin = {
   /** The text of each <style> that a script of the plugin adds to a page, for the same reason. */
   styles?: string[]
 
+  /** The addresses that a script of the plugin sends requests to: 'https://api.example.com'. With "csp", a browser permits only these. */
+  connect?: string[]
+
   /** A script for the browser that runs on each page. `file` is an absolute path, and `attributes` are for its tag. */
   client?: { file: string; attributes?: Record<string, string> }
 
