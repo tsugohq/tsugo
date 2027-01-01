@@ -63,6 +63,12 @@ export type Config = {
   /** static: files in out/. server: one executable. */
   output?: 'static' | 'server'
 
+  /**
+   * Puts all that the server needs in the executable, so the app is one file. A list also adds other files of the project:
+   * embed: ['data/cities.json']. Read one with embedded('data/cities.json'). It is only for a server.
+   */
+  embed?: boolean | string[]
+
   /** Language of the default HTML document. */
   lang?: string
 

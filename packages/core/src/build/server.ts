@@ -5,6 +5,7 @@ import { compressFiles } from '@tsugo/core/adapters/compress'
 import { OutputFiles } from '@tsugo/core/adapters/output'
 import { PUBLIC_PATH } from '@tsugo/core/build/bundle'
 import { checkTypes } from '@tsugo/core/build/check'
+import { embedCode, readEmbed } from '@tsugo/core/build/embed'
 import { compileGo } from '@tsugo/core/build/go'
 import { plainConfig, type Project } from '@tsugo/core/build/prepare'
 import { robots, sitemap } from '@tsugo/core/build/sitemap'
@@ -23,16 +24,21 @@ async function stylesOf({ assets, files }: Project) {
   return `<style>${texts.join('\n').replaceAll('</', '<\\/')}</style>`
 }
 
-/** Makes out/server, one executable, and out/public with the files for the browser. */
+/** Makes out/server, one executable, and out/public with the files for the browser. With "embed", they are in the executable. */
 export async function writeServer(project: Project, target?: string) {
   const { root, config, manifest, routes, assets, files, entry, extras, guarded, go } = project
+
+  const added = readEmbed(root, config.embed)
 
   await checkTypes(root)
 
   const temporary = join(root, '.tsugo/out')
-  const folder = join(temporary, 'public')
+  const inside = join(root, '.tsugo/embed')
+  const place = config.embed ? inside : temporary
+  const folder = join(place, 'public')
 
-  rmSync(temporary, { recursive: true, force: true })
+  for (const old of [temporary, inside]) rmSync(old, { recursive: true, force: true })
+
   mkdirSync(folder, { recursive: true })
 
   if (existsSync(join(root, 'public'))) cpSync(join(root, 'public'), folder, { recursive: true })
@@ -59,10 +65,16 @@ export async function writeServer(project: Project, target?: string) {
   // They are not in public/, because the server does not send them. A proxy takes them from here.
   for (const outage of routes.outages) await Bun.write(join(temporary, 'errors', `${outage.status}.html`), await outagePage(outage, await stylesOf(project)))
 
+  const programs = config.embed ? join(inside, 'go') : temporary
+
+  if (go) await compileGo(root, join(programs, 'actions'), target)
+
+  if (config.embed) await Bun.write(join(root, '.tsugo/bundle/embedded.ts'), await embedCode({ public: folder, go: programs, files: added }))
+
   const main = join(root, '.tsugo/bundle/main.ts')
   const input = JSON.stringify({ manifest, assets, config: plainConfig(config), go: go?.routes, texts })
 
-  await Bun.write(main, `import { runServer } from '@tsugo/core/adapters/server'\n\nimport { modules } from ${JSON.stringify(entry)}\n\nawait runServer({ modules, ...${input} }, process.argv.slice(2))\n`)
+  await Bun.write(main, `${config.embed ? "import { embedded } from './embedded.ts'\n\n" : ''}import { runServer } from '@tsugo/core/adapters/server'\n\nimport { modules } from ${JSON.stringify(entry)}\n\nawait runServer({ modules, ${config.embed ? 'embedded, ' : ''}...${input} }, process.argv.slice(2))\n`)
 
   const result = await Bun.build({
     entrypoints: [main],
@@ -80,8 +92,7 @@ export async function writeServer(project: Project, target?: string) {
 
   if (!result.success) throw new TsugoError(`The server does not compile:\n  ${result.logs.map(({ message }) => message).join('\n  ')}`)
 
-  if (go) await compileGo(root, join(temporary, 'actions'), target)
-
+  rmSync(inside, { recursive: true, force: true })
   rmSync(join(root, 'out'), { recursive: true, force: true })
   renameSync(temporary, join(root, 'out'))
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,6 +8,7 @@ import type { GoSend, ToApp } from '@tsugo/core/bridge/types'
 import { environmentName } from '@tsugo/core/config/environment'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Cookies, SealedCookies } from '@tsugo/core/runtime/cookies'
+import type { Inside } from '@tsugo/core/runtime/embedded'
 import { keepPerson } from '@tsugo/core/runtime/person'
 
 /** Milliseconds. An initializer of the app has no limit, as in TypeScript: it can read a large file. */
@@ -41,8 +42,11 @@ const PAUSE = 5
 /** Milliseconds. A connection that breaks often says that the program died, and its end arrives a moment later. */
 const END_TIME = 100
 
+/** The path of the Go program, or its files in the executable. */
+export type GoProgram = string | Record<string, Inside>
+
 /** Runs the Go program next to this one. If it stops, the next request starts it again. */
-export function createBridge(binary: string, env: Record<string, string | undefined>): Bridge {
+export function createBridge(binary: GoProgram, env: Record<string, string | undefined>): Bridge {
   let current: Promise<Program> | undefined
   let closed = false
 
@@ -219,19 +223,48 @@ function cookieOf(jar: SealedCookies | undefined, name: string): Response {
   return value === undefined ? new Response(null, { status: 404 }) : Response.json(value)
 }
 
-async function startProgram(binary: string, env: Record<string, string | undefined>, parts: App, onStop: () => void): Promise<Program> {
+/** A system runs a program only from the disk, so the one in the executable goes there first. Gives its path. */
+async function writeProgram(files: Record<string, Inside>, folder: string): Promise<string> {
+  const program = join(folder, 'actions')
+
+  for (const [name, { path }] of Object.entries(files)) await Bun.write(join(folder, name), Bun.file(path))
+
+  chmodSync(program, 0o700)
+
+  return program
+}
+
+function spawnProgram(binary: string, env: Record<string, string | undefined>, isInside: boolean) {
+  try {
+    return Bun.spawn([binary], { env, stdin: 'pipe', stdout: 'inherit', stderr: 'inherit' })
+  } catch (error) {
+    if (!isInside || (error as { code?: string }).code !== 'EACCES') throw error
+
+    throw new TsugoError(`The system does not permit a program in ${tmpdir()}, and the Go program of the executable must run there. Give another folder with TMPDIR`)
+  }
+}
+
+async function startProgram(program: GoProgram, env: Record<string, string | undefined>, parts: App, onStop: () => void): Promise<Program> {
   // Only this user can open the folder, and so the socket.
   const folder = mkdtempSync(join(tmpdir(), 'tsugo-'))
   const socket = join(folder, 's')
   const appSocket = join(folder, 'app')
+  const isInside = typeof program !== 'string'
+  const own = join(folder, 'go')
   const app = openApp(appSocket, parts)
 
+  const clean = () => {
+    void app.stop(true)
+    rmSync(folder, { recursive: true, force: true })
+  }
+
   // The Go program does not need the keys of the sessions.
-  const child = Bun.spawn([binary], {
-    env: { ...env, SESSION_SECRET: undefined, SESSION_SECRET_OLD: undefined, TSUGO_ENV: env.TSUGO_ENV || environmentName(), TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket },
-    stdin: 'pipe',
-    stdout: 'inherit',
-    stderr: 'inherit',
+  const values = { ...env, SESSION_SECRET: undefined, SESSION_SECRET_OLD: undefined, TSUGO_ENV: env.TSUGO_ENV || environmentName(), TSUGO_SOCKET: socket, TSUGO_APP_SOCKET: appSocket }
+
+  const child = await (async () => spawnProgram(isInside ? await writeProgram(program, own) : program, values, isInside))().catch(error => {
+    clean()
+
+    throw error
   })
 
   const line = openLine(socket)
@@ -241,8 +274,7 @@ async function startProgram(binary: string, env: Record<string, string | undefin
     problem = textOf(`${socket}.error`)
 
     line.close()
-    void app.stop(true)
-    rmSync(folder, { recursive: true, force: true })
+    clean()
     onStop()
   })
 
@@ -269,6 +301,9 @@ async function startProgram(binary: string, env: Record<string, string | undefin
 
     await Bun.sleep(time < 1000 ? 1 : 20)
   }
+
+  // The system has the program in its memory now, and a server that dies leaves no copy behind.
+  if (isInside) rmSync(own, { recursive: true, force: true })
 
   return {
     line,

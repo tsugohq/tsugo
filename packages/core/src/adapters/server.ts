@@ -1,9 +1,10 @@
 import { dirname, join } from 'node:path'
 
 import { compress, sendFile } from '@tsugo/core/adapters/compress'
-import { findFile, typeOf } from '@tsugo/core/adapters/files'
+import { typeOf } from '@tsugo/core/adapters/files'
 import { createLog } from '@tsugo/core/adapters/log'
 import { openPort } from '@tsugo/core/adapters/port'
+import { publicOf } from '@tsugo/core/adapters/public'
 import { closeOnSignal } from '@tsugo/core/adapters/signals'
 import { createBridge } from '@tsugo/core/bridge/process'
 import type { GoRoute } from '@tsugo/core/bridge/types'
@@ -17,6 +18,7 @@ import { connect, type Modules } from '@tsugo/core/runtime/connect'
 import { addPolicy, CSP_HEADER, needsPolicy, policyOf } from '@tsugo/core/runtime/csp'
 import { startDeps } from '@tsugo/core/runtime/deps'
 import { drop } from '@tsugo/core/runtime/drop'
+import type { Embedded } from '@tsugo/core/runtime/embedded'
 import { isKnown } from '@tsugo/core/runtime/etag'
 import { addHeaders, headersFor, SAFE_HEADERS } from '@tsugo/core/runtime/headers'
 import { createReporter } from '@tsugo/core/runtime/report'
@@ -38,6 +40,9 @@ export type ServerInput = {
 
   /** The files that need the address of the app, by name, with AT_START in its place. */
   texts?: Record<string, string>
+
+  /** The files in the executable. Without it, public/ and the Go program are in the folder. */
+  embedded?: Embedded
 }
 
 /** What the program does: the pages, the functions of app/workers, or the two. "only" is one part of the functions. */
@@ -60,7 +65,7 @@ const OF_SERVER = { ...SAFE_HEADERS, 'x-frame-options': 'SAMEORIGIN' }
 type Environment = Record<string, string | undefined>
 
 /** Makes the function of the server, without a port, so that a test can use it. "folder" has public/ and the Go program. */
-export async function createServer({ modules, manifest, config, assets, go, texts = {} }: ServerInput, folder: string, env: Environment) {
+export async function createServer({ modules, manifest, config, assets, go, texts = {}, embedded }: ServerInput, folder: string, env: Environment) {
   const settings = readSettings(config, env)
   const url = readUrl(config.url, env)
   const policy = policyOf(config, env)
@@ -68,7 +73,7 @@ export async function createServer({ modules, manifest, config, assets, go, text
 
   const log = createLog(config.logs)
   const sessions = await createSessions(readSecrets(env), url.startsWith('https:'), new URL(url).hostname)
-  const bridge = go && createBridge(join(folder, 'actions'), env)
+  const bridge = go && createBridge(embedded ? embedded.go : join(folder, 'actions'), env)
   const routes = connect(modules, manifest, config.plugins, config.lang, go && { routes: go, ...bridge! })
 
   await bridge?.start()
@@ -112,6 +117,7 @@ export async function createServer({ modules, manifest, config, assets, go, text
     throw error
   })
 
+  const findPublic = publicOf(folder, embedded?.public)
   const made = Object.fromEntries(Object.entries(texts).map(([name, text]) => [`/${name}`, text.replaceAll(AT_START, url)]))
 
   /** The same headers for a file of the disk and for one of the memory. */
@@ -121,11 +127,11 @@ export async function createServer({ modules, manifest, config, assets, go, text
     const { pathname } = new URL(request.url)
     const own = headersOf(app.pathOf(request))
     const isRead = request.method === 'GET' || request.method === 'HEAD'
-    const file = isRead ? await findFile(join(folder, 'public'), pathname) : null
+    const file = isRead ? await findPublic(pathname) : null
 
     if (file) {
       const cache = pathname.startsWith(PUBLIC_PATH) ? 'public, max-age=31536000, immutable' : REVALIDATE
-      const headers = headersOfFile(file.type, cache, own, `W/"${file.size.toString(36)}-${file.lastModified.toString(36)}"`)
+      const headers = headersOfFile(file.file.type, cache, own, file.etag)
 
       return isKnown(request, headers.etag) ? new Response(null, { status: 304, headers }) : sendFile(file, request, headers)
     }
