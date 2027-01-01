@@ -5,6 +5,7 @@ import type { ReadableStream as NodeStream } from 'node:stream/web'
 import { brotliCompressSync, constants, createGzip, gzipSync } from 'node:zlib'
 
 import { typeOf } from '@tsugo/core/adapters/files'
+import type { PublicFile } from '@tsugo/core/adapters/public'
 
 /** Text becomes much smaller. An image or a font is already compressed. */
 const TEXT = /^(?:text\/(?!event-stream)|image\/svg\+xml|application\/(?:json|javascript|xml|wasm|[\w.-]+\+(?:json|xml))\b)/
@@ -34,18 +35,38 @@ export function compressFiles(folder: string) {
 }
 
 /** The answer for a file, with its compressed copy if the browser accepts it. */
-export async function sendFile(file: Bun.BunFile, request: Request, headers: Record<string, string>): Promise<Response> {
-  if (!TEXT.test(file.type)) return new Response(file, { headers })
+export async function sendFile({ file, copy, isInside }: PublicFile, request: Request, headers: Record<string, string>): Promise<Response> {
+  const send = (all: Record<string, string>) => (isInside && partOf(file, request, all)) || new Response(file, { headers: all })
+
+  if (!TEXT.test(file.type)) return send(headers)
 
   const all = { ...headers, 'content-type': typeOf(file), 'vary': 'accept-encoding' }
 
   for (const { name, ending } of COPIES) {
-    const copy = Bun.file(file.name + ending)
+    const small = accepts(request, name) ? await copy(ending) : null
 
-    if (accepts(request, name) && (await copy.exists())) return new Response(copy, { headers: { ...all, 'content-encoding': name } })
+    if (small) return new Response(small, { headers: { ...all, 'content-encoding': name } })
   }
 
-  return new Response(file, { headers: all })
+  return send(all)
+}
+
+/** One part of a file in the executable: a video in Safari asks for it. Bun does this itself for a file of the disk. */
+function partOf(file: Bun.BunFile, request: Request, headers: Record<string, string>): Response | undefined {
+  const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') ?? []
+
+  // "if-range" asks for all the file if it changed, and an ETag with W/ cannot prove that it did not.
+  if (request.method !== 'GET' || !(from || to) || request.headers.has('if-range')) return undefined
+
+  const { size } = file
+  const start = from ? Number(from) : Math.max(size - Number(to), 0)
+  const end = from && to ? Math.min(Number(to) + 1, size) : size
+
+  if (from && to && Number(to) < Number(from)) return undefined
+
+  if (start >= size) return new Response(null, { status: 416, headers: { ...headers, 'content-range': `bytes */${size}` } })
+
+  return new Response(file.slice(start, end), { status: 206, headers: { 'content-type': file.type, ...headers, 'content-range': `bytes ${start}-${end - 1}/${size}` } })
 }
 
 /** Compresses a page or JSON. Each part of a stream goes out at once. */

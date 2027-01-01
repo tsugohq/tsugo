@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 import { z } from 'zod'
 
@@ -36,10 +36,14 @@ const headers = z.record(
 
 const size = z.string().refine(size => bytesOf(size) !== undefined, 'is not a size. Write it as in these examples: 500kb, 10mb, 1gb')
 
+/** A path in the project, as the code writes it, so that embedded() gets the same text. */
+const fileName = z.string().min(1).refine(name => name === posix.normalize(name) && !/^(\/|\.\.(\/|$)|[a-z]:)|\\|\/$/i.test(name), 'is not the path of a file in the project, for example data/cities.json')
+
 const schema = z.strictObject({
   name: z.string().min(1),
   url: z.union([z.url({ protocol: /^https?$/ }).refine(isOrigin, 'must have no path, for example https://example.com'), z.strictObject({ env: z.string().min(1) })]),
   output: z.enum(['static', 'server']).default('static'),
+  embed: z.union([z.boolean(), z.array(fileName)]).default(false),
   lang: z.string().min(2).default('en'),
   settings: z.record(z.string(), setting).default({}),
   pwa: z.union([z.literal(false), pwa]).optional(),
@@ -90,7 +94,10 @@ export function parseConfig(value: unknown): LoadedConfig {
     throw new TsugoError(`tsugo.config.ts is not valid:\n${lines.join('\n')}`)
   }
 
-  const { csp, headers } = result.data
+  const { csp, embed, headers, output } = result.data
+
+  if (embed && output === 'static') throw new TsugoError('tsugo.config.ts has "embed", which needs an executable, but the output is "static"')
+
   const forAll = Object.entries(headers).find(([path, names]) => /^\/?\*$/.test(path) && Object.keys(names).some(name => name.toLowerCase() === 'cache-control'))
 
   if (forAll) throw new TsugoError(`tsugo.config.ts: the "cache-control" of "${forAll[0]}" would also be for the pages of a person with a session. Use a more exact address, such as "/pictures/*".`)

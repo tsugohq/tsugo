@@ -2,6 +2,14 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.30.0 (2027-01-01)
+
+### Added
+
+- **An app in one file**: `embed: true` in `tsugo.config.ts` puts the files of `public/`, the scripts, the styles and the Go program in `out/server`. Then the server needs only this file, so it is easy to give with a download, with Homebrew or in an image. Without `embed`, the build makes the same files as before.
+  - The Go program goes to a private folder of the temporary files when the server starts, because a system runs a program only from the disk. tsugo removes it at once.
+- **Other files in the executable**: `embed: ['data/cities.json']` also adds files of the project, and `embedded('data/cities.json')` reads one. In dev and in a test, it is the file of the project. A name that is not a file stops the build.
+
 ## 0.29.0 (2026-12-31)
 
 ### Added

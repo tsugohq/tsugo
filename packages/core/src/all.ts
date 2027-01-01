@@ -6,6 +6,7 @@ export type { ActionShape, AppShape, JsonSchema, LayerContext, LayerPlace, Layer
 export type { CookieOptions, Cookies } from '@tsugo/core/runtime/cookies'
 export type { Call, Part, Provided } from '@tsugo/core/runtime/check'
 export { dep, type Started } from '@tsugo/core/runtime/deps'
+export { embedded } from '@tsugo/core/runtime/embedded'
 export { type Errors, Invalid, invalid } from '@tsugo/core/runtime/input'
 export { notFound, redirect } from '@tsugo/core/runtime/responses'
 export type { Report } from '@tsugo/core/runtime/report'

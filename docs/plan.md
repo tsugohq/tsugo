@@ -268,10 +268,19 @@ the server, so that a wrong address stops the deploy and not the first user.
 
 | | `static` | `server` |
 |---|---|---|
-| Result | `out/` with HTML, `_headers`, `_redirects`, sitemap, robots | One executable, and a Go binary if necessary |
+| Result | `out/` with HTML, `_headers`, `_redirects`, sitemap, robots | One executable, `public/`, and a Go binary if necessary. With `embed`, only the executable |
 | Runs on | Cloudflare, or any file server | Docker |
 | Go | Stops the build | Yes |
 | Dynamic pages | Need a list of paths | Yes |
+
+`embed` puts all in `out/server`, and a list adds files of the project, which `embedded()` reads.
+
+- It is not the default, because a CDN or a proxy can send the files of `out/public`, and a layer of an
+  image stays equal when only the code changes.
+- Bun gives the same date to all the files in an executable, so their ETag comes from the content.
+- Bun does not answer `Range` for a file in the executable, so tsugo does it. Safari needs it for a video.
+- The system runs a program only from the disk. The Go program goes to the private folder of its socket, and
+  tsugo removes it when the program is ready.
 
 ## 5. Architecture of the repository
 
