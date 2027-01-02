@@ -1,0 +1,67 @@
+/* page */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+/* header */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #ddd;
+}
+
+/* menu of the person: on a small screen, the photo is enough */
+.person {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.person img {
+  border-radius: 50%;
+}
+
+.person span {
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .person span {
+    display: inline;
+  }
+}
+
+/* profile */
+dl {
+  display: grid;
+  gap: 0.25rem 1rem;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  dl {
+    grid-template-columns: max-content 1fr;
+  }
+}
+
+/* message */
+.error {
+  padding: 0.5rem 1rem;
+  background: #fde8e8;
+  color: #8a1c1c;
+}

@@ -9,6 +9,7 @@ import { partsOf } from '@tsugo/core/manifest/parts'
 import { goPath, manyInGo, readGo, readGoInitializer } from '@tsugo/core/manifest/go'
 import { areaOf, comparePaths, isAddress, paramsOf, pathOf, shapeOf } from '@tsugo/core/manifest/path'
 import { COMPONENT, hasUseClient, LIVE, withoutServer, withoutSuffix } from '@tsugo/core/manifest/suffix'
+import type { PluginAction } from '@tsugo/core/plugin'
 import type { Limit } from '@tsugo/core/runtime/rate_limit'
 import { closest, didYouMean } from '@tsugo/core/suggest'
 
@@ -60,7 +61,13 @@ export type ActionEntry = Pick<ViewEntry, 'path' | 'file' | 'params' | 'hooks'> 
 
   /** The function of a .go file. */
   go?: string
+
+  /** The plugin that brings it. "file" is then an absolute path. */
+  plugin?: string
 }
+
+/** What the plugins need from the folders and the addresses of the app. */
+type OfPlugins = { functions: string[]; tasks: string[]; pages?: string[]; actions?: Array<PluginAction & { plugin: string; file: string }> }
 
 /** Where an action is. */
 type Place = { file: string; part?: string; go?: string }
@@ -134,7 +141,7 @@ const NEED_SERVER = ['_406.tsx', '_500.tsx', '_502.tsx', '_504.tsx']
 
 const OUTAGES = [502, 504]
 
-export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: { functions: string[]; tasks: string[]; pages?: string[] } = { functions: [], tasks: [] }, hasDrafts = false, made: MadePages = new Map()): Manifest {
+export function scan(root: string, output: 'static' | 'server', { redirects, subdomains, ...lines }: Drawn = { actions: [], redirects: [], subdomains: [], reads: [] }, folders: OfPlugins = { functions: [], tasks: [] }, hasDrafts = false, made: MadePages = new Map()): Manifest {
   if (output === 'static') refuseServerFolders(root, [ACTIONS, HOOKS, ...[...folders.functions, ...folders.tasks].map(folder => `app/${folder}`)])
 
   const hooks = hooksIn(root)
@@ -154,7 +161,9 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
 
   views.push(...madeViews(made, views, known, hooks))
 
-  const actions = actionsIn(root, hooks, lines)
+  const own = actionsIn(root, hooks, lines)
+  const taken = [...own, ...[...views, ...redirects].map(({ path }) => ({ method: 'GET', path }))]
+  const actions = [...own, ...pluginActions(folders.actions ?? [], taken, hooks)].sort((a, b) => comparePaths(a.path, b.path))
   const tasks = folders.tasks.flatMap(folder => tasksIn(root, folder))
   const ofPlugins = folders.functions.flatMap(folder => functionsIn(root, folder, hooks))
 
@@ -169,6 +178,10 @@ export function scan(root: string, output: 'static' | 'server', { redirects, sub
   refuseEmptySubdomains(subdomains, [...views, ...actions, ...redirects])
   refuseTwoReads(views, actions)
   refuseUselessHooks(hooks, [...views, ...actions, ...ofPlugins])
+
+  const first = folders.actions?.[0]
+
+  if (output === 'static' && first) throw new TsugoError(`The plugin "${first.plugin}" needs a server, but the output is "static"`)
 
   const useless = output === 'static' && NEED_SERVER.find(name => known.has(name))
 
@@ -234,6 +247,18 @@ function actionsIn(root: string, hooks: HookEntry[], drawn: Pick<Drawn, 'actions
   return [...written, ...others].sort((a, b) => comparePaths(a.path, b.path))
 }
 
+/** The actions of the plugins. What the app has at the same address comes first. */
+function pluginActions(actions: NonNullable<OfPlugins['actions']>, taken: Array<{ method: string; path: string }>, hooks: HookEntry[]): ActionEntry[] {
+  const keyOf = ({ method, path }: { method: string; path: string }) => `${method} ${shapeOf(path)}`
+  const seen = new Set(taken.map(keyOf))
+
+  return actions.filter(action => !seen.has(keyOf(action))).map(({ plugin, file, name, method, path, origin }) => {
+    if (!isAddress(path)) throw new TsugoError(`The plugin "${plugin}" has the address "${path}", which is not valid. Write it as in this example: /orders/:id`)
+
+    return { name: `${plugin}/${name}`, method, path, file, part: name, plugin, params: paramsOf(path), hooks: hooksOf(path, hooks), isDefault: false, isOpen: origin === 'any', formats: {} }
+  })
+}
+
 function functionsIn(root: string, folder: string, hooks: HookEntry[]): PluginEntry[] {
   const name = `app/${folder}`
 
@@ -292,7 +317,7 @@ function refuseEmptySubdomains(subdomains: string[], routes: Array<{ path: strin
 }
 
 /** For a message: app/actions/orders.ts (create). */
-export const placeOf = ({ file, part }: { file: string; part?: string }) => (part ? `${file} (${part})` : file)
+export const placeOf = ({ file, part, plugin }: { file: string; part?: string; plugin?: string }) => (plugin ? `the plugin "${plugin}" (${part})` : part ? `${file} (${part})` : file)
 
 function withoutLine(name: string, file: string, part: string): string {
   const resource = name.slice(0, name.lastIndexOf('/'))

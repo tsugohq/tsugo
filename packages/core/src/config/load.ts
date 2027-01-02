@@ -126,6 +126,8 @@ export function readSettings(config: LoadedConfig, source: Record<string, string
     }
   }
 
+  for (const { name, env = [] } of config.plugins) missing.push(...env.filter(variable => !source[variable]).map(variable => `${variable} (the plugin "${name}")`))
+
   if (missing.length) throw new TsugoError(`These settings have no value:\n  ${missing.join('\n  ')}`)
 
   return settings

@@ -14,9 +14,9 @@ import { isFor } from '@tsugo/core/runtime/headers'
 
 const CHILD = join(import.meta.dir, 'describe_child.ts')
 
-/** What the actions with these addresses receive and return, without those that only the app can call. TypeScript and the Go program know it, so nobody writes it two times. */
+/** What the actions with these addresses receive and return, without those that only the app can call, and those of a plugin. TypeScript and the Go program know it, so nobody writes it two times. */
 export async function describeActions(root: string, config: LoadedConfig, manifest: Manifest, addresses: string[], isDev = false): Promise<ActionShape[]> {
-  const entries = manifest.actions.filter(({ path, isInternal }) => !isInternal && addresses.some(address => isFor(address, path)))
+  const entries = manifest.actions.filter(({ path, isInternal, plugin }) => !isInternal && !plugin && addresses.some(address => isFor(address, path)))
 
   if (!entries.length) return []
 

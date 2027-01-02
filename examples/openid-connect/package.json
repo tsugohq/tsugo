@@ -1,0 +1,25 @@
+{
+  "name": "example-openid-connect",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsugo dev",
+    "build": "tsugo build",
+    "start": "tsugo start",
+    "routes": "tsugo routes",
+    "typecheck": "tsugo build && tsc -p ."
+  },
+  "dependencies": {
+    "@tsugo/core": "workspace:*",
+    "@tsugo/plugins": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tsugo/cli": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "7.1.2"
+  }
+}

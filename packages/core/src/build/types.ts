@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path'
+
 import { type GoRoute, type GoShape, isNone, typeText } from '@tsugo/core/bridge/types'
 import type { LoadedConfig } from '@tsugo/core/config/load'
 import { type ActionEntry, hooksOf, type Manifest, placeOf } from '@tsugo/core/manifest/scan'
@@ -16,7 +18,7 @@ export function typesFile(config: LoadedConfig, manifest: Manifest, go: GoRoute[
   })
 
   const internal = manifest.actions.filter(({ isInternal }) => isInternal).map(({ method, path }) => `${JSON.stringify(method === 'GET' ? path : `${method} ${path}`)}: true`)
-  const files = [...new Set(manifest.actions.map(({ name }) => `${JSON.stringify(name)}: true`))]
+  const files = [...new Set(manifest.actions.filter(({ plugin }) => !plugin).map(({ name }) => `${JSON.stringify(name)}: true`))]
 
   return `// tsugo writes this file. Do not change it.
 import '@tsugo/core/types'
@@ -45,6 +47,7 @@ export const AS_LIVE = 'as a live page'
 
 /** Code that compiles only if the hooks of each page and action give what its functions ask for. */
 export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
+  const own = manifest.actions.filter(({ plugin }) => !plugin)
   const lines: string[] = []
   const add = (file: string, type: string) => lines.push(`// ${file}\nexport const check${lines.length}: ${type}\n`)
 
@@ -69,7 +72,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
     add(file, `LoadCheck<${listOf(hooks)}> = null! as LoadOf<${typeOf(file)}>`)
   }
 
-  for (const { method, path, file, part, hooks, params } of manifest.actions) {
+  for (const { method, path, file, part, hooks, params } of own) {
     const route = go.find(({ name }) => name === `${method} ${path}`)
 
     if (route) {
@@ -85,7 +88,7 @@ export function checkFile(manifest: Manifest, go: GoRoute[] = []): string {
     add(placeOf({ file, part }), `ActionCheck<${listOf([...hooks, file])}, ${type}${part ? `, ${JSON.stringify(part)}` : ''}> = null! as RunOf<${type}>`)
   }
 
-  const files = [...manifest.views.filter(({ content }) => !content), ...manifest.actions.filter(({ go }) => !go), ...manifest.ofPlugins, ...manifest.hooks].map(({ file }) => file)
+  const files = [...manifest.views.filter(({ content }) => !content), ...own.filter(({ go }) => !go), ...manifest.ofPlugins, ...manifest.hooks].map(({ file }) => file)
 
   for (const file of new Set(files)) add(file, `RescueCheck = null! as RescueOf<${typeOf(file)}>`)
 
@@ -114,8 +117,8 @@ function block(name: string, lines: string[]) {
   return lines.length ? `    interface ${name} {\n${lines.map(line => `      ${line}`).join('\n')}\n    }` : `    interface ${name} {}`
 }
 
-/** Paths from .tsugo/, because an app can give "@/" another meaning. */
-const typeOf = (file: string) => `typeof import(${JSON.stringify(`../${file.replace(/\.tsx?$/, '')}`)})`
+/** Paths from .tsugo/, because an app can give "@/" another meaning. The file of a plugin has an absolute path. */
+const typeOf = (file: string) => `typeof import(${JSON.stringify((isAbsolute(file) ? '' : '../') + file.replace(/\.tsx?$/, ''))})`
 
 /** The type of an action, as if it were alone in its file. */
 export const actionOf = ({ file, part }: Pick<ActionEntry, 'file' | 'part'>) => (part ? `Part<${typeOf(file)}, ${JSON.stringify(part)}>` : typeOf(file))

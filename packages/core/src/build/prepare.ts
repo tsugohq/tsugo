@@ -14,6 +14,7 @@ import { llmsFiles } from '@tsugo/core/content/llms'
 import { withoutTop } from '@tsugo/core/content/top'
 import { TsugoError } from '@tsugo/core/errors'
 import type { Manifest } from '@tsugo/core/manifest/scan'
+import type { Plugin } from '@tsugo/core/plugin'
 import { buildPwa } from '@tsugo/core/pwa/build'
 import { connect } from '@tsugo/core/runtime/connect'
 import { HOOKS } from '@tsugo/core/runtime/hooks'
@@ -98,5 +99,10 @@ function refuseHooks(manifest: Manifest, { views }: Routes) {
 
 /** The config without functions: names of secrets, and never their values. */
 export function plainConfig({ plugins, ...config }: LoadedConfig) {
-  return { ...config, plugins: plugins.map(({ name, layouts, components, scripts, styles, jsxType, server, tasks, layer }) => ({ name, layouts, components, scripts, styles, jsxType, server, tasks, layer })) }
+  return { ...config, plugins: plugins.map(plainPlugin) }
+}
+
+/** The parts of a plugin that the server reads. */
+function plainPlugin({ name, env, jsxType, layouts, components, scripts, styles, server, tasks, layer }: Plugin) {
+  return { name, env, jsxType, layouts, components, scripts, styles, server, tasks, layer }
 }

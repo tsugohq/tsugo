@@ -200,6 +200,18 @@ export type AppShape = {
   actions: (addresses: string[]) => Promise<ActionShape[]>
 }
 
+/** An action that a plugin brings. `name` is an export of the file of its `routes`. */
+export type PluginAction = {
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+  /** As in config/routes.ts: /auth/callback. */
+  path: string
+  name: string
+
+  /** 'any': another site can call it, for example with a redirect. A GET also needs it, if a link of another site opens the address. */
+  origin?: 'any'
+}
+
 /** A plugin adds only these things. It cannot change the core. */
 export type Plugin = {
   name: string
@@ -263,6 +275,15 @@ export type Plugin = {
    */
   layer?: { file: string; options?: object; prefixes?: string[]; redirects?: string[] }
 
+  /**
+   * Actions that the plugin brings, with their addresses. `file` is an absolute path. The hooks of app/hooks run for them as for
+   * the others. A page, an action or a redirect of the app with the same method and address replaces one.
+   */
+  routes?: { file: string; actions: PluginAction[] }
+
+  /** The environment variables that the plugin reads. The server does not start if one has no value. */
+  env?: string[]
+
   /** Types that the build puts in the namespace Tsugo of the app: "interface Texts { … }". `root` is the folder of the app. */
   types?: (root: string) => string | Promise<string>
 
@@ -289,6 +310,7 @@ export function foldersOf(plugins: Plugin[]) {
   return {
     functions: plugins.flatMap(({ server }) => server?.folder ?? []),
     tasks: plugins.flatMap(({ tasks }) => tasks?.folder ?? []),
+    actions: plugins.flatMap(({ name, routes }) => (routes?.actions ?? []).map(action => ({ ...action, plugin: name, file: routes!.file }))),
     pages: plugins.flatMap(({ layouts = [] }) => layouts.filter(({ folderPages }) => folderPages).map(({ path }) => path)),
   }
 }

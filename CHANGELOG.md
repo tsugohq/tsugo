@@ -2,6 +2,19 @@
 
 All the `@tsugo` packages and the Go module have the same version. Before 1.0, a minor version can break an app.
 
+## 0.31.0 (2027-01-02)
+
+### Added
+
+- **Sign-in with OpenID Connect**: the plugin `oidc()` of `@tsugo/plugins/openid-connect`, for Clowk, Google, Microsoft Entra ID, Keycloak, Auth0, Okta and each provider that follows the standard. It reads `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, and brings the routes `/auth/sign_in`, `/auth/callback`, `/auth/user` and `/auth/sign_out`. A line of `config/routes.ts` replaces one. `openIDConnect()` is the same function, with the long name.
+  - The hook `signedIn` protects an address, `currentUser(ctx)` gives the person or `null`, and `useOIDC()` is for an island. The person has `id`, `email`, `email_verified`, `name` and `picture`.
+  - `setOIDCProvider(ctx, …)` in a `before` hook gives the provider of a request, for a white-label app or for each type of person. A session of one provider is nobody for another.
+  - `finishSignIn(ctx)` is for your own callback. It gives all the claims, and the tokens, which the session does not keep.
+  - `endSession: true` also ends the session at the provider.
+- **`routes` in a plugin**: actions with their addresses. The hooks of the app run for them, `tsugo routes` shows them, and the app can replace each one.
+- **`env` in a plugin**: the variables that it needs. The server does not start if one has no value, and says which plugin asks for it.
+- The example `examples/openid-connect`.
+
 ## 0.30.0 (2027-01-01)
 
 ### Added

@@ -51,6 +51,7 @@ All of them are in one package, `@tsugo/plugins`. An app has only the ones that 
 | `@tsugo/plugins/postcss` | Your own PostCSS plugins |
 | `@tsugo/plugins/push-notifications` | Push notifications for a PWA, from TypeScript and Go |
 | `@tsugo/plugins/i18n` | One page in many languages, with i18next and the language of each person |
+| `@tsugo/plugins/openid-connect` | Sign-in with OpenID Connect: Clowk, Google, Microsoft, Keycloak, Auth0, Okta and others |
 | `@tsugo/plugins/turbo` | Turbo 8: links and forms without a reload, and live pages |
 | `@tsugo/plugins/anway` | [Anway](https://anway.clowk.in) workers: jobs, topics and cron |
 | `@tsugo/plugins/workers` | Workers for RabbitMQ, Kafka, Redis, BullMQ or your own server of messages |
@@ -71,6 +72,7 @@ Measured on 2026-12-25 in Docker on Linux (arm64), with 2 cores and three clean 
 
 - [`examples/site`](examples/site): a static site with a blog, documentation and an island.
 - [`examples/app`](examples/app): accounts, a protected area, Postgres, and a room where people write to each other over a WebSocket in Go. `pnpm e2e` runs it in Docker.
+- [`examples/openid-connect`](examples/openid-connect): sign-in with a provider of OpenID Connect, and the name, the email and the photo of the person.
 
 ## Tests
 

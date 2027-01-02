@@ -306,7 +306,7 @@ tsugo/
 │   ├── tailwind/
 │   └── postcss/
 │
-├── examples/                site, app
+├── examples/                site, app, openid-connect
 └── tests/                   runs the examples from start to end
 ```
 
@@ -1113,3 +1113,33 @@ had Vite 7, Vitest used that one, and each import with `@/` failed with "Cannot 
 - `vite` is in `VERSIONS` and `TEST_PACKAGES`, so `tsugo new` and `tsugo test setup` add it.
 - `vitest()` reads the version and shows a warning. It does not stop, and `vite` is not a peer of `@tsugo/core`, because an app
   without `@/` in its tests works with Vite 7 today.
+
+## 14. Actions of a plugin, and sign-in with OpenID Connect
+
+Each app that signs people in with a provider wrote the same three actions, a hook and a dep. A plugin could not bring an action,
+so the documentation had the code to copy.
+
+### 14.1 `routes` and `env` in a plugin (built)
+
+- `routes: { file, actions }` names the functions of one module. The manifest has them next to the actions of the app, so the hooks,
+  the types and `tsugo routes` need no special case.
+- **The app wins.** A page, an action or a redirect with the same method and the same form of address replaces the one of the plugin.
+  Two plugins with one address stop the build.
+- `env` names the variables of the plugin. A value of the environment cannot be an option, because the build would write it in the
+  executable.
+
+### 14.2 `@tsugo/plugins/openid-connect` (built)
+
+- **`openid-client` does the protocol.** It has the certification of the OpenID Foundation. We do not write the checks of a token.
+- **The session has only the person.** An access token and an ID token do not fit in a cookie of 4 KB. An app that needs one writes its
+  callback with `finishSignIn`.
+- **One cookie for each sign-in**, and not the session, so two tabs can sign in at the same time.
+- **`setOIDCProvider(ctx, …)` in a `before` hook** is for a white-label app. The session keeps the issuer and the client ID, and a page
+  of another provider does not accept it. Without this check, a cookie of one customer works on the site of another.
+- **The sign-out ends only the app**, as a default. `endSession: true` also ends the session at the provider, which can sign the
+  person out of other apps.
+
+Not built: refresh tokens, the back-channel logout, and a request object. No app needs them now.
+
+Tested by hand on 2027-01-02 with Keycloak 26.8.4 in Docker and the executable of `examples/openid-connect`: sign-in, the values of the
+person, and the sign-out with `endSession`.

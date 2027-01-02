@@ -1,7 +1,7 @@
 {
   "name": "@tsugo/plugins",
   "version": "0.0.0",
-  "description": "The plugins of tsugo: Turbo, documentation, OpenAPI, Tailwind, PostCSS, languages, push notifications and workers.",
+  "description": "The plugins of tsugo: Turbo, documentation, OpenAPI, Tailwind, PostCSS, languages, push notifications, workers and sign-in with OpenID Connect.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -48,6 +48,8 @@
     "./openapi/components": "./openapi/src/components.tsx",
     "./openapi/*.client": "./openapi/src/*.client.tsx",
     "./openapi/*": "./openapi/src/*.ts",
+    "./openid-connect": "./openid-connect/src/index.ts",
+    "./openid-connect/*": "./openid-connect/src/*.ts",
     "./postcss": "./postcss/src/index.ts",
     "./push-notifications": "./push-notifications/src/index.ts",
     "./push-notifications/*": "./push-notifications/src/*.ts",
@@ -65,6 +67,7 @@
   "dependencies": {
     "@hotwired/turbo": "8.0.23",
     "i18next": "^27.2.17",
+    "openid-client": "^6.9.1",
     "postcss": "^8.5.35"
   },
   "devDependencies": {
